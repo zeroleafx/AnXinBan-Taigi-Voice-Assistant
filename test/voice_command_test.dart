@@ -154,6 +154,8 @@ void main() {
     expectCommand('叫救護車', dials('119'));
     expectCommand('失火了', dials('119'));
     expectCommand('幫我報警', dials('110'));
+    expectCommand('打給警察', dials('110'));
+    expectCommand('打電話予警察', dials('110'));
     expectCommand('帶我去消防隊', goesTo('消防隊'));
     expectCommand('警察局在哪裡', goesTo('警察局'));
   });
