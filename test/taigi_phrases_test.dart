@@ -254,5 +254,20 @@ void main() {
         }
       }
     });
+
+    test('the card that asks which place was meant has words', () async {
+      assistant.sounds = shippedSounds;
+      assistant.familyPlaces = {'阿明家': '地址一', '阿銘家': '地址二'};
+      expect(
+        await say('帶我去阿名家'),
+        'Ū kúi ê só͘-chāi ê miâ sio-kāng lí beh khì tó chi̍t ê',
+      );
+      expect(assistant.outcome!.title, '要去哪一個地點？');
+      await assistant.press(assistant.outcome!.buttons.first);
+      expect(
+        taigiSpeech(assistant.outcome!),
+        'Lí beh iōng tē-tô͘ chhōa lō͘ bô',
+      );
+    });
   });
 }

@@ -118,12 +118,13 @@ const _fixed = {
   '已開啟': _opened,
   '已取消': 'Í-keng chhú-siau ah',
 
-  // Who is it for?
+  // Who is it for, or where to?
   '要打給誰？': 'Lí beh khà tiān-ōe hō͘ tó chi̍t ūi',
   '要打給哪一位？': 'Ū kúi ūi ê miâ sio-kāng lí beh khà hō͘ tó chi̍t ūi',
   '要傳給誰？': 'Lí beh thoân hō͘ tó chi̍t ūi',
   '要傳給哪一位？': 'Ū kúi ūi ê miâ sio-kāng lí beh thoân hō͘ tó chi̍t ūi',
   '要設定哪一位？': 'Ū kúi ūi ê miâ sio-kāng lí beh siat-tēng tó chi̍t ūi',
+  '要去哪一個地點？': 'Ū kúi ê só͘-chāi ê miâ sio-kāng lí beh khì tó chi̍t ê',
 
   // Help.
   '需要幫忙嗎？': 'Lí kám ū su-iàu lâng pang-bâng',
