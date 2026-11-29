@@ -719,6 +719,18 @@ void main() {
       expect(phone.places.last, '郵局');
     });
 
+    test('equally close place names are offered before navigating', () async {
+      assistant.familyPlaces = {'阿明家': '地址一', '阿銘家': '地址二'};
+      await assistant.handle('帶我去阿名家');
+      expect(shown().title, '要去哪一個地點？');
+      expect(buttons(), ['阿明家', '阿銘家']);
+      expect(phone.places, isEmpty);
+      await tap('阿銘家');
+      expect(shown().detail, '地址二');
+      await tap('確認');
+      expect(phone.places, ['地址二']);
+    });
+
     test('what is understood as written works as before', () async {
       await assistant.handle('打給王小明');
       expect(shown().title, '要打給 王小明 嗎？');

@@ -229,9 +229,30 @@ class AssistantController extends ChangeNotifier {
     bool confirmed = false,
     bool guessed = false,
   }) async {
-    if (command case NavigateCommand(:final place)) {
-      final address = _familyPlace(normalizeTranscript(place));
-      if (address != null) command = NavigateCommand(address);
+    if (command case NavigateCommand(:final place) when !confirmed) {
+      final matches = _familyPlaceMatches(normalizeTranscript(place));
+      if (matches.length == 1) {
+        command = NavigateCommand(matches.values.single);
+      } else if (matches.length > 1) {
+        return AssistantOutcome(
+          tone: OutcomeTone.info,
+          icon: Icons.place_outlined,
+          title: '要去哪一個地點？',
+          heard: _heard,
+          buttons: [
+            for (final MapEntry(key: name, value: address) in matches.entries)
+              OutcomeButton(
+                icon: Icons.place_outlined,
+                label: name,
+                onPressed: () async => _confirm(
+                  '要開啟導航嗎？',
+                  address,
+                  () => _run(NavigateCommand(address), confirmed: true),
+                ),
+              ),
+          ],
+        );
+      }
     }
     if (!confirmed) {
       final prompt = switch (command) {
@@ -433,22 +454,24 @@ class AssistantController extends ChangeNotifier {
     );
   }
 
-  /// The address the family saved for [place], also when Breeze wrote the
-  /// place in other characters that sound like it.
-  String? _familyPlace(String place) {
+  /// The closest saved names, with one choice per distinct address.
+  Map<String, String> _familyPlaceMatches(String place) {
     final address = familyPlaces[place];
+    if (address != null) return {place: address};
     final table = sounds;
-    if (address != null || table == null) return address;
-    String? closest;
+    if (table == null) return {};
+    final closest = <String, String>{};
     int? least;
     for (final MapEntry(key: name, value: saved) in familyPlaces.entries) {
       final cost = table.alike(place, name);
-      if (cost != null && (least == null || cost < least)) {
-        closest = saved;
+      if (cost == null || (least != null && cost > least)) continue;
+      if (least == null || cost < least) {
+        closest.clear();
         least = cost;
       }
+      closest.putIfAbsent(saved, () => name);
     }
-    return closest;
+    return {for (final entry in closest.entries) entry.value: entry.key};
   }
 
   Future<AssistantOutcome?> _call(ContactEntry contact) async => _confirm(
