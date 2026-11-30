@@ -143,6 +143,9 @@ VoiceCommand parseVoiceCommand(String transcript, {bool torchOn = false}) {
         in _emergencyNumbers.entries) {
       if (words.hasMatch(text)) return DialNumberCommand(number);
     }
+    if (_callPolice.hasMatch(_bare(text))) {
+      return const DialNumberCommand('110');
+    }
   }
 
   if (_torchWords.any(text.contains)) {
@@ -567,8 +570,15 @@ final _emergencyWords = RegExp(
 );
 final _emergencyNumbers = {
   RegExp(r'救護車|消防|火災|失火|著火'): '119',
-  RegExp(r'報警|打(?:電話)?[給予]警察|撥(?:電話)?[給予]警察|叫警察|找警察|警察局|派出所'): '110',
+  RegExp(r'報警|叫警察|找警察|警察局|派出所'): '110',
 };
+
+/// "打給警察" when that is all that is said. 110 is dialed without asking,
+/// and in a longer sentence the words may be part of a message ("…說我已經
+/// 打給警察了") or the start of a name ("打給警察伯伯").
+final _callPolice = RegExp(
+  r'^(?:快|趕快|趕緊)?(?:我要|我想要|我想|我欲)?(?:打|撥)(?:電話)?[給予]警察$',
+);
 
 const _torchWords = ['手電筒', '手電仔', '手電', '電筒', '閃光燈', '電火'];
 // Taiwanese switches a light off with 禁 ("電火禁掉"). 暗 is not here:

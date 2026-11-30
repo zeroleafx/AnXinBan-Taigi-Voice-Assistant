@@ -156,8 +156,17 @@ void main() {
     expectCommand('幫我報警', dials('110'));
     expectCommand('打給警察', dials('110'));
     expectCommand('打電話予警察', dials('110'));
+    expectCommand('請幫我打電話給警察好嗎', dials('110'));
+    expectCommand('快打給警察啦', dials('110'));
     expectCommand('帶我去消防隊', goesTo('消防隊'));
     expectCommand('警察局在哪裡', goesTo('警察局'));
+  });
+
+  test('the police are not called over a message or a name', () {
+    expectCommand('傳簡訊給女兒說我已經打給警察了', writes('女兒', '我已經打給警察了'));
+    expectCommand('傳簡訊給女兒說不要打給警察', writes('女兒', '不要打給警察'));
+    expectCommand('打電話給警察朋友阿明', calls('警察朋友阿明'));
+    expectCommand('打給警察伯伯', calls('警察伯伯'));
   });
 
   test('chooses the emergency contact', () {
