@@ -118,12 +118,13 @@ const _fixed = {
   '已開啟': _opened,
   '已取消': 'Í-keng chhú-siau ah',
 
-  // Who is it for?
+  // Who is it for, or where to?
   '要打給誰？': 'Lí beh khà tiān-ōe hō͘ tó chi̍t ūi',
   '要打給哪一位？': 'Ū kúi ūi ê miâ sio-kāng lí beh khà hō͘ tó chi̍t ūi',
   '要傳給誰？': 'Lí beh thoân hō͘ tó chi̍t ūi',
   '要傳給哪一位？': 'Ū kúi ūi ê miâ sio-kāng lí beh thoân hō͘ tó chi̍t ūi',
   '要設定哪一位？': 'Ū kúi ūi ê miâ sio-kāng lí beh siat-tēng tó chi̍t ūi',
+  '要去哪一個地點？': 'Ū kúi ê só͘-chāi ê miâ sio-kāng lí beh khì tó chi̍t ê',
 
   // Help.
   '需要幫忙嗎？': 'Lí kám ū su-iàu lâng pang-bâng',
@@ -164,6 +165,10 @@ final _patterns = [
   (RegExp(r'^要打給 .+ 嗎？$'), 'Lí beh khà tiān-ōe hō͘ i bô'),
   (RegExp(r'^要傳簡訊給 .+ 嗎？$'), 'Lí beh thoân kán-sìn hō͘ i bô'),
   (RegExp(r'^要把位置傳給 .+ 嗎？$'), 'Lí beh kā ūi-tì thoân hō͘ i bô'),
+  (
+    RegExp(r'^要把 .+ 設成緊急聯絡人嗎？$'),
+    'Lí beh kā i siat-tēng chò kín-kip liân-lo̍k-jîn bô',
+  ),
   (RegExp(r'^已打開'), _opened),
   (RegExp(r'^手機裡找不到'), _noSuchApp),
   (RegExp(r'^(撥打|打給) '), _dialing),

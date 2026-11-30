@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:an_xin_ban/voice_command.dart';
 
+import 'support/sounds.dart';
+
 Matcher opens(PhoneApp app) =>
     isA<OpenAppCommand>().having((c) => c.app, 'app', app);
 Matcher calls(String name) =>
@@ -152,8 +154,19 @@ void main() {
     expectCommand('叫救護車', dials('119'));
     expectCommand('失火了', dials('119'));
     expectCommand('幫我報警', dials('110'));
+    expectCommand('打給警察', dials('110'));
+    expectCommand('打電話予警察', dials('110'));
+    expectCommand('請幫我打電話給警察好嗎', dials('110'));
+    expectCommand('快打給警察啦', dials('110'));
     expectCommand('帶我去消防隊', goesTo('消防隊'));
     expectCommand('警察局在哪裡', goesTo('警察局'));
+  });
+
+  test('the police are not called over a message or a name', () {
+    expectCommand('傳簡訊給女兒說我已經打給警察了', writes('女兒', '我已經打給警察了'));
+    expectCommand('傳簡訊給女兒說不要打給警察', writes('女兒', '不要打給警察'));
+    expectCommand('打電話給警察朋友阿明', calls('警察朋友阿明'));
+    expectCommand('打給警察伯伯', calls('警察伯伯'));
   });
 
   test('chooses the emergency contact', () {
@@ -231,5 +244,115 @@ void main() {
     expect(normalizeTranscript('幫我 開 LINE！'), '幫我開line');
     expect(spokenDigits('零九一二'), '0912');
     expect(spokenDigits('阿明'), isNull);
+  });
+
+  group('guessing by sound', () {
+    VoiceCommand? guess(String transcript, {bool torchOn = false}) =>
+        guessVoiceCommand(transcript, shippedSounds, torchOn: torchOn);
+    void expectGuess(String transcript, Matcher matcher) {
+      final asWritten = parseVoiceCommand(transcript);
+      expect(
+        asWritten,
+        anyOf(isA<UnknownCommand>(), isA<OpenNamedAppCommand>()),
+        reason: '$transcript is understood as written',
+      );
+      expect(guess(transcript), matcher, reason: transcript);
+    }
+
+    test('a word that sounds like a known one is read as that word', () {
+      expectGuess('開手店筒', torch(on: true));
+      expectGuess('閃光登打開', torch(on: true));
+      expectGuess('打店話給阿明', calls('阿明'));
+      expectGuess('大電話給女兒', calls('女兒'));
+      expectGuess('導行到台北車站', goesTo('台北車站'));
+      expectGuess('今天星期己', date(lunar: false));
+      expectGuess('我的位址在哪裡', isA<WhereAmICommand>());
+      expectGuess('把我的位志傳給女兒', sharesWith('女兒'));
+      expectGuess('傳檢訊給阿明說我晚一點到', writes('阿明', '我晚一點到'));
+    });
+
+    test('a call for help is made out', () {
+      expectGuess('就我', isA<EmergencyCommand>());
+      expectGuess('我跌到了', isA<EmergencyCommand>());
+      expectGuess('我摔到了', isA<EmergencyCommand>());
+      expectGuess('快叫九護車', dials('119'));
+      expectGuess('找警查', dials('110'));
+      expectGuess('把女兒設成緊急連落人', setsContact('女兒'));
+      expectGuess('取消緊急連落人', isA<ClearEmergencyContactCommand>());
+    });
+
+    test('apps are known by the sound of their names', () {
+      expectGuess('開來', opens(PhoneApp.line));
+      expectGuess('打開來恩', opens(PhoneApp.line));
+      expectGuess('打開優吐', opens(PhoneApp.youtube));
+      expectGuess('開油罐', opens(PhoneApp.youtube));
+      expectGuess('上臉輸', opens(PhoneApp.facebook));
+      expectGuess('看減訊', opens(PhoneApp.messages));
+      expectGuess('打開信息', opens(PhoneApp.messages));
+      expectGuess('開地途', opens(PhoneApp.maps));
+    });
+
+    test('several words heard wrong are all put right', () {
+      expectGuess('打店話給緊急連落人', isA<EmergencyCommand>());
+    });
+
+    test('a message keeps its words as they were said', () {
+      expectGuess('傳檢訊給阿明說 我晚一點到，OK 嗎？', writes('阿明', '我晚一點到，OK 嗎？'));
+      expectGuess('傳檢訊給阿明', writes('阿明', ''));
+    });
+
+    test('the words of a message do not become a command', () {
+      // They sound like 救我, 手電筒 and 跌倒, and are still what to send.
+      expectGuess('傳檢訊給阿明說就我一個人在家', writes('阿明', '就我一個人在家'));
+      expectGuess('傳檢訊給阿明說手店筒沒電了', writes('阿明', '手店筒沒電了'));
+      expectGuess('發訊西給女兒講股票跌到谷底了', writes('女兒', '股票跌到谷底了'));
+    });
+
+    test('a word does not run across a pause', () {
+      for (final transcript in ['這裡住得久，我看不用搬', '他愛喝酒 我不喝']) {
+        expect(parseVoiceCommand(transcript), isA<UnknownCommand>());
+        expect(guess(transcript), isNull, reason: transcript);
+      }
+      expectGuess('唉唷，就我', isA<EmergencyCommand>());
+    });
+
+    test('a word that is there as written is not pulled apart', () {
+      // 見訊 sounds like 簡訊, but 訊息 is already a word here.
+      expect(parseVoiceCommand('我看見訊息了'), isA<UnknownCommand>());
+      expect(guess('我看見訊息了'), isNull);
+      expectGuess('大電話給女兒', calls('女兒'));
+    });
+
+    test('what is understood as written is left alone', () {
+      for (final transcript in [
+        '幫我開LINE', '打給阿明', '開手電筒', '帶我去台北車站', '現在幾點', //
+        '救命', '傳簡訊給阿明說我晚一點到', '我想聽鄧麗君的歌', '',
+      ]) {
+        expect(guess(transcript), isNull, reason: transcript);
+      }
+      expect(guess('關掉', torchOn: true), isNull);
+    });
+
+    test('other apps keep their names', () {
+      for (final transcript in ['打開相機', '打開股票', '開冷氣', '開門']) {
+        expect(parseVoiceCommand(transcript), isA<OpenNamedAppCommand>());
+        expect(guess(transcript), isNull, reason: transcript);
+      }
+    });
+
+    test('everyday talk is not turned into a command', () {
+      for (final transcript in [
+        '今天心情不錯', '明天起床叫我', '幫我訂位', '我在小房間', '打擊犯罪', //
+        '大吉大利', '我想停車', '極度疲勞', '做個記號', '即日起開始',
+        '一百幾十塊', '活在當下', '洗臉梳頭', '收電費的來了', '他要娶老婆',
+        '這個位子有人坐嗎', '用手點一下', '我的眼鏡放在哪', '藥吃了沒',
+        '一朵花', '我的手機壞了', '明天的事明天再說', '把窗戶打開', '嗯嗯嗯',
+        // 在 and 再 sound like 載, 代 like 帶, and 起 like 去.
+        '在我去之前要先吃藥', '在我到家以前', '再我去一趟', '代我去開會',
+        '帶我起來', '我看見訊息了',
+      ]) {
+        expect(guess(transcript), isNull, reason: transcript);
+      }
+    });
   });
 }
