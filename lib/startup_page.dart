@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'family_cloud.dart';
@@ -5,6 +7,7 @@ import 'family_demo_store.dart';
 import 'family_demo.dart';
 import 'app_theme.dart';
 import 'home_page.dart';
+import 'home_screen_widget.dart';
 import 'welcome_page.dart';
 
 class StartupPage extends StatefulWidget {
@@ -27,6 +30,14 @@ class _StartupPageState extends State<StartupPage>
   void initState() {
     super.initState();
     landingPage = resolveLandingPage();
+    unawaited(_skipSplashForWidget());
+  }
+
+  /// A tap on the home-screen widget asks to speak or for help now, so it
+  /// does not wait for the splash animation.
+  Future<void> _skipSplashForWidget() async {
+    final tapped = await createHomeScreenWidget()?.hasTap() ?? false;
+    if (tapped && mounted) animation.value = 1;
   }
 
   Future<Widget> resolveLandingPage() async {

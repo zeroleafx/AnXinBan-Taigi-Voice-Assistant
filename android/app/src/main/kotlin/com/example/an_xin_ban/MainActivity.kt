@@ -1,10 +1,13 @@
 package com.example.an_xin_ban
 
 import android.content.ComponentCallbacks2
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -12,10 +15,50 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+  private var widgetChannel: MethodChannel? = null
+
+  // The home-screen widget button that opened the app, until Flutter takes it.
+  private var widgetAction: String? = null
+  private var widgetActionAt = 0L
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    // Not again when the activity is only recreated.
+    if (savedInstanceState == null) noteWidgetAction(intent)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    if (noteWidgetAction(intent)) widgetChannel?.invokeMethod("tapped", null)
+  }
+
+  private fun noteWidgetAction(intent: Intent?): Boolean {
+    val action = intent?.action
+    if (action != QuickTalkWidget.ACTION_LISTEN && action != QuickTalkWidget.ACTION_HELP) return false
+    // Reopened from the recent apps: the old tap is not asked for again.
+    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
+    widgetAction = action
+    widgetActionAt = SystemClock.elapsedRealtime()
+    return true
+  }
+
+  /** "listen" or "help" for a widget tap of the last minute, or null. */
+  fun widgetTap(take: Boolean): String? {
+    val fresh = SystemClock.elapsedRealtime() - widgetActionAt < 60_000
+    val tap = when (widgetAction.takeIf { fresh }) {
+      QuickTalkWidget.ACTION_LISTEN -> "listen"
+      QuickTalkWidget.ACTION_HELP -> "help"
+      else -> null
+    }
+    if (take) widgetAction = null
+    return tap
+  }
+
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
     TorchControl.register(this, flutterEngine)
     AppLauncher.register(this, flutterEngine)
+    widgetChannel = QuickTalkWidget.register(this, flutterEngine)
     val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "anxinban/breeze")
     val main = Handler(Looper.getMainLooper())
     val speech = recognizer ?: BreezeRecognizer(applicationContext).also { recognizer = it }

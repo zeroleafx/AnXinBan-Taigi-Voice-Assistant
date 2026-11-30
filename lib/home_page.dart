@@ -13,6 +13,7 @@ import 'contact_matcher.dart';
 import 'emergency_store.dart';
 import 'family_demo_store.dart';
 import 'family_cloud.dart';
+import 'home_screen_widget.dart';
 import 'reminder_notifications.dart';
 import 'reminder_sound.dart';
 import 'welcome_page.dart';
@@ -33,6 +34,7 @@ class HomePage extends StatefulWidget {
     this.assistant,
     this.model,
     this.voice,
+    this.homeScreenWidget,
     this.useFamilySettings = true,
   });
 
@@ -40,6 +42,10 @@ class HomePage extends StatefulWidget {
   final RecordingController? recording;
   final AssistantController? assistant;
   final SpeechModelController? model;
+
+  /// The widget on the phone's home screen. Without it, the device one is
+  /// used only when [assistant] is not injected.
+  final HomeScreenWidget? homeScreenWidget;
 
   /// Reads cards aloud. Without it, the device voice is used only when
   /// [assistant] is not injected.
@@ -63,6 +69,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _deferred = false;
   Timer? _familyTimer;
   bool _syncingFamily = false;
+
+  HomeScreenWidget? _homeWidget;
+  StreamSubscription<void>? _widgetTaps;
+  WidgetOffer? _widgetOffer;
+  bool _checkingWidget = false;
+
+  /// The widget's speak button was tapped; listening starts once it can.
+  bool _listenWhenReady = false;
 
   @override
   void initState() {
@@ -94,6 +108,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     _model.addListener(_modelChanged);
     unawaited(_model.refresh());
+    _homeWidget =
+        widget.homeScreenWidget ??
+        (widget.assistant == null ? createHomeScreenWidget() : null);
+    if (_homeWidget case final home?) {
+      _widgetTaps = home.tapped.listen((_) => unawaited(_takeWidgetTap()));
+      unawaited(_takeWidgetTap());
+      unawaited(_checkWidgetOffer());
+    }
     WidgetsBinding.instance.addObserver(this);
     if (widget.useFamilySettings &&
         widget.assistant == null &&
@@ -312,7 +334,80 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ? _breeze!.transcribe
           : null;
     }
+    // Right after the speech model is in place, the widget is offered.
+    if (_model.phase == ModelPhase.ready) unawaited(_checkWidgetOffer());
     _refresh();
+  }
+
+  /// Offers the home-screen widget once speech works: the first time, and
+  /// again when it has been taken off the home screen.
+  Future<void> _checkWidgetOffer() async {
+    final home = _homeWidget;
+    if (home == null || _checkingWidget || _model.phase != ModelPhase.ready) {
+      return;
+    }
+    _checkingWidget = true;
+    try {
+      final offer = await homeScreenWidgetOffer(home);
+      if (mounted && (offer != null || _widgetOffer != null)) {
+        setState(() => _widgetOffer = offer);
+      }
+    } catch (_) {
+      // Not offered this time; it is checked again when the app comes back.
+    } finally {
+      _checkingWidget = false;
+    }
+  }
+
+  Future<void> _answerWidgetOffer({required bool place}) async {
+    final home = _homeWidget;
+    if (home == null) return;
+    setState(() => _widgetOffer = null);
+    try {
+      final asked = await answerHomeScreenWidgetOffer(home, place: place);
+      if (!mounted || !place) return;
+      showAppFeedback(
+        context,
+        asked ? '請在跳出的視窗確認加到桌面' : '請長按桌面空白處，從「小工具」加入安心BAN',
+      );
+    } catch (_) {
+      if (mounted) showAppFeedback(context, '無法記住選擇，請再試一次');
+    }
+  }
+
+  /// Does what the widget was tapped for: listen, or show the help card.
+  Future<void> _takeWidgetTap() async {
+    final tap = await _homeWidget?.takeTap();
+    if (!mounted || tap == null) return;
+    switch (tap) {
+      case WidgetTap.help:
+        _listenWhenReady = false;
+        if (!_deferred && _model.phase != ModelPhase.ready) {
+          _askForHelpBeforeModel();
+        } else {
+          _askForHelp();
+        }
+      case WidgetTap.listen:
+        _listenWhenReady = true;
+        _listenIfAsked();
+    }
+  }
+
+  /// Starts listening for the widget once the recorder and the model are
+  /// ready; gives up when the download screen is showing instead.
+  void _listenIfAsked() {
+    if (!_listenWhenReady || !mounted) return;
+    if (!_deferred && _model.phase != ModelPhase.ready) {
+      if (_model.phase != ModelPhase.checking) _listenWhenReady = false;
+      return;
+    }
+    if (_recording.isRecording) {
+      _listenWhenReady = false;
+      return;
+    }
+    if (_recording.busy || _busy) return;
+    _listenWhenReady = false;
+    _tapMic();
   }
 
   ModelNetwork get _network => _model.status?.network ?? ModelNetwork.none;
@@ -435,7 +530,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   void _refresh() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // The recorder or the assistant may have just become free.
+    _listenIfAsked();
   }
 
   @override
@@ -447,6 +545,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       unawaited(_model.refresh());
       // The flashlight may have been switched from the control centre.
       unawaited(_assistant.syncTorch());
+      // The widget may have been tapped, or taken off the home screen.
+      if (_homeWidget != null) {
+        unawaited(_takeWidgetTap());
+        unawaited(_checkWidgetOffer());
+      }
       if (widget.useFamilySettings &&
           widget.assistant == null &&
           FamilyCloud.available) {
@@ -461,6 +564,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_widgetTaps?.cancel());
     _familyTimer?.cancel();
     _reminders.dispose();
     _recording.removeListener(_refresh);
@@ -817,7 +921,52 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
       );
     }
+    if (_widgetOffer case final offer?) return _widgetOfferPanel(offer);
     return HintsCard(key: const ValueKey('hints'), trailing: _voiceToggle());
+  }
+
+  /// Asks, like the download card, whether to put the widget on the home
+  /// screen. Where the app cannot add it (iOS), it says how instead.
+  Widget _widgetOfferPanel(WidgetOffer offer) {
+    if (!offer.canPin) {
+      final howTo = defaultTargetPlatform == TargetPlatform.iOS
+          ? '長按桌面空白處，點左上角「編輯」→「加入小工具」，再找「安心BAN」'
+          : '長按桌面空白處，點「小工具」，再找「安心BAN」';
+      return ResultCard(
+        key: const ValueKey('home-widget'),
+        tone: OutcomeTone.info,
+        icon: Icons.add_to_home_screen_rounded,
+        title: offer.again ? '桌面的小工具不見了，可以再放一個' : '可以在桌面放快速小工具',
+        detail: '點一下就能說話，也能馬上求救。$howTo',
+        children: [
+          _CardButton(
+            icon: Icons.check_rounded,
+            label: '知道了',
+            onPressed: () => unawaited(_answerWidgetOffer(place: false)),
+          ),
+        ],
+      );
+    }
+    return ResultCard(
+      key: const ValueKey('home-widget'),
+      tone: OutcomeTone.info,
+      icon: Icons.add_to_home_screen_rounded,
+      title: offer.again ? '桌面的小工具不見了，要再放一個嗎？' : '要在桌面放快速小工具嗎？',
+      detail: '在桌面點一下就能說話，也能馬上求救',
+      children: [
+        _CardButton(
+          icon: Icons.add_to_home_screen_rounded,
+          label: '放到桌面',
+          onPressed: () => unawaited(_answerWidgetOffer(place: true)),
+        ),
+        _CardButton(
+          icon: Icons.close_rounded,
+          label: '不用了',
+          kind: ButtonKind.quiet,
+          onPressed: () => unawaited(_answerWidgetOffer(place: false)),
+        ),
+      ],
+    );
   }
 
   /// Asks before the large speech model download, then shows its progress.

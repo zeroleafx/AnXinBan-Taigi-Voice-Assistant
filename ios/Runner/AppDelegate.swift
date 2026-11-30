@@ -14,6 +14,7 @@ import AuthenticationServices
     return authWindow!
   }
   private let recognizer = BreezeRecognizer()
+  private var quickTalk: QuickTalkWidgetBridge?
   private var torchWatch: NSKeyValueObservation?
   private var torchDeactivating: NSObjectProtocol?
 
@@ -32,6 +33,12 @@ import AuthenticationServices
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let widget = engineBridge.pluginRegistry.registrar(forPlugin: "QuickTalkWidget") {
+      let bridge = QuickTalkWidgetBridge(messenger: widget.messenger())
+      // Taps on the home-screen widget open the app with its links.
+      widget.addSceneDelegate(bridge)
+      quickTalk = bridge
+    }
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BreezeSpeech") else { return }
     let authChannel = FlutterMethodChannel(name: "anxinban/auth", binaryMessenger: registrar.messenger())
     authChannel.setMethodCallHandler { [weak self] call, reply in

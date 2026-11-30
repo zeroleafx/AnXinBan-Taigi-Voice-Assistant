@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:an_xin_ban/assistant_controller.dart';
 import 'package:an_xin_ban/contact_matcher.dart';
 import 'package:an_xin_ban/emergency_store.dart';
 import 'package:an_xin_ban/home_page.dart';
+import 'package:an_xin_ban/home_screen_widget.dart';
 import 'package:an_xin_ban/main.dart';
 import 'package:an_xin_ban/place.dart';
 import 'package:an_xin_ban/recording_controller.dart';
@@ -15,6 +17,7 @@ import 'package:an_xin_ban/speech_model.dart';
 import 'package:an_xin_ban/taigi_voice.dart';
 import 'package:an_xin_ban/voice_command.dart';
 
+import 'support/fake_home_screen_widget.dart';
 import 'support/fake_phone.dart';
 import 'support/fake_voice.dart';
 
@@ -104,6 +107,7 @@ void main() {
     Size size, {
     double text = 1,
     TaigiVoice? voice,
+    HomeScreenWidget? homeWidget,
   }) async {
     tester.view.physicalSize = size * 3;
     tester.view.devicePixelRatio = 3;
@@ -117,6 +121,7 @@ void main() {
           assistant: assistant,
           model: model,
           voice: voice,
+          homeScreenWidget: homeWidget,
         ),
       ),
     );
@@ -577,6 +582,183 @@ void main() {
       );
       expect(confirm.onPressed, isNull);
       expect(synthesizer.downloadAttempts, 0);
+    });
+  });
+  group('the home-screen widget', () {
+    late FakeHomeScreenWidget launcher;
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      launcher = FakeHomeScreenWidget();
+    });
+
+    const offer = '要在桌面放快速小工具嗎？';
+    const again = '桌面的小工具不見了，要再放一個嗎？';
+
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> stop(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsLabel('停止錄音'));
+      await settle(tester);
+    }
+
+    testWidgets('is offered after the speech model download', (tester) async {
+      final store = ModelStore(ModelNetwork.unmetered);
+      model = SpeechModelController(store);
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      expect(find.text(offer), findsNothing);
+
+      await tester.tap(find.text('開始下載'));
+      await tester.pump();
+      store.finish.complete();
+      await settle(tester);
+      expect(find.text(offer), findsOneWidget);
+      expect(find.text('可以這樣講'), findsNothing);
+
+      await press(tester, find.text('放到桌面'));
+      expect(launcher.pins, 1);
+      expect(find.text(offer), findsNothing);
+      expect(find.text('可以這樣講'), findsOneWidget);
+    });
+
+    testWidgets('"不用了" is remembered', (tester) async {
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      await press(tester, find.text('不用了'));
+      expect(launcher.pins, 0);
+      expect(find.text(offer), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      expect(find.text(offer), findsNothing);
+      expect(find.text('可以這樣講'), findsOneWidget);
+    });
+
+    testWidgets('is not offered while it is on the home screen', (
+      tester,
+    ) async {
+      launcher.place();
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      expect(find.text(offer), findsNothing);
+    });
+
+    testWidgets('is offered again when it was taken off the home screen', (
+      tester,
+    ) async {
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      await press(tester, find.text('放到桌面'));
+      launcher.place();
+
+      // Taken off while the app was in the background.
+      launcher.remove();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+      expect(find.text(again), findsOneWidget);
+      await press(tester, find.text('放到桌面'));
+      expect(launcher.pins, 2);
+      expect(find.text(again), findsNothing);
+    });
+
+    testWidgets(
+      'on iPhone it says how to add it, also after it was taken off',
+      (tester) async {
+        // iOS cannot add a widget for the person.
+        launcher.current = const HomeScreenWidgetStatus(supported: true);
+        await open(tester, const Size(393, 852), homeWidget: launcher);
+        await settle(tester);
+        expect(find.text('可以在桌面放快速小工具'), findsOneWidget);
+        expect(find.textContaining('「編輯」→「加入小工具」'), findsOneWidget);
+        expect(find.text('放到桌面'), findsNothing);
+
+        await press(tester, find.text('知道了'));
+        expect(launcher.pins, 0);
+        expect(find.text('可以在桌面放快速小工具'), findsNothing);
+        expect(find.text('可以這樣講'), findsOneWidget);
+
+        // Added from the home screen, then taken off.
+        launcher.place();
+        launcher.remove();
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await settle(tester);
+        expect(find.text('桌面的小工具不見了，可以再放一個'), findsOneWidget);
+        await press(tester, find.text('知道了'));
+        expect(find.text('桌面的小工具不見了，可以再放一個'), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets('says how to add it where the launcher cannot be asked', (
+      tester,
+    ) async {
+      launcher.current = const HomeScreenWidgetStatus(supported: true);
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      expect(find.textContaining('點「小工具」'), findsOneWidget);
+      expect(find.text('知道了'), findsOneWidget);
+    });
+
+    testWidgets('its speak button starts listening', (tester) async {
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      launcher.tap(WidgetTap.listen);
+      await settle(tester);
+      expect(recording.isRecording, isTrue);
+      expect(find.text('正在聽…'), findsOneWidget);
+      await stop(tester);
+    });
+
+    testWidgets('a tap that opened the app listens once speech is ready', (
+      tester,
+    ) async {
+      launcher.waiting = WidgetTap.listen;
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      expect(recording.isRecording, isTrue);
+      expect(launcher.waiting, isNull);
+      await stop(tester);
+    });
+
+    testWidgets('its speak button does nothing before the model is there', (
+      tester,
+    ) async {
+      model = SpeechModelController(ModelStore(ModelNetwork.unmetered));
+      launcher.waiting = WidgetTap.listen;
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      expect(recording.isRecording, isFalse);
+      expect(find.text('開始下載'), findsOneWidget);
+    });
+
+    testWidgets('its help button shows the help card and calls no one', (
+      tester,
+    ) async {
+      store.contact = daughter;
+      await assistant.initialize();
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      launcher.tap(WidgetTap.help);
+      await settle(tester);
+      expect(find.text('需要幫忙嗎？'), findsOneWidget);
+      expect(phone.dialed, isEmpty);
+    });
+
+    testWidgets('its help button works before the model is there', (
+      tester,
+    ) async {
+      model = SpeechModelController(ModelStore(ModelNetwork.unmetered));
+      launcher.waiting = WidgetTap.help;
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      expect(find.text('需要幫忙嗎？'), findsOneWidget);
     });
   });
 }
