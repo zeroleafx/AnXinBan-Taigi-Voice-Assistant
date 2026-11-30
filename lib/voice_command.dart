@@ -209,7 +209,8 @@ VoiceCommand? guessVoiceCommand(
   bool unplaced(VoiceCommand command) =>
       command is UnknownCommand || command is OpenNamedAppCommand;
 
-  final heard = normalizeTranscript(transcript);
+  final spoken = _Spoken(transcript);
+  final heard = spoken.text;
   final asWritten = parseVoiceCommand(heard, torchOn: torchOn);
   if (!unplaced(asWritten)) return null;
   // An app's own name, however short.
@@ -222,55 +223,97 @@ VoiceCommand? guessVoiceCommand(
   }
 
   final said = heard.runes.toList();
-  final fixes = <({int start, List<int> word, int cost})>[];
+  final fixes = <_Fix>[];
+  final written = <({int start, int end})>[];
   for (final known in _soundWords) {
     final word = known.runes.toList();
     for (var start = 0; start + word.length <= said.length; start++) {
-      final stretch = String.fromCharCodes(said, start, start + word.length);
-      final cost = stretch == known ? null : sounds.alike(stretch, known);
-      if (cost != null) fixes.add((start: start, word: word, cost: cost));
+      final end = start + word.length;
+      final stretch = String.fromCharCodes(said, start, end);
+      if (stretch == known) {
+        written.add((start: start, end: end));
+        continue;
+      }
+      // A word does not run across a pause: "住得久，我看" has no 救我.
+      if (spoken.pauses.any((pause) => start < pause && pause < end)) continue;
+      final cost = sounds.alike(stretch, known);
+      if (cost != null) {
+        fixes.add((start: start, end: end, word: word, cost: cost));
+      }
     }
   }
+  // Nor is a word that is there as written pulled apart to make another:
+  // "我看見訊息了" has 訊息, so its 見訊 is not 簡訊. A fix may take such a
+  // word whole, as 大電話 takes 電話.
+  fixes.removeWhere(
+    (fix) => written.any(
+      (word) =>
+          fix.start < word.end &&
+          word.start < fix.end &&
+          (word.start < fix.start || fix.end < word.end),
+    ),
+  );
   // The surest fixes first, and of those the longest words.
   fixes.sort((a, b) {
     final surer = a.cost.compareTo(b.cost);
     return surer != 0 ? surer : b.word.length.compareTo(a.word.length);
   });
 
-  // Every fix that fits beside the surer ones, then each one alone.
-  final together = <({int start, List<int> word, int cost})>[];
-  for (final fix in fixes) {
-    final end = fix.start + fix.word.length;
-    final overlaps = together.any(
-      (other) =>
-          fix.start < other.start + other.word.length && other.start < end,
-    );
-    if (!overlaps) together.add(fix);
+  // Of [some], each fix that fits beside the surer ones.
+  List<_Fix> beside(Iterable<_Fix> some) {
+    final kept = <_Fix>[];
+    for (final fix in some) {
+      final taken = kept.any(
+        (other) => fix.start < other.end && other.start < fix.end,
+      );
+      if (!taken) kept.add(fix);
+    }
+    return kept;
   }
-  for (final attempt in [
-    if (together.length > 1) together,
-    for (final fix in fixes) [fix],
-  ]) {
+
+  VoiceCommand read(List<_Fix> attempt) {
     final mended = [...said];
     for (final fix in attempt) {
-      mended.setRange(fix.start, fix.start + fix.word.length, fix.word);
+      mended.setRange(fix.start, fix.end, fix.word);
     }
     final command = parseVoiceCommand(
       String.fromCharCodes(mended),
       torchOn: torchOn,
     );
-    if (command case SendMessageCommand(:final name, :final body)) {
-      // The message itself stays as it was said, capitals and commas too.
-      return SendMessageCommand(
-        name: name,
-        body: _Spoken(transcript).tail(body.length),
-        viaLine: command.viaLine,
-      );
-    }
+    // The message itself stays as it was said, capitals and commas too.
+    return command is SendMessageCommand
+        ? SendMessageCommand(
+            name: command.name,
+            body: spoken.tail(command.body.length),
+            viaLine: command.viaLine,
+          )
+        : command;
+  }
+
+  // A message's words are the person's own, whatever they sound like:
+  // "傳檢訊給阿明說就我一個人在家" is no call for help. So first only what
+  // comes before 說 is put right.
+  for (var at = 0; at < said.length; at++) {
+    if (!_says.contains(said[at])) continue;
+    final lead = beside(fixes.where((fix) => fix.end <= at));
+    if (lead.isEmpty) continue;
+    final command = read(lead);
+    if (command is SendMessageCommand) return command;
+  }
+  // Then every fix that fits beside the surer ones, then each one alone.
+  final together = beside(fixes);
+  for (final attempt in [
+    if (together.length > 1) together,
+    for (final fix in fixes) [fix],
+  ]) {
+    final command = read(attempt);
     if (!unplaced(command)) return command;
   }
   return null;
 }
+
+/// A stretch of what was heard, and the known word it sounds like.
+typedef _Fix = ({int start, int end, List<int> word, int cost});
 
 /// Off wins over on, so "不要開" switches off. Null when neither is said.
 bool? _switchTo(String text) {
@@ -289,14 +332,19 @@ class _Spoken {
   _Spoken(this.original) {
     final out = StringBuffer();
     var offset = 0;
+    var characters = 0;
     for (var rune in original.runes) {
       final start = offset;
       offset += rune > 0xFFFF ? 2 : 1;
       if (rune >= 0xFF01 && rune <= 0xFF5E) rune -= 0xFEE0;
       final char = String.fromCharCode(rune);
-      if (_dropped.hasMatch(char)) continue;
+      if (_dropped.hasMatch(char)) {
+        if (characters > 0) pauses.add(characters);
+        continue;
+      }
       final folded = (_simplified[char] ?? char).toLowerCase();
       out.write(folded);
+      characters += folded.runes.length;
       for (var i = 0; i < folded.length; i++) {
         _offsets.add(start);
       }
@@ -307,6 +355,10 @@ class _Spoken {
   final String original;
   late final String text;
   final _offsets = <int>[];
+
+  /// Where a space or a punctuation mark was dropped, counted in characters
+  /// of [text]: 4 for "我剛進門，電話就來了".
+  final pauses = <int>{};
 
   /// The original wording of the last [length] normalized characters.
   String tail(int length) => length <= 0 || length > text.length
@@ -484,14 +536,15 @@ final _openNamed = [
 
 /// Words [guessVoiceCommand] knows by sound. Only words that are unlikely to
 /// come up by chance: 天氣 is left out because "明天起床" has "天起" in
-/// it, which sounds the same, and 定位 because of 訂位.
+/// it, which sounds the same, 定位 because of 訂位, and 帶我去 and 載我去
+/// because of "帶我起來" and "在我去之前".
 final _soundWords = [
   // Missing a call for help is worse than asking once too often.
   '救命', '救我', '救人', '求救', '跌倒', '摔倒', '跋倒', '爬不起來', '站不起來', //
   '很緊急', '緊急狀況', '緊急情況', '緊急事件', _contactWord,
   '救護車', '報警', '打給警察', '打予警察', '叫警察', '找警察', '警察局', '派出所',
   '手電筒', '手電仔', '閃光燈',
-  '打電話', '電話', '位置', '導航', '帶我去', '帶我到', '載我去', '載我到',
+  '打電話', '電話', '位置', '導航',
   '農曆', '舊曆', '陰曆', '農民曆', '禮拜幾', '星期幾',
   for (final names in _apps.values) ...names.where((name) => name.length > 1),
 ];
@@ -559,6 +612,9 @@ final _lineMessage = RegExp(
   r'用(?:line|賴)(?:傳訊息|傳)?(?:給|予|跟|和|佮).+?)(?:說|講)(.+)$',
 );
 const _notMessages = {'電話', '視訊', '話', '一下'};
+
+/// What the words of a message come after.
+final _says = '說講寫'.runes.toSet();
 
 const _callVerb = r'(?:打|撥|敲)';
 const _callSize = r'(?:一通|一個|個|通)?';

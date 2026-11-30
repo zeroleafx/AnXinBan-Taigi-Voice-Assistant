@@ -256,7 +256,6 @@ void main() {
       expectGuess('打店話給阿明', calls('阿明'));
       expectGuess('大電話給女兒', calls('女兒'));
       expectGuess('導行到台北車站', goesTo('台北車站'));
-      expectGuess('代我去郵局', goesTo('郵局'));
       expectGuess('今天星期己', date(lunar: false));
       expectGuess('我的位址在哪裡', isA<WhereAmICommand>());
       expectGuess('把我的位志傳給女兒', sharesWith('女兒'));
@@ -293,6 +292,28 @@ void main() {
       expectGuess('傳檢訊給阿明', writes('阿明', ''));
     });
 
+    test('the words of a message do not become a command', () {
+      // They sound like 救我, 手電筒 and 跌倒, and are still what to send.
+      expectGuess('傳檢訊給阿明說就我一個人在家', writes('阿明', '就我一個人在家'));
+      expectGuess('傳檢訊給阿明說手店筒沒電了', writes('阿明', '手店筒沒電了'));
+      expectGuess('發訊西給女兒講股票跌到谷底了', writes('女兒', '股票跌到谷底了'));
+    });
+
+    test('a word does not run across a pause', () {
+      for (final transcript in ['這裡住得久，我看不用搬', '他愛喝酒 我不喝']) {
+        expect(parseVoiceCommand(transcript), isA<UnknownCommand>());
+        expect(guess(transcript), isNull, reason: transcript);
+      }
+      expectGuess('唉唷，就我', isA<EmergencyCommand>());
+    });
+
+    test('a word that is there as written is not pulled apart', () {
+      // 見訊 sounds like 簡訊, but 訊息 is already a word here.
+      expect(parseVoiceCommand('我看見訊息了'), isA<UnknownCommand>());
+      expect(guess('我看見訊息了'), isNull);
+      expectGuess('大電話給女兒', calls('女兒'));
+    });
+
     test('what is understood as written is left alone', () {
       for (final transcript in [
         '幫我開LINE', '打給阿明', '開手電筒', '帶我去台北車站', '現在幾點', //
@@ -317,6 +338,9 @@ void main() {
         '一百幾十塊', '活在當下', '洗臉梳頭', '收電費的來了', '他要娶老婆',
         '這個位子有人坐嗎', '用手點一下', '我的眼鏡放在哪', '藥吃了沒',
         '一朵花', '我的手機壞了', '明天的事明天再說', '把窗戶打開', '嗯嗯嗯',
+        // 在 and 再 sound like 載, 代 like 帶, and 起 like 去.
+        '在我去之前要先吃藥', '在我到家以前', '再我去一趟', '代我去開會',
+        '帶我起來', '我看見訊息了',
       ]) {
         expect(guess(transcript), isNull, reason: transcript);
       }

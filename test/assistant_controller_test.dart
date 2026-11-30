@@ -628,6 +628,17 @@ void main() {
       expect(phone.texts.single, ('0912 345 678', '我晚一點到'));
     });
 
+    test('the words of a message do not become a command', () async {
+      await assistant.handle('傳檢訊給阿明說手店筒沒電了');
+      expect(shown().title, '要傳簡訊給 阿明 嗎？');
+      expect(phone.torch, isNull);
+      await tap('確認');
+      expect(phone.texts.single, ('0912 345 678', '手店筒沒電了'));
+
+      await assistant.handle('傳檢訊給阿明說就我一個人在家');
+      expect(shown().title, '要傳簡訊給 阿明 嗎？');
+    });
+
     test('a word heard wrong still does what was asked', () async {
       await assistant.handle('開手店筒');
       expect(phone.torch, true);

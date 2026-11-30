@@ -79,6 +79,10 @@ the assistant goes by how they sound (`lib/sound_table.dart`):
   everyday word may differ in one character, or two from four characters on
   (「手電桶」, not 「首店桶」), and only words that are unlikely to come up by
   chance are looked for: see `_soundWords` in `lib/voice_command.dart`.
+- A word is not made out across a pause (the space or comma in 「住得久，我看」
+  leaves no 救我), nor from part of a word that is written right
+  (「我看見訊息了」 has 訊息, so its 見訊 is not 簡訊). The words of a message
+  stay the person's own: 「傳檢訊給阿明說就我一個人在家」 is a message to 阿明.
 - Anything that fits as written is done as before; sound only fills in when
   nothing does. Among contacts it also adds anyone closer: for 「阿銘」, 阿明
   is offered ahead of 王銘傳, who merely has one of the characters, and the
