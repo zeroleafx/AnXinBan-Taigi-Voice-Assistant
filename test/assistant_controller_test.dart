@@ -615,6 +615,28 @@ void main() {
       expect(shown().title, '需要通訊錄權限');
     });
 
+    test('someone the family also listed is offered once', () async {
+      assistant.familyContacts = const [
+        ContactEntry(name: '美玲', numbers: ['0955-123-456']),
+      ];
+      phone.contacts = const [
+        ContactEntry(name: '美玲', nickname: '', numbers: ['+886 955 123 456']),
+        ContactEntry(name: '阿明', numbers: ['0912 345 678']),
+      ];
+      await assistant.handle('打給美齡');
+      expect(shown().title, '要打給 美玲 嗎？');
+      expect(shown().detail, '0955-123-456');
+      // A name only the phone book has for her still finds her.
+      phone.contacts = const [
+        ContactEntry(name: '美玲', nickname: '阿妹', numbers: ['0955-123-456']),
+        ContactEntry(name: '陳小姐', numbers: ['0955-123-456']),
+      ];
+      await assistant.handle('打給阿妹');
+      expect(shown().title, '要打給 美玲 嗎？');
+      await assistant.handle('打給陳小姐');
+      expect(shown().title, '要打給 陳小姐 嗎？');
+    });
+
     test('a name no one has is still not found', () async {
       await assistant.handle('打給阿發');
       expect(shown().title, '找不到「阿發」');

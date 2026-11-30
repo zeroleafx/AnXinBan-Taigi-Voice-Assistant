@@ -40,6 +40,14 @@ void main() {
     expect(names(matchContacts('王小明先生', book)), ['王小明']);
   });
 
+  test('a number is the same however it is written', () {
+    expect(asDialed('0912-345-678'), '0912345678');
+    expect(asDialed('+886 912 345 678'), '0912345678');
+    expect(asDialed('886-2-8861-2345'), asDialed('(02) 8861-2345'));
+    // A number that happens to begin with 886 has no country in front.
+    expect(asDialed('8861-2345'), '88612345');
+  });
+
   test('contacts without a phone number are never offered', () {
     expect(matchContacts('沒有電話', book), isEmpty);
     expect(matchContacts('不存在的人', book), isEmpty);
@@ -70,6 +78,8 @@ void main() {
 
     test('a family word heard wrong still finds how it was saved', () {
       expect(heard('阿木'), ['媽媽']);
+      // The word itself before another word for the same person.
+      expect(heard('阿木', [person('媽媽'), person('阿母')]), ['阿母']);
       expect(heard('女而', [person('查某囝'), person('阿明')]), ['查某囝']);
       // Someone called 阿木 as written is still offered.
       final people = [person('林木森'), person('媽媽')];
@@ -97,6 +107,24 @@ void main() {
 
     test('a name that fits whole as written is the only answer', () {
       expect(heard('阿明', [person('阿銘'), person('阿明')]), ['阿明']);
+      // 阿木 sounds like 阿母, but someone is called just that.
+      expect(heard('阿木', [person('阿母'), person('阿木')]), ['阿木']);
+    });
+
+    test('the name that fits best as written keeps a place', () {
+      final people = [person('阿明'), person('阿名'), person('阿鳴'), person('王銘傳')];
+      expect(names(matchContacts('阿銘', people)), ['王銘傳']);
+      final three = matchContacts(
+        '阿銘',
+        people,
+        limit: 3,
+        sounds: shippedSounds,
+      );
+      expect(names(three), hasLength(3));
+      expect(names(three).take(2), everyElement(isIn(['阿明', '阿名', '阿鳴'])));
+      expect(names(three).last, '王銘傳');
+      // With room for everyone, the three who sound closer and then him.
+      expect(heard('阿銘', people), ['阿明', '阿名', '阿鳴', '王銘傳']);
     });
 
     test('close calls are all offered, the closest first', () {

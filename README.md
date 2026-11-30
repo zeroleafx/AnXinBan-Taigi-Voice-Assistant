@@ -86,7 +86,8 @@ the assistant goes by how they sound (`lib/sound_table.dart`):
 - Anything that fits as written is done as before; sound only fills in when
   nothing does. Among contacts it also adds anyone closer: for 「阿銘」, 阿明
   is offered ahead of 王銘傳, who merely has one of the characters, and the
-  person picks.
+  person picks. 王銘傳 keeps a place however many sound closer, and someone
+  the family listed who is in the phone book too is offered once.
 - A guess never calls anyone or changes a setting by itself. Calls and
   messages already ask first. A guessed call for help shows the help card
   without dialing, a guessed 119 or 110 asks first, and a guessed emergency

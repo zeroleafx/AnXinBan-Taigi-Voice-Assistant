@@ -19,6 +19,18 @@ class ContactEntry {
   String get number => numbers.first;
 }
 
+/// A phone number as it is dialed within Taiwan, so that one number written
+/// two ways compares equal: "+886 912-345-678" is "0912345678".
+String asDialed(String number) {
+  final digits = number.replaceAll(_notDigit, '');
+  // Too long to be a number within Taiwan, so 886 is the country.
+  if (digits.length < 11 || !digits.startsWith('886')) return digits;
+  final local = digits.substring(3);
+  return local.startsWith('0') ? local : '0$local';
+}
+
+final _notDigit = RegExp('[^0-9]');
+
 /// Contacts that best match a spoken name, best first.
 ///
 /// More than one result means the names tie and the person should pick.
@@ -40,15 +52,20 @@ List<ContactEntry> matchContacts(
     for (final word in _sameAs[query] ?? const []) word: _otherWord,
   };
   // A family word heard a little wrong still stands for the others: "阿木"
-  // is 阿母, who may be saved as 媽媽.
+  // is 阿母, who may be saved as 媽媽. It counts as a name does that only
+  // sounds like what was said, so a contact who is called 阿木 comes first.
   final guessed = <String, int>{};
   if (sounds != null) {
     for (final MapEntry(key: word, value: others) in _sameAs.entries) {
       final cost = sounds.alike(query, word);
       if (cost == null) continue;
+      final bySound = _bySound + _apart(cost, word);
       for (final other in [word, ...others]) {
         if (asked.containsKey(other)) continue;
-        guessed.putIfAbsent(other, () => other == word ? cost : _otherWord);
+        guessed.putIfAbsent(
+          other,
+          () => other == word ? bySound : bySound + _otherWord,
+        );
       }
     }
   }
@@ -93,11 +110,27 @@ List<ContactEntry> matchContacts(
     final better = b.$1.compareTo(a.$1);
     return better != 0 ? better : a.$3.name.length.compareTo(b.$3.name.length);
   });
-  return [for (final (_, _, contact) in winners.take(limit)) contact];
+  final kept = winners.take(limit).toList();
+  // However many sound closer, the last place is for the name that fits
+  // best as written.
+  bool fitsBest((int, int, ContactEntry) entry) =>
+      entry.$2 > 0 && entry.$2 == topWritten;
+  if (kept.isNotEmpty && !kept.any(fitsBest)) {
+    final written = winners.where(fitsBest).firstOrNull;
+    if (written != null) kept.last = written;
+  }
+  return [for (final (_, _, contact) in kept) contact];
 }
 
 /// Taken off the score of another word for the person who was named.
 const _otherWord = 1000;
+
+/// Taken off the score of a family word that only sounds like what was
+/// said, which leaves it what [_soundScore] gives a name that does.
+const _bySound = 2000;
+
+/// What comes off for how far the sounds of [word] are from what was said.
+int _apart(int cost, String word) => cost * 100 ~/ word.length;
 
 /// Scores this close together are a tie.
 const _nearly = 100;
@@ -119,14 +152,13 @@ int _score(String query, String name) {
 /// much as part of a name as written (陳美齡). Up to 250 comes off for how
 /// far the sounds are apart.
 int _soundScore(String query, String name, SoundTable sounds) {
-  int apart(int cost, String word) => cost * 100 ~/ word.length;
   final whole = sounds.alike(query, name, name: true);
-  if (whole != null) return 8000 - apart(whole, query);
+  if (whole != null) return 8000 - _apart(whole, query);
   // "美齡" for 陳美玲, or "美齡阿姨" for 美玲.
   final (part, of) = query.length < name.length ? (query, name) : (name, query);
   if (part.length >= 2) {
     final cost = sounds.within(part, of, name: true);
-    if (cost != null) return 7000 - apart(cost, part);
+    if (cost != null) return 7000 - _apart(cost, part);
   }
   // "銘哥" for 阿明.
   final core = _core(query);
@@ -134,7 +166,7 @@ int _soundScore(String query, String name, SoundTable sounds) {
   final cost =
       sounds.within(core, name, name: true) ??
       sounds.alike(core, _core(name), name: true);
-  return cost == null ? 0 : 5000 - apart(cost, core);
+  return cost == null ? 0 : 5000 - _apart(cost, core);
 }
 
 /// "阿明" and "明哥" both come down to "明".

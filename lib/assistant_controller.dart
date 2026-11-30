@@ -430,9 +430,14 @@ class AssistantController extends ChangeNotifier {
     final saved = matchContacts(name, familyContacts, limit: 3);
     if (saved.isNotEmpty) return offer(saved);
     final access = await actions.loadContacts();
+    final listed = _listed();
     final matches = matchContacts(
       name,
-      [...familyContacts, ...access.contacts],
+      [
+        ...familyContacts,
+        // Someone the family listed is not offered again from the phone book.
+        ...access.contacts.where((contact) => !listed(contact)),
+      ],
       limit: 3,
       sounds: sounds,
     );
@@ -451,6 +456,25 @@ class AssistantController extends ChangeNotifier {
       Icons.person_search_rounded,
       '找不到「$name」',
       detail: '通訊錄裡沒有這個名字',
+    );
+  }
+
+  /// Tells whether the family listed a phone book entry themselves: the same
+  /// number, under every name the entry goes by.
+  bool Function(ContactEntry contact) _listed() {
+    Set<String> names(ContactEntry entry) => {
+      for (final label in [entry.name, ?entry.nickname, ...entry.aliases])
+        if (normalizeTranscript(label).isNotEmpty) normalizeTranscript(label),
+    };
+    // Each number the family gave, with the names they gave it.
+    final saved = <String, Set<String>>{};
+    for (final contact in familyContacts) {
+      for (final number in contact.numbers.map(asDialed)) {
+        if (number.isNotEmpty) (saved[number] ??= {}).addAll(names(contact));
+      }
+    }
+    return (contact) => contact.numbers.any(
+      (number) => saved[asDialed(number)]?.containsAll(names(contact)) ?? false,
     );
   }
 
