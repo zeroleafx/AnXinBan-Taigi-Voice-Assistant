@@ -65,7 +65,9 @@ class SoundTable {
 
   static Future<SoundTable?> _read() async {
     try {
-      return SoundTable.parse(
+      // Some twenty thousand characters: away from the thread that draws.
+      return await compute(
+        SoundTable.parse,
         await rootBundle.loadString('assets/fuzzy/char_readings.txt'),
       );
     } catch (_) {
