@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#40FFFFFF">
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#18707070">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#E0583C" />
+            <solid android:color="#FAE5DE" />
             <corners android:radius="18dp" />
         </shape>
     </item>

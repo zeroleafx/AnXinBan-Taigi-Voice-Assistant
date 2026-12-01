@@ -25,6 +25,15 @@ final class QuickTalkWidgetBridge: NSObject, FlutterSceneLifeCycleDelegate {
     channel.setMethodCallHandler { [weak self] call, reply in
       guard let self else { return reply(nil) }
       switch call.method {
+      case "setReminder":
+        if #available(iOS 17, *), let defaults = UserDefaults(suiteName: "group.com.example.anXinBan.widgets") {
+          let value = call.arguments as? String
+          if defaults.string(forKey: "reminder") != value {
+            defaults.set(value, forKey: "reminder")
+            WidgetCenter.shared.reloadTimelines(ofKind: "ReminderTalkWidget")
+          }
+        }
+        reply(nil)
       case "status": self.status(reply)
       case "requestPin": reply(false)
       case "forgetRemoval":
@@ -44,7 +53,7 @@ final class QuickTalkWidgetBridge: NSObject, FlutterSceneLifeCycleDelegate {
       DispatchQueue.main.async {
         // Unknown, so not offered rather than offered wrongly.
         guard case .success(let widgets) = result else { return reply(["supported": false]) }
-        let placed = widgets.contains { $0.kind == Self.kind }
+        let placed = widgets.contains { $0.kind == Self.kind || $0.kind == "ReminderTalkWidget" }
         let defaults = UserDefaults.standard
         if placed {
           defaults.set(true, forKey: Self.seenKey)

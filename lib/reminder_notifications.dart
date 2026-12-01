@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,6 +32,19 @@ class ReminderNotifications {
   }
 
   static Future<void> _sync(List<Map<String, String>> entries) async {
+    final reminder = entries.where((e) => e['kind'] == 'reminder').firstOrNull;
+    final summary = [
+      reminder?['time'],
+      reminder?['label'],
+    ].whereType<String>().where((s) => s.isNotEmpty).join('  ');
+    try {
+      await const MethodChannel('anxinban/home_widget')
+          .invokeMethod<void>('setReminder', summary.isEmpty ? null : summary);
+    } on MissingPluginException {
+      // The widget extension is optional for notification scheduling.
+    } on PlatformException catch (error) {
+      debugPrint('Widget refresh failed: ${error.code}');
+    }
     final prefs = await SharedPreferences.getInstance();
     const key = 'scheduled_family_reminders';
     final saved = Map<String, dynamic>.from(

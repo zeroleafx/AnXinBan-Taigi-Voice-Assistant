@@ -18,9 +18,11 @@ import io.flutter.plugin.common.MethodChannel
  * It also remembers when the last one is taken off the home screen, so the
  * app can tell "removed" apart from "never added" and offer it again.
  */
-class QuickTalkWidget : AppWidgetProvider() {
+open class QuickTalkWidget : AppWidgetProvider() {
+  protected open val showsReminder = false
+
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-    val views = views(context)
+    val views = views(context, showsReminder)
     for (id in ids) manager.updateAppWidget(id, views)
   }
 
@@ -28,7 +30,7 @@ class QuickTalkWidget : AppWidgetProvider() {
   override fun onEnabled(context: Context) = rememberRemoved(context, false)
 
   // The last one was taken off. There was one, so it was not "never added".
-  override fun onDisabled(context: Context) = rememberRemoved(context, true)
+  override fun onDisabled(context: Context) = rememberRemoved(context, !placed(context))
 
   companion object {
     const val ACTION_LISTEN = "com.example.an_xin_ban.widget.LISTEN"
@@ -36,10 +38,20 @@ class QuickTalkWidget : AppWidgetProvider() {
     private const val PREFERENCES = "quick_talk_widget"
     private const val REMOVED = "removed"
 
-    private fun views(context: Context) =
-      RemoteViews(context.packageName, R.layout.quick_talk_widget).apply {
+    private fun views(context: Context, reminder: Boolean) =
+      RemoteViews(
+        context.packageName,
+        if (reminder) R.layout.quick_talk_reminder else R.layout.quick_talk_widget,
+      ).apply {
         setOnClickPendingIntent(R.id.widget_listen, open(context, ACTION_LISTEN, 1))
-        setOnClickPendingIntent(R.id.widget_help, open(context, ACTION_HELP, 2))
+        if (reminder) {
+          setOnClickPendingIntent(R.id.widget_help, open(context, ACTION_HELP, 2))
+          setTextViewText(
+            R.id.widget_reminder,
+            preferences(context).getString("reminder", null)
+              ?: context.getString(R.string.widget_no_reminder),
+          )
+        }
       }
 
     private fun open(context: Context, action: String, code: Int): PendingIntent =
@@ -62,7 +74,13 @@ class QuickTalkWidget : AppWidgetProvider() {
     }
 
     private fun placed(context: Context) =
-      AppWidgetManager.getInstance(context).getAppWidgetIds(provider(context)).isNotEmpty()
+      AppWidgetManager.getInstance(context).let { manager ->
+        manager.getAppWidgetIds(provider(context)).isNotEmpty() ||
+          manager.getAppWidgetIds(reminderProvider(context)).isNotEmpty()
+      }
+
+    private fun reminderProvider(context: Context) =
+      ComponentName(context, ReminderTalkWidget::class.java)
 
     /** Whether the launcher lets the app ask to add the widget (Android 8 and later). */
     private fun pinSupported(context: Context) =
@@ -91,6 +109,16 @@ class QuickTalkWidget : AppWidgetProvider() {
                   "removed" to preferences(context).getBoolean(REMOVED, false),
                 )
               )
+            "setReminder" -> {
+              val summary = call.arguments as? String
+              val saved = preferences(context)
+              if (saved.getString("reminder", null) != summary) {
+                saved.edit().putString("reminder", summary).apply()
+                AppWidgetManager.getInstance(context)
+                  .updateAppWidget(reminderProvider(context), views(context, reminder = true))
+              }
+              result.success(null)
+            }
             "requestPin" -> result.success(requestPin(context))
             "forgetRemoval" -> {
               rememberRemoved(context, false)
@@ -104,4 +132,8 @@ class QuickTalkWidget : AppWidgetProvider() {
       }
     }
   }
+}
+
+class ReminderTalkWidget : QuickTalkWidget() {
+  override val showsReminder = true
 }

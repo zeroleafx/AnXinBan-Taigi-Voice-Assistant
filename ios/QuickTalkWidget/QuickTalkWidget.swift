@@ -11,6 +11,7 @@ import WidgetKit
 struct QuickTalkWidgetBundle: WidgetBundle {
   var body: some Widget {
     QuickTalkWidget()
+    ReminderTalkWidget()
   }
 }
 
@@ -20,11 +21,19 @@ struct QuickTalkWidget: Widget {
 
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: Self.kind, provider: QuickTalkTimeline()) { _ in
-      QuickTalkView()
+      Image(systemName: "mic.fill")
+        .font(.system(size: 34, weight: .semibold))
+        .foregroundStyle(.white)
+        .frame(width: 70, height: 70)
+        .background(Color(red: 0.16, green: 0.45, blue: 0.27), in: Circle())
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityLabel("按一下說話")
+        .widgetURL(QuickTalkLink.listen)
+        .containerBackground(.background, for: .widget)
     }
     .configurationDisplayName("安心BAN 說話")
-    .description("按一下就能用台語說話，也能馬上求救")
-    .supportedFamilies([.systemMedium])
+    .description("按一下就能用台語說話")
+    .supportedFamilies([.systemSmall])
     .contentMarginsDisabled()
   }
 }
@@ -49,46 +58,54 @@ struct QuickTalkTimeline: TimelineProvider {
 }
 
 struct QuickTalkView: View {
-  // The app's colours (lib/app_theme.dart): bone, leaf and coral.
-  private static let bone = Color(red: 0xFB / 255, green: 0xFA / 255, blue: 0xF7 / 255)
-  private static let leaf = Color(red: 0x29 / 255, green: 0x73 / 255, blue: 0x45 / 255)
-  private static let coral = Color(red: 0xE0 / 255, green: 0x58 / 255, blue: 0x3C / 255)
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.widgetRenderingMode) private var rendering
+
+  private var dark: Bool { scheme == .dark }
+  private var fullColor: Bool { rendering == .fullColor }
+  private var leaf: Color { Color(red: 0.16, green: 0.45, blue: 0.27) }
+  private var helpSurface: Color {
+    if !fullColor { return .primary.opacity(0.12) }
+    return Color(red: 0.98, green: 0.90, blue: 0.87)
+  }
 
   var body: some View {
     GeometryReader { size in
-      let gap = 8.0
-      // Speaking is two thirds of the width, help the rest.
-      let help = (size.size.width - gap * 3) / 3
-      HStack(spacing: gap) {
+      HStack(spacing: 12) {
         Link(destination: QuickTalkLink.listen) {
           VStack(spacing: 6) {
             Image(systemName: "mic.fill")
-              .font(.system(size: 36, weight: .semibold))
+              .font(.system(size: 28, weight: .semibold))
+              .foregroundStyle(fullColor ? Color.white : Color.primary)
+              .frame(width: 54, height: 54)
+              .background {
+                Circle().fill(fullColor ? leaf : Color.primary.opacity(0.20))
+                  .widgetAccentable()
+              }
               .accessibilityHidden(true)
             Text("按一下說話")
-              .font(.system(size: 22, weight: .bold))
-              .lineLimit(1)
-              .minimumScaleFactor(0.6)
+              .font(.title3.bold())
+              .foregroundStyle(fullColor && !dark ? leaf : Color.primary)
           }
-          .tile(Self.leaf)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .contentShape(Rectangle())
         }
+        .accessibilityLabel("按一下說話")
         Link(destination: QuickTalkLink.help) {
           VStack(spacing: 2) {
-            Text("SOS")
-              .font(.system(size: 24, weight: .heavy))
-              .accessibilityHidden(true)
-            Text("求救")
-              .font(.system(size: 20, weight: .bold))
+            Text("SOS").font(.subheadline.bold()).accessibilityHidden(true)
+            Text("求救").font(.title2.bold())
           }
-          .lineLimit(1)
-          .minimumScaleFactor(0.6)
-          .tile(Self.coral)
+          .foregroundStyle(fullColor ? Color(red: 0.56, green: 0.18, blue: 0.13) : Color.primary)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(helpSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+          .contentShape(Rectangle())
         }
-        .frame(width: help)
+        .accessibilityLabel("求救")
+        .frame(width: (size.size.width - 36) / 3)
       }
-      .padding(gap)
+      .padding(12)
     }
-    .containerBackground(Self.bone, for: .widget)
   }
 }
 
@@ -98,11 +115,24 @@ enum QuickTalkLink {
   static let help = URL(string: "com.anxinban.app://widget/help")!
 }
 
-extension View {
-  fileprivate func tile(_ color: Color) -> some View {
-    foregroundStyle(.white)
-      .padding(8)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(color, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+private struct ReminderTalkWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "ReminderTalkWidget", provider: QuickTalkTimeline()) { _ in
+      VStack(alignment: .leading, spacing: 0) {
+        Label(UserDefaults(suiteName: "group.com.example.anXinBan.widgets")?
+          .string(forKey: "reminder") ?? "目前沒有提醒事項", systemImage: "bell")
+          .font(.headline)
+          .lineLimit(1)
+          .privacySensitive()
+          .padding(.horizontal, 12)
+          .padding(.top, 10)
+        QuickTalkView()
+      }
+      .containerBackground(.background, for: .widget)
+    }
+    .configurationDisplayName("安心BAN 提醒與說話")
+    .description("上方顯示家人設定的第一則提醒，下方可以說話或求救")
+    .supportedFamilies([.systemMedium])
+    .contentMarginsDisabled()
   }
 }
