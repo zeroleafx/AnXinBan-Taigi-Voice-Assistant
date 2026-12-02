@@ -1236,7 +1236,7 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
                         repeat == 'once' &&
                         date != null &&
                         (time == null ||
-                            !(DateTime.tryParse('${date}T${time}')
+                            !(DateTime.tryParse('${date}T$time')
                                     ?.isAfter(DateTime.now()) ??
                                 false))) {
                       setState(() {

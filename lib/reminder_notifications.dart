@@ -42,8 +42,8 @@ class ReminderNotifications {
             e['location'],
             e['time'],
             e['repeat'],
-            if (e['date'] case final date?) date,
-            if (e['weekdays'] case final weekdays?) weekdays,
+            ?e['date'],
+            ?e['weekdays'],
           ]),
         ),
       )

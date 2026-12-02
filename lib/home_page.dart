@@ -256,9 +256,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                         [
                                           if ((entry['value'] ?? '').isNotEmpty)
                                             entry['value']!,
-                                          if (reminderScheduleLabel(entry)
-                                              case final schedule?)
-                                            schedule,
+                                          ?reminderScheduleLabel(entry),
                                           if ((entry['location'] ?? '')
                                               .isNotEmpty)
                                             entry['location']!,

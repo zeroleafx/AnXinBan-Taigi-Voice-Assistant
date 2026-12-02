@@ -885,9 +885,7 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
                                 subtitle: Text(
                                   entry['kind'] == 'reminder'
                                       ? [
-                                          if (reminderScheduleLabel(entry)
-                                              case final schedule?)
-                                            schedule,
+                                          ?reminderScheduleLabel(entry),
                                           if (entry['location'] != null)
                                             entry['location']!,
                                           entry['value']!,
