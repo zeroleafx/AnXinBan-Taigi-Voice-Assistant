@@ -1,3 +1,4 @@
+import 'home_screen_widget.dart';
 import 'reminder_schedule.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -36,10 +37,14 @@ class _FamilyDashboardState extends State<FamilyDashboard>
   bool busy = false;
   String? error;
   Timer? timer;
+  StreamSubscription<void>? widgetTaps;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widgetTaps = createHomeScreenWidget()?.tapped.listen(
+      (_) => unawaited(refresh()),
+    );
     unawaited(refresh());
     timer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
@@ -50,6 +55,7 @@ class _FamilyDashboardState extends State<FamilyDashboard>
 
   @override
   void dispose() {
+    unawaited(widgetTaps?.cancel());
     timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -62,8 +68,45 @@ class _FamilyDashboardState extends State<FamilyDashboard>
 
   Future<void>? activeRefresh;
   Future<void> refresh() => activeRefresh ??= loadLinks()
+      .then((_) => openWidgetTarget())
       .then((_) => checkPairingRequests())
       .whenComplete(() => activeRefresh = null);
+
+  Future<void> openWidgetTarget() async {
+    if (!mounted ||
+        !cloud.hasFamilyAccount ||
+        busy ||
+        !(ModalRoute.of(context)?.isCurrent ?? false)) {
+      return;
+    }
+    final owner = cloud.user;
+    final target = await DeviceHomeScreenWidget.takeFamilyTap();
+    if (!mounted || cloud.user != owner || target == null) return;
+    if (target == 'pair' && error == null && links.isEmpty) {
+      unawaited(invite());
+      return;
+    }
+    final index = links.indexWhere(
+      (link) => link['id'] == target && link['owner_id'] == owner,
+    );
+    if (index < 0) return;
+    final link = links[index];
+    unawaited(
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => ElderSettingsPage(
+                cloud: cloud,
+                link: link,
+                name: elderName(link, index),
+              ),
+            ),
+          )
+          .then((_) {
+            if (mounted) unawaited(refresh());
+          }),
+    );
+  }
 
   /// True while a pairing request is on screen, so it is not shown twice.
   bool reviewing = false;
@@ -108,7 +151,12 @@ class _FamilyDashboardState extends State<FamilyDashboard>
       );
       if (!mounted || cloud.user != owner) return;
       await drafts.prune(owner, owned.map((e) => e['id'] as String).toSet());
-      if (!mounted) return;
+      if (!mounted || cloud.user != owner) return;
+      await DeviceHomeScreenWidget.setFamilyWidget([
+        for (final (index, link) in owned.take(2).indexed)
+          {'id': link['id'] as String, 'name': elderName(link, index)},
+      ]);
+      if (!mounted || cloud.user != owner) return;
       setState(() {
         links = owned;
         versions = {
@@ -235,6 +283,7 @@ class _FamilyDashboardState extends State<FamilyDashboard>
               await FamilyDemoStore().write('pending', []);
               await FamilyDemoStore().write('applied', []);
               await cloud.client.auth.signOut(scope: SignOutScope.local);
+              await DeviceHomeScreenWidget.setFamilyWidget(null);
               if (navigator.mounted) {
                 navigator.pushAndRemoveUntil(
                   MaterialPageRoute<void>(builder: (_) => const WelcomePage()),

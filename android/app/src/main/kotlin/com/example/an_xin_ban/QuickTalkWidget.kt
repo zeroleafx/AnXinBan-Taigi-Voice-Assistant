@@ -33,19 +33,41 @@ open class QuickTalkWidget : AppWidgetProvider() {
   override fun onDisabled(context: Context) = rememberRemoved(context, !placed(context))
 
   companion object {
+    const val FAMILY_PREFIX = "com.example.an_xin_ban.widget.FAMILY."
     const val ACTION_LISTEN = "com.example.an_xin_ban.widget.LISTEN"
     const val ACTION_HELP = "com.example.an_xin_ban.widget.HELP"
     private const val PREFERENCES = "quick_talk_widget"
     private const val REMOVED = "removed"
 
-    private fun views(context: Context, reminder: Boolean) =
-      RemoteViews(
+    private fun views(context: Context, reminder: Boolean): RemoteViews {
+      val family = preferences(context).getString("familyElders", null)
+      if (family != null) {
+        val elders = org.json.JSONArray(family)
+        return RemoteViews(context.packageName, R.layout.quick_talk_family).apply {
+          setOnClickPendingIntent(R.id.widget_family, open(context, FAMILY_PREFIX + "dashboard", 3))
+          setViewVisibility(R.id.widget_family_grid, if (reminder) android.view.View.VISIBLE else android.view.View.GONE)
+          val rows = listOf(R.id.widget_family_first, R.id.widget_family_second)
+          for ((index, row) in rows.withIndex()) {
+            val elder = elders.optJSONObject(index)
+            val pair = reminder && index == 0 && elders.length() == 0
+            setViewVisibility(row, if (reminder && (elder != null || pair)) android.view.View.VISIBLE else android.view.View.GONE)
+            if (elder != null || pair) {
+              setTextViewText(row, elder?.getString("name") ?: context.getString(R.string.widget_family_pair))
+              val target = elder?.getString("id") ?: "pair"
+              setOnClickPendingIntent(row, open(context, FAMILY_PREFIX + target, 4 + index))
+            }
+          }
+        }
+      }
+      return RemoteViews(
         context.packageName,
         if (reminder) R.layout.quick_talk_reminder else R.layout.quick_talk_widget,
       ).apply {
         setOnClickPendingIntent(R.id.widget_listen, open(context, ACTION_LISTEN, 1))
         if (reminder) {
           setOnClickPendingIntent(R.id.widget_help, open(context, ACTION_HELP, 2))
+          setViewVisibility(R.id.widget_reminder,
+            if (preferences(context).contains("reminder")) android.view.View.VISIBLE else android.view.View.GONE)
           setTextViewText(
             R.id.widget_reminder,
             preferences(context).getString("reminder", null)
@@ -53,6 +75,8 @@ open class QuickTalkWidget : AppWidgetProvider() {
           )
         }
       }
+
+    }
 
     private fun open(context: Context, action: String, code: Int): PendingIntent =
       PendingIntent.getActivity(
@@ -109,6 +133,22 @@ open class QuickTalkWidget : AppWidgetProvider() {
                   "removed" to preferences(context).getBoolean(REMOVED, false),
                 )
               )
+            "setFamilyWidget" -> {
+              val elders = (call.arguments as? List<*>)?.let { org.json.JSONArray(it).toString() }
+              val saved = preferences(context)
+              if (saved.getString("familyElders", null) != elders) {
+                saved.edit().putString("familyElders", elders).apply()
+                val manager = AppWidgetManager.getInstance(context)
+                manager.updateAppWidget(provider(context), views(context, reminder = false))
+                manager.updateAppWidget(reminderProvider(context), views(context, reminder = true))
+              }
+              result.success(null)
+            }
+            "peekFamilyTap", "takeFamilyTap" -> {
+              val tap = activity.widgetTap(take = false)?.takeIf { it.startsWith("family:") }
+              if (tap != null && call.method == "takeFamilyTap") activity.widgetTap(take = true)
+              result.success(tap?.removePrefix("family:"))
+            }
             "setReminder" -> {
               val summary = call.arguments as? String
               val saved = preferences(context)

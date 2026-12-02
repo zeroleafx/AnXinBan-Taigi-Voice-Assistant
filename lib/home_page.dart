@@ -82,6 +82,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    if (!FamilyCloud.available || !FamilyCloud().hasFamilyAccount) {
+      unawaited(DeviceHomeScreenWidget.setFamilyWidget(null));
+    }
     _assistant =
         widget.assistant ??
         AssistantController(
@@ -391,6 +394,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           _askForHelp();
         }
       case WidgetTap.listen:
+        if (FamilyCloud.available && FamilyCloud().hasFamilyAccount) return;
         _listenWhenReady = true;
         _listenIfAsked();
     }

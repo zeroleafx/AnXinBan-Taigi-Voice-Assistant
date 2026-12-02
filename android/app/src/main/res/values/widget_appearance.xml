@@ -5,4 +5,6 @@
     <color name="widget_surface">#FBFAF7</color>
     <color name="widget_text">#242F2A</color>
     <color name="widget_listen_text">#297345</color>
+    <string name="widget_family_settings">家人設定</string>
+    <string name="widget_family_pair">連結長輩</string>
 </resources>

@@ -108,6 +108,19 @@ class DeviceHomeScreenWidget implements HomeScreenWidget {
         _ => null,
       };
 
+  static Future<String?> takeFamilyTap({bool take = true}) =>
+      _call<String>(take ? 'takeFamilyTap' : 'peekFamilyTap');
+
+  static Future<void> setFamilyWidget(List<Map<String, String>>? elders) async {
+    try {
+      await _channel.invokeMethod<void>('setFamilyWidget', elders);
+    } on MissingPluginException {
+      return;
+    } on PlatformException {
+      return;
+    }
+  }
+
   /// Null when the phone has no widget to talk to, as in tests.
   static Future<T?> _call<T>(String method) async {
     try {

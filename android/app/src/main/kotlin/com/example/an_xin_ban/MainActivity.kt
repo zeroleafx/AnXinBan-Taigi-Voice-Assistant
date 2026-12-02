@@ -33,8 +33,8 @@ class MainActivity : FlutterActivity() {
   }
 
   private fun noteWidgetAction(intent: Intent?): Boolean {
-    val action = intent?.action
-    if (action != QuickTalkWidget.ACTION_LISTEN && action != QuickTalkWidget.ACTION_HELP) return false
+    val action = intent?.action ?: return false
+    if (action != QuickTalkWidget.ACTION_LISTEN && action != QuickTalkWidget.ACTION_HELP && !action.startsWith(QuickTalkWidget.FAMILY_PREFIX)) return false
     // Reopened from the recent apps: the old tap is not asked for again.
     if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
     widgetAction = action
@@ -48,7 +48,8 @@ class MainActivity : FlutterActivity() {
     val tap = when (widgetAction.takeIf { fresh }) {
       QuickTalkWidget.ACTION_LISTEN -> "listen"
       QuickTalkWidget.ACTION_HELP -> "help"
-      else -> null
+      else -> widgetAction?.takeIf { fresh && it.startsWith(QuickTalkWidget.FAMILY_PREFIX) }
+        ?.let { "family:" + it.removePrefix(QuickTalkWidget.FAMILY_PREFIX) }
     }
     if (take) widgetAction = null
     return tap

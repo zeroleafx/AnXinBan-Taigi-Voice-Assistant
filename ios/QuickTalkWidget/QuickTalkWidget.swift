@@ -20,15 +20,18 @@ struct QuickTalkWidget: Widget {
   static let kind = "QuickTalkWidget"
 
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: Self.kind, provider: QuickTalkTimeline()) { _ in
-      Image(systemName: "mic.fill")
+    StaticConfiguration(kind: Self.kind, provider: QuickTalkTimeline()) { entry in
+      Image(systemName: entry.elders == nil ? "mic.fill" : "person.2.fill")
         .font(.system(size: 34, weight: .semibold))
         .foregroundStyle(.white)
         .frame(width: 70, height: 70)
         .background(Color(red: 0.16, green: 0.45, blue: 0.27), in: Circle())
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityLabel("按一下說話")
-        .widgetURL(QuickTalkLink.listen)
+        .accessibilityLabel(entry.elders == nil ? "按一下說話" : "家人設定")
+        .overlay(alignment: .bottom) {
+          if entry.elders != nil { Text("家人設定").font(.caption.bold()).padding(.bottom, 12) }
+        }
+        .widgetURL(entry.elders == nil ? QuickTalkLink.listen : QuickTalkLink.family("dashboard"))
         .containerBackground(.background, for: .widget)
     }
     .configurationDisplayName("安心BAN 說話")
@@ -44,6 +47,7 @@ struct QuickTalkTimeline: TimelineProvider {
   struct Entry: TimelineEntry {
     let date: Date
     var reminder: String? = nil
+    var elders: [[String: String]]? = nil
   }
 
   func placeholder(in context: Context) -> Entry {
@@ -62,7 +66,9 @@ struct QuickTalkTimeline: TimelineProvider {
     let reminder = includesReminder
       ? UserDefaults(suiteName: "group.com.example.anXinBan.widgets")?.string(forKey: "reminder")
       : nil
-    return Entry(date: .now, reminder: reminder)
+    let elders = UserDefaults(suiteName: "group.com.example.anXinBan.widgets")?
+      .array(forKey: "familyElders") as? [[String: String]]
+    return Entry(date: .now, reminder: reminder, elders: elders)
   }
 }
 
@@ -121,6 +127,7 @@ struct QuickTalkView: View {
 /// What a tap opens; the app knows them by the "widget" host.
 enum QuickTalkLink {
   static let listen = URL(string: "com.anxinban.app://widget/listen")!
+  static func family(_ target: String) -> URL { URL(string: "com.anxinban.app://widget/family/" + target)! }
   static let help = URL(string: "com.anxinban.app://widget/help")!
 }
 
@@ -128,19 +135,51 @@ private struct ReminderTalkWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "ReminderTalkWidget", provider: QuickTalkTimeline(includesReminder: true)) { entry in
       VStack(alignment: .leading, spacing: 0) {
-        Label(entry.reminder ?? "目前沒有提醒事項", systemImage: "bell")
-          .font(.headline)
-          .lineLimit(1)
-          .privacySensitive()
-          .padding(.horizontal, 12)
-          .padding(.top, 10)
-        QuickTalkView()
+        if let elders = entry.elders {
+          Link("家人設定", destination: QuickTalkLink.family("dashboard"))
+            .font(.headline)
+          HStack(spacing: 8) {
+            if elders.isEmpty {
+              familyTile("連結長輩", symbol: "person.badge.plus", target: "pair")
+            }
+            ForEach(elders, id: \.self) { elder in
+              if let id = elder["id"], let name = elder["name"] {
+                familyTile(name, symbol: "person.crop.circle", target: id)
+                  .privacySensitive()
+              }
+            }
+          }
+          .padding(.top, 8)
+        } else {
+          if let reminder = entry.reminder {
+            Label(reminder, systemImage: "bell")
+              .font(.headline)
+              .lineLimit(1)
+              .privacySensitive()
+              .padding(.horizontal, 12)
+              .padding(.top, 10)
+          }
+          QuickTalkView()
+        }
       }
+      .padding(entry.elders == nil ? 0 : 12)
       .containerBackground(.background, for: .widget)
     }
     .configurationDisplayName("安心BAN 提醒與說話")
     .description("上方顯示家人設定的第一則提醒，下方可以說話或求救")
     .supportedFamilies([.systemMedium])
     .contentMarginsDisabled()
+  }
+
+  private func familyTile(_ title: String, symbol: String, target: String) -> some View {
+    Link(destination: QuickTalkLink.family(target)) {
+      VStack(spacing: 6) {
+        Image(systemName: symbol).font(.title2).accessibilityHidden(true)
+        Text(title).font(.subheadline.bold()).lineLimit(1)
+      }
+      .padding(8)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+    }
   }
 }

@@ -41,12 +41,14 @@ class _StartupPageState extends State<StartupPage>
   }
 
   Future<Widget> resolveLandingPage() async {
-    if (await FamilyDemoStore().prefersStandaloneRecorder) {
-      return const HomePage(useFamilySettings: false);
-    }
+    final standalone = await FamilyDemoStore().prefersStandaloneRecorder;
     if (FamilyCloud.available) {
       final cloud = FamilyCloud();
       if (cloud.hasFamilyAccount) {
+        if (await DeviceHomeScreenWidget.takeFamilyTap(take: false) != null) {
+          return const FamilyDemoPage(isFamily: true);
+        }
+        await createHomeScreenWidget()?.takeTap();
         final owner = cloud.user;
         try {
           final links = await cloud.links().timeout(const Duration(seconds: 5));
@@ -58,11 +60,15 @@ class _StartupPageState extends State<StartupPage>
         } catch (_) {
           // The role picker remains available when pairing cannot be verified.
         }
-      } else if (await cloud.shouldOpenRecorder()) {
+        return const WelcomePage();
+      } else if (!standalone && await cloud.shouldOpenRecorder()) {
         return const HomePage();
       }
     }
-    return const WelcomePage();
+    await DeviceHomeScreenWidget.setFamilyWidget(null);
+    return standalone
+        ? const HomePage(useFamilySettings: false)
+        : const WelcomePage();
   }
 
   @override

@@ -25,6 +25,20 @@ final class QuickTalkWidgetBridge: NSObject, FlutterSceneLifeCycleDelegate {
     channel.setMethodCallHandler { [weak self] call, reply in
       guard let self else { return reply(nil) }
       switch call.method {
+      case "setFamilyWidget":
+        if #available(iOS 17, *), let defaults = UserDefaults(suiteName: "group.com.example.anXinBan.widgets") {
+          let elders = call.arguments as? [[String: String]]
+          if defaults.array(forKey: "familyElders") as? [[String: String]] != elders {
+            defaults.set(elders, forKey: "familyElders")
+            WidgetCenter.shared.reloadAllTimelines()
+          }
+        }
+        reply(nil)
+      case "peekFamilyTap", "takeFamilyTap":
+        let target = self.widgetTap(take: false)
+        guard let target, target.hasPrefix("family:") else { return reply(nil) }
+        if call.method == "takeFamilyTap" { _ = self.widgetTap(take: true) }
+        reply(String(target.dropFirst("family:".count)))
       case "setReminder":
         if #available(iOS 17, *), let defaults = UserDefaults(suiteName: "group.com.example.anXinBan.widgets") {
           let value = call.arguments as? String
@@ -84,6 +98,9 @@ final class QuickTalkWidgetBridge: NSObject, FlutterSceneLifeCycleDelegate {
     let taps = contexts.compactMap { context -> String? in
       let url = context.url
       guard url.scheme == "com.anxinban.app", url.host == "widget" else { return nil }
+      if url.path.hasPrefix("/family/") {
+        return "family:" + String(url.path.dropFirst("/family/".count))
+      }
       return ["listen", "help"].first { url.path == "/\($0)" }
     }
     guard let last = taps.last else { return false }
