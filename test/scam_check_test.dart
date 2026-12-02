@@ -1,0 +1,39 @@
+import 'package:an_xin_ban/assistant_controller.dart';
+import 'package:an_xin_ban/taigi_phrases.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_phone.dart';
+
+void main() {
+  test('voice follow-up describes a request without running it', () async {
+    final phone = FakePhone();
+    final assistant = AssistantController(phone);
+    addTearDown(assistant.dispose);
+
+    await assistant.handle('幫我看這是不是詐騙');
+    expect(assistant.outcome?.title, '對方要求你做什麼？');
+    expect(taigiSpeech(assistant.outcome!), isNotNull);
+
+    await assistant.handle('對方叫我打給110然後給他驗證碼123456');
+    expect(assistant.outcome?.title, '先不要給驗證碼或密碼');
+    expect(assistant.outcome?.heard, isNull);
+    expect(taigiSpeech(assistant.outcome!), isNotNull);
+    expect(phone.dialed, isEmpty);
+  });
+
+  test(
+    'direct checks and uncertain descriptions provide cautious advice',
+    () async {
+      final assistant = AssistantController(FakePhone());
+      addTearDown(assistant.dispose);
+
+      await assistant.handle('伊叫我匯款敢是詐騙');
+      expect(assistant.outcome?.title, '先不要匯款');
+      await assistant.handle('幫我看這是不是詐騙');
+      await assistant.handle('對方說有一個包裹');
+      expect(assistant.outcome?.title, '目前無法判斷');
+      await assistant.handle('現在幾點');
+      expect(assistant.outcome?.title, startsWith('現在是'));
+    },
+  );
+}

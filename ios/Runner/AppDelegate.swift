@@ -18,15 +18,53 @@ import AuthenticationServices
   private var torchWatch: NSKeyValueObservation?
   private var torchDeactivating: NSObjectProtocol?
 
-  override func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
-    super.applicationDidReceiveMemoryWarning(application)
-    speechQueue.async { self.recognizer.releaseModel() }
+  // Model lifetime and inference share the same serial queue.
+  private var modelIdleRelease: DispatchWorkItem?
+  private var speechInBackground = false
+
+  private func releaseSpeechModel() {
+    modelIdleRelease?.cancel()
+    modelIdleRelease = nil
+    recognizer.releaseModel()
+  }
+
+  @objc private func handleSpeechMemoryPressure(_ notification: Notification) {
+    let enteredBackground = notification.name == UIApplication.didEnterBackgroundNotification
+    speechQueue.async {
+      if enteredBackground { self.speechInBackground = true }
+      self.releaseSpeechModel()
+    }
+  }
+
+  @objc private func resumeSpeech(_ notification: Notification) {
+    speechQueue.async { self.speechInBackground = false }
+  }
+
+  private func scheduleSpeechModelRelease() {
+    if speechInBackground {
+      releaseSpeechModel()
+      return
+    }
+    let release = DispatchWorkItem { [weak self] in
+      self?.releaseSpeechModel()
+    }
+    modelIdleRelease = release
+    speechQueue.asyncAfter(deadline: .now() + 20, execute: release)
   }
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    for name in [UIApplication.didReceiveMemoryWarningNotification, UIApplication.didEnterBackgroundNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(handleSpeechMemoryPressure(_:)), name: name, object: nil
+      )
+    }
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(resumeSpeech(_:)),
+      name: UIApplication.willEnterForegroundNotification, object: nil
+    )
     UNUserNotificationCenter.current().delegate = self
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -118,6 +156,8 @@ import AuthenticationServices
           do {
             if let error { throw error }
             guard let track = tracks?.first else { throw SpeechError("錄音沒有音軌。") }
+            self.modelIdleRelease?.cancel()
+            defer { self.scheduleSpeechModelRelease() }
             let text = try self.recognizer.transcribe(asset, track: track)
             DispatchQueue.main.async { reply(text) }
           } catch {

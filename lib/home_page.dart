@@ -1272,6 +1272,8 @@ class _Examples extends StatelessWidget {
           Expanded(child: _Hint(Icons.flashlight_on_rounded, '開手電筒')),
         ],
       ),
+      SizedBox(height: 12),
+      _Hint(Icons.shield_outlined, '這是不是詐騙？'),
     ],
   );
 }
