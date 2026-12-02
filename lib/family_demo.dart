@@ -1,3 +1,4 @@
+import 'reminder_schedule.dart';
 import 'app_feedback.dart';
 
 import 'dart:convert';
@@ -951,8 +952,10 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
 
   String? error;
   Timer? errorTimer;
+  late String? date = widget.original?['date'];
   late String? time = widget.original?['time'];
-  late bool daily = widget.original?['repeat'] == 'daily';
+  late String repeat = widget.original?['repeat'] ?? 'once';
+  late final weekdays = reminderWeekdays(widget.original?['weekdays']).toSet();
 
   Future<void> selectContact() async {
     final contact = await DevicePhoneActions().pickContact();
@@ -978,6 +981,22 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
     label.text = contact.name;
     value.text = number;
     if (aliases.text.isEmpty) aliases.text = contact.nickname ?? '';
+  }
+
+  Future<void> chooseDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final current = DateTime.tryParse(date ?? '');
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current != null && !current.isBefore(today)
+          ? current
+          : today,
+      firstDate: today,
+      lastDate: DateTime(today.year + 10, 12, 31),
+    );
+    if (mounted && picked != null) {
+      setState(() => date = picked.toIso8601String().split('T').first);
+    }
   }
 
   Future<void> chooseTime() async {
@@ -1141,18 +1160,51 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
                           icon: const Icon(Icons.close),
                           onPressed: () => setState(() {
                             time = null;
-                            daily = false;
+                            date = null;
+                            repeat = 'once';
                           }),
                         ),
                 ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('每天重複'),
-                  value: daily,
-                  onChanged: time == null
-                      ? null
-                      : (v) => setState(() => daily = v),
+                if (repeat == 'once')
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.calendar_today,
+                      color: AppColors.leaf,
+                    ),
+                    title: const Text('提醒日期'),
+                    subtitle: Text(date ?? '未設定'),
+                    onTap: chooseDate,
+                  ),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'once', label: Text('單次')),
+                    ButtonSegment(value: 'daily', label: Text('每天')),
+                    ButtonSegment(value: 'weekly', label: Text('每週')),
+                  ],
+                  selected: {repeat},
+                  onSelectionChanged: (selection) =>
+                      setState(() => repeat = selection.single),
                 ),
+                if (repeat == 'weekly')
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final (index, label)
+                          in reminderWeekdayLabels.indexed)
+                        FilterChip(
+                          label: Text('週$label'),
+                          selected: weekdays.contains(index + 1),
+                          onSelected: (selected) => setState(() {
+                            if (selected) {
+                              weekdays.add(index + 1);
+                            } else {
+                              weekdays.remove(index + 1);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
               ],
             ],
           ),
@@ -1170,6 +1222,29 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
               Expanded(
                 child: FilledButton(
                   onPressed: () {
+                    if (widget.kind == 'reminder' &&
+                        repeat != 'once' &&
+                        (time == null ||
+                            repeat == 'weekly' && weekdays.isEmpty)) {
+                      setState(() {
+                        tab = '時間';
+                        error = repeat == 'weekly' ? '請選擇星期與提醒時間' : '請設定提醒時間';
+                      });
+                      return;
+                    }
+                    if (widget.kind == 'reminder' &&
+                        repeat == 'once' &&
+                        date != null &&
+                        (time == null ||
+                            !(DateTime.tryParse('${date}T${time}')
+                                    ?.isAfter(DateTime.now()) ??
+                                false))) {
+                      setState(() {
+                        tab = '時間';
+                        error = '請選擇未來的提醒日期與時間';
+                      });
+                      return;
+                    }
                     if (label.text.trim().isEmpty ||
                         (widget.kind == 'contact' &&
                             aliases.text.trim().isEmpty) ||
@@ -1203,7 +1278,10 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
                         'location': location.text.trim(),
                       if (widget.kind == 'reminder' && time != null) ...{
                         'time': time!,
-                        'repeat': daily ? 'daily' : 'once',
+                        'repeat': repeat,
+                        if (repeat == 'weekly')
+                          'weekdays': (weekdays.toList()..sort()).join(','),
+                        if (repeat == 'once' && date != null) 'date': date!,
                       },
                     });
                   },

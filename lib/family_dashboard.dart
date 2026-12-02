@@ -1,3 +1,5 @@
+import 'reminder_schedule.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'welcome_page.dart';
@@ -841,7 +843,12 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
                             padding: EdgeInsets.symmetric(vertical: 32),
                             child: Text('尚未新增設定', textAlign: TextAlign.center),
                           ),
-                        for (final (index, entry) in entries.indexed)
+                        for (final (index, entry)
+                            in category == 'reminder'
+                                ? orderedReminders(entries, DateTime.now()).map(
+                                    (entry) => (entries.indexOf(entry), entry),
+                                  )
+                                : entries.indexed)
                           if (entry['kind'] == category)
                             Card(
                               color: AppColors.card,
@@ -878,8 +885,9 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
                                 subtitle: Text(
                                   entry['kind'] == 'reminder'
                                       ? [
-                                          if (entry['time'] != null)
-                                            "${entry['time']} · ${entry['repeat'] == 'daily' ? '每天' : '單次'}",
+                                          if (reminderScheduleLabel(entry)
+                                              case final schedule?)
+                                            schedule,
                                           if (entry['location'] != null)
                                             entry['location']!,
                                           entry['value']!,

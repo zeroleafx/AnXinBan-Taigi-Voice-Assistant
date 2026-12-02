@@ -15,6 +15,7 @@ import 'family_demo_store.dart';
 import 'family_cloud.dart';
 import 'home_screen_widget.dart';
 import 'reminder_notifications.dart';
+import 'reminder_schedule.dart';
 import 'reminder_sound.dart';
 import 'welcome_page.dart';
 import 'voice_command.dart';
@@ -201,7 +202,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              for (final entry in _reminders.value)
+                              for (final entry in orderedReminders(
+                                _reminders.value,
+                                DateTime.now(),
+                              ))
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: Card(
@@ -252,8 +256,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                         [
                                           if ((entry['value'] ?? '').isNotEmpty)
                                             entry['value']!,
-                                          if ((entry['time'] ?? '').isNotEmpty)
-                                            "${entry['time']} · ${entry['repeat'] == 'daily' ? '每天' : '單次'}",
+                                          if (reminderScheduleLabel(entry)
+                                              case final schedule?)
+                                            schedule,
                                           if ((entry['location'] ?? '')
                                               .isNotEmpty)
                                             entry['location']!,
