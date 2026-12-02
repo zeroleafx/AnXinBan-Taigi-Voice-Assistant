@@ -38,10 +38,12 @@ struct QuickTalkWidget: Widget {
   }
 }
 
-/// Nothing on the widget changes, so it has one entry for ever.
+/// The app requests a new timeline after syncing the shared reminder.
 struct QuickTalkTimeline: TimelineProvider {
+  var includesReminder = false
   struct Entry: TimelineEntry {
     let date: Date
+    var reminder: String? = nil
   }
 
   func placeholder(in context: Context) -> Entry {
@@ -49,11 +51,18 @@ struct QuickTalkTimeline: TimelineProvider {
   }
 
   func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-    completion(Entry(date: .now))
+    completion(currentEntry())
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-    completion(Timeline(entries: [Entry(date: .now)], policy: .never))
+    completion(Timeline(entries: [currentEntry()], policy: .never))
+  }
+
+  private func currentEntry() -> Entry {
+    let reminder = includesReminder
+      ? UserDefaults(suiteName: "group.com.example.anXinBan.widgets")?.string(forKey: "reminder")
+      : nil
+    return Entry(date: .now, reminder: reminder)
   }
 }
 
@@ -117,10 +126,9 @@ enum QuickTalkLink {
 
 private struct ReminderTalkWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "ReminderTalkWidget", provider: QuickTalkTimeline()) { _ in
+    StaticConfiguration(kind: "ReminderTalkWidget", provider: QuickTalkTimeline(includesReminder: true)) { entry in
       VStack(alignment: .leading, spacing: 0) {
-        Label(UserDefaults(suiteName: "group.com.example.anXinBan.widgets")?
-          .string(forKey: "reminder") ?? "目前沒有提醒事項", systemImage: "bell")
+        Label(entry.reminder ?? "目前沒有提醒事項", systemImage: "bell")
           .font(.headline)
           .lineLimit(1)
           .privacySensitive()
