@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'family_cloud.dart';
@@ -5,6 +7,7 @@ import 'family_demo_store.dart';
 import 'family_demo.dart';
 import 'app_theme.dart';
 import 'home_page.dart';
+import 'home_screen_widget.dart';
 import 'welcome_page.dart';
 
 class StartupPage extends StatefulWidget {
@@ -27,15 +30,25 @@ class _StartupPageState extends State<StartupPage>
   void initState() {
     super.initState();
     landingPage = resolveLandingPage();
+    unawaited(_skipSplashForWidget());
+  }
+
+  /// A tap on the home-screen widget asks to speak or for help now, so it
+  /// does not wait for the splash animation.
+  Future<void> _skipSplashForWidget() async {
+    final tapped = await createHomeScreenWidget()?.hasTap() ?? false;
+    if (tapped && mounted) animation.value = 1;
   }
 
   Future<Widget> resolveLandingPage() async {
-    if (await FamilyDemoStore().prefersStandaloneRecorder) {
-      return const HomePage(useFamilySettings: false);
-    }
+    final standalone = await FamilyDemoStore().prefersStandaloneRecorder;
     if (FamilyCloud.available) {
       final cloud = FamilyCloud();
       if (cloud.hasFamilyAccount) {
+        if (await DeviceHomeScreenWidget.takeFamilyTap(take: false) != null) {
+          return const FamilyDemoPage(isFamily: true);
+        }
+        await createHomeScreenWidget()?.takeTap();
         final owner = cloud.user;
         try {
           final links = await cloud.links().timeout(const Duration(seconds: 5));
@@ -47,11 +60,15 @@ class _StartupPageState extends State<StartupPage>
         } catch (_) {
           // The role picker remains available when pairing cannot be verified.
         }
-      } else if (await cloud.shouldOpenRecorder()) {
+        return const WelcomePage();
+      } else if (!standalone && await cloud.shouldOpenRecorder()) {
         return const HomePage();
       }
     }
-    return const WelcomePage();
+    await DeviceHomeScreenWidget.setFamilyWidget(null);
+    return standalone
+        ? const HomePage(useFamilySettings: false)
+        : const WelcomePage();
   }
 
   @override

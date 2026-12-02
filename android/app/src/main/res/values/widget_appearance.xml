@@ -1,0 +1,10 @@
+<resources>
+    <string name="widget_mic_label">安心BAN 麥克風</string>
+    <string name="widget_reminder_label">安心BAN 提醒與說話</string>
+    <string name="widget_no_reminder">目前沒有提醒事項</string>
+    <color name="widget_surface">#FBFAF7</color>
+    <color name="widget_text">#242F2A</color>
+    <color name="widget_listen_text">#297345</color>
+    <string name="widget_family_settings">家人設定</string>
+    <string name="widget_family_pair">連結長輩</string>
+</resources>

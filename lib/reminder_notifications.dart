@@ -1,7 +1,10 @@
 import 'dart:convert';
 
+import 'reminder_schedule.dart';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,12 +33,56 @@ class ReminderNotifications {
     return _queue;
   }
 
+  static String _signature(Map<String, String> e) => sha256
+      .convert(
+        utf8.encode(
+          jsonEncode([
+            e['label'],
+            e['value'],
+            e['location'],
+            e['time'],
+            e['repeat'],
+            ?e['date'],
+            ?e['weekdays'],
+          ]),
+        ),
+      )
+      .toString();
+
   static Future<void> _sync(List<Map<String, String>> entries) async {
     final prefs = await SharedPreferences.getInstance();
     const key = 'scheduled_family_reminders';
     final saved = Map<String, dynamic>.from(
       jsonDecode(prefs.getString(key) ?? '{}') as Map,
     );
+    final localNow = DateTime.now();
+    DateTime? dueAt(Map<String, String> entry) {
+      final stored = const {'daily', 'weekly'}.contains(entry['repeat'])
+          ? null
+          : saved[_signature(entry)] as int?;
+      return stored == null
+          ? reminderDue(entry, localNow)
+          : DateTime.fromMillisecondsSinceEpoch(stored);
+    }
+
+    final reminder = orderedReminders(entries, localNow, scheduledAt: dueAt)
+        .where((entry) {
+          final due = dueAt(entry);
+          return due == null || due.isAfter(localNow);
+        })
+        .firstOrNull;
+    final summary = [
+      if (reminder != null) reminderScheduleLabel(reminder),
+      reminder?['label'],
+    ].whereType<String>().where((s) => s.isNotEmpty).join('  ');
+    try {
+      await const MethodChannel('anxinban/home_widget')
+          .invokeMethod<void>('setReminder', summary.isEmpty ? null : summary);
+    } on MissingPluginException {
+      // The widget extension is optional for notification scheduling.
+    } on PlatformException catch (error) {
+      debugPrint('Widget refresh failed: ${error.code}');
+    }
     final timed = entries
         .where(
           (e) =>
@@ -80,47 +127,36 @@ class ReminderNotifications {
       (_, n) => MapEntry(n.id, n.payload),
     );
     final desired = <String, dynamic>{};
-    for (final e in timed) {
-      final signature = sha256
-          .convert(
-            utf8.encode(
-              jsonEncode([
-                e['label'],
-                e['value'],
-                e['location'],
-                e['time'],
-                e['repeat'],
-              ]),
-            ),
-          )
-          .toString();
+    final schedules = [
+      for (final entry in timed)
+        if (entry['repeat'] == 'weekly')
+          for (final day in reminderWeekdays(entry['weekdays']))
+            {...entry, 'weekdays': '$day'}
+        else
+          entry,
+    ];
+    for (final e in schedules) {
+      final signature = _signature(e);
       final id = int.parse(signature.substring(0, 7), radix: 16);
-      final daily = e['repeat'] == 'daily';
-      final parts = e['time']!.split(':').map(int.parse).toList();
-      var next = tz.TZDateTime(
-        zone,
-        now.year,
-        now.month,
-        now.day,
-        parts.first,
-        parts.last,
-      );
-      if (!next.isAfter(now)) {
-        next = tz.TZDateTime(
-          zone,
-          now.year,
-          now.month,
-          now.day + 1,
-          parts.first,
-          parts.last,
-        );
-      }
+      final repeat = switch (e['repeat']) {
+        'daily' => DateTimeComponents.time,
+        'weekly' => DateTimeComponents.dayOfWeekAndTime,
+        _ => null,
+      };
+      var next =
+          reminderDue(
+                e,
+                now,
+                make: (year, month, day, hour, minute) =>
+                    tz.TZDateTime(zone, year, month, day, hour, minute),
+              )!
+              as tz.TZDateTime;
       final previous = saved[signature] as int?;
-      if (!daily && previous != null) {
+      if (repeat == null && previous != null) {
         next = tz.TZDateTime.fromMillisecondsSinceEpoch(zone, previous);
       }
       desired[signature] = next.millisecondsSinceEpoch;
-      if (!daily && !next.isAfter(now)) continue;
+      if (repeat == null && !next.isAfter(now)) continue;
       if (pending.containsKey(id) &&
           pending[id] == null &&
           previous == next.millisecondsSinceEpoch) {
@@ -144,7 +180,7 @@ class ReminderNotifications {
           iOS: DarwinNotificationDetails(presentSound: true),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: daily ? DateTimeComponents.time : null,
+        matchDateTimeComponents: repeat,
       );
       saved[signature] = next.millisecondsSinceEpoch;
       await prefs.setString(key, jsonEncode(saved));
