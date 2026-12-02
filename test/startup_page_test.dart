@@ -1,11 +1,19 @@
 import 'package:an_xin_ban/main.dart';
 import 'package:an_xin_ban/welcome_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  const widgetChannel = MethodChannel('anxinban/home_widget');
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    messenger.setMockMethodCallHandler(widgetChannel, (_) async => null);
+  });
+  tearDown(() => messenger.setMockMethodCallHandler(widgetChannel, null));
 
   testWidgets(
     'the splash paints its mark and fades its mark out before the next page fades in',
