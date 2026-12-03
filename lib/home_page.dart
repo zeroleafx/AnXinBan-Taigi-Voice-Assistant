@@ -407,6 +407,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// ready; gives up when the download screen is showing instead.
   void _listenIfAsked() {
     if (!_listenWhenReady || !mounted) return;
+    // From the background, Android hands over the tap before the app is back
+    // on screen, and the recorder will not start until then; wait for it.
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
     if (!_deferred && _model.phase != ModelPhase.ready) {
       if (_model.phase != ModelPhase.checking) _listenWhenReady = false;
       return;
@@ -557,6 +561,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       unawaited(_assistant.syncTorch());
       // The widget may have been tapped, or taken off the home screen.
       if (_homeWidget != null) {
+        // A tap taken while the app was still coming back listens now.
+        _listenIfAsked();
         unawaited(_takeWidgetTap());
         unawaited(_checkWidgetOffer());
       }
@@ -599,7 +605,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _onTranscript(String heard) async {
     // Something said before SOS was pressed must not replace the help card.
-    if (!_helpAsked) await _assistant.handle(heard);
+    if (_helpAsked) return;
+    await _assistant.handle(heard);
+    if (_assistant.awaitingScamAnswer) unawaited(_listenForScamAnswer());
+  }
+
+  /// After 對方要求你做什麼？ has been read to the end, listens for the
+  /// answer; not when something else came first or the app was left.
+  Future<void> _listenForScamAnswer() async {
+    final question = _assistant.outcome;
+    final voice = _voice;
+    if (voice != null && voice.enabled && !await voice.cardRead) return;
+    if (!mounted || !identical(_assistant.outcome, question)) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    if (_helpAsked) return;
+    // As for the widget: starts once the recorder has finished with the
+    // question's recording.
+    _listenWhenReady = true;
+    _listenIfAsked();
   }
 
   /// The SOS button works without speech, so also before the model is there.
