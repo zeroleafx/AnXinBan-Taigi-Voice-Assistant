@@ -194,10 +194,44 @@ class DeviceVoicePlayer implements VoicePlayer {
   int _file = 0;
   int _playback = 0;
 
+  /// Completes when what is playing ends or is stopped.
+  Completer<void>? _playing;
+
+  void _ended() {
+    final playing = _playing;
+    _playing = null;
+    if (playing != null && !playing.isCompleted) playing.complete();
+  }
+
+  /// Plays [source] and waits until it has played to the end or is stopped.
+  Future<void> _playToEnd(Source source) async {
+    _ended();
+    final done = Completer<void>();
+    _playing = done;
+    unawaited(
+      _player.onPlayerComplete.first.then(
+        (_) {
+          if (identical(_playing, done)) _ended();
+        },
+        onError: (Object _) {
+          if (identical(_playing, done)) _ended();
+        },
+      ),
+    );
+    try {
+      await _player.play(source);
+    } catch (_) {
+      if (identical(_playing, done)) _ended();
+      rethrow;
+    }
+    // A sentence is a few seconds; never wait for ever.
+    await done.future.timeout(const Duration(seconds: 30), onTimeout: () {});
+  }
+
   @override
   Future<void> play(Uint8List wav) async {
     if (!Platform.isIOS) {
-      return _player.play(BytesSource(wav, mimeType: 'audio/wav'));
+      return _playToEnd(BytesSource(wav, mimeType: 'audio/wav'));
     }
     // audioplayers would write the bytes to a file without an extension;
     // AVPlayer recognises the format by ".wav".
@@ -208,17 +242,21 @@ class DeviceVoicePlayer implements VoicePlayer {
     final file = File('${folder.path}/taigi_voice_$_file.wav');
     await file.writeAsBytes(wav, flush: true);
     if (playback != _playback) return;
-    await _player.play(DeviceFileSource(file.path, mimeType: 'audio/wav'));
+    await _playToEnd(DeviceFileSource(file.path, mimeType: 'audio/wav'));
   }
 
   @override
   Future<void> stop() {
     _playback++;
+    _ended();
     return _player.stop();
   }
 
   @override
-  void dispose() => unawaited(_player.dispose());
+  void dispose() {
+    _ended();
+    unawaited(_player.dispose());
+  }
 }
 
 /// The voice on its own isolate. One sentence at a time.

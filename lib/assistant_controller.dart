@@ -97,6 +97,12 @@ class AssistantController extends ChangeNotifier {
   String? _heard;
   DateTime? _scamPromptExpires;
 
+  /// Whether the card asks what the caller wants, and the answer is due.
+  bool get awaitingScamAnswer {
+    final expires = _scamPromptExpires;
+    return expires != null && _now().isBefore(expires);
+  }
+
   /// Loads the saved emergency contact.
   Future<void> initialize() async {
     try {

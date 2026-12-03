@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The microphone and SOS as large pictures, without words. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/quick_talk_background"
+    android:orientation="horizontal"
+    android:padding="8dp">
+
+    <FrameLayout
+        android:id="@+id/widget_listen"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="2"
+        android:background="@drawable/quick_talk_listen"
+        android:contentDescription="@string/quick_talk_listen">
+
+        <ImageView
+            android:layout_width="84dp"
+            android:layout_height="84dp"
+            android:layout_gravity="center"
+            android:background="@drawable/quick_talk_mic_circle"
+            android:importantForAccessibility="no"
+            android:padding="18dp"
+            android:src="@drawable/ic_quick_talk_mic" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/widget_help"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:background="@drawable/quick_talk_help"
+        android:contentDescription="@string/quick_talk_help">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:autoSizeMaxTextSize="40sp"
+            android:autoSizeMinTextSize="20sp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="sans-serif-black"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:text="SOS"
+            android:textColor="#902E21"
+            android:textSize="40sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+</LinearLayout>

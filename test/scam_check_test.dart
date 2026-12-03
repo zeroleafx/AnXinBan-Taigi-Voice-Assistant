@@ -21,6 +21,35 @@ void main() {
     expect(phone.dialed, isEmpty);
   });
 
+  test('「這是不是騙人的」 also asks what the caller wants', () async {
+    final assistant = AssistantController(FakePhone());
+    addTearDown(assistant.dispose);
+
+    for (final words in ['這是不是騙人的', '這是不是詐騙']) {
+      await assistant.handle(words);
+      expect(assistant.outcome?.title, '對方要求你做什麼？', reason: words);
+      expect(assistant.awaitingScamAnswer, isTrue);
+      await assistant.handle('取消');
+      expect(assistant.awaitingScamAnswer, isFalse);
+    }
+    // Said with the request: the advice at once, and nothing more to ask.
+    await assistant.handle('這是不是騙人的，他叫我去提款機');
+    expect(assistant.outcome?.title, '先不要匯款');
+    expect(assistant.awaitingScamAnswer, isFalse);
+  });
+
+  test('the question is read short, the advice in full', () async {
+    final assistant = AssistantController(FakePhone());
+    addTearDown(assistant.dispose);
+    await assistant.handle('這是不是騙人的');
+    expect(taigiSpeech(assistant.outcome!), 'Tuì-hong kiò lí chò siánn-mih');
+    await assistant.handle('伊叫我匯款敢是詐騙');
+    expect(
+      taigiSpeech(assistant.outcome!),
+      startsWith('Tāi-seng mài hōe-khoán Chiàu-seng'),
+    );
+  });
+
   test(
     'direct checks and uncertain descriptions provide cautious advice',
     () async {

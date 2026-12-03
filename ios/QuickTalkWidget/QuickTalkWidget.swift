@@ -12,6 +12,7 @@ struct QuickTalkWidgetBundle: WidgetBundle {
   var body: some Widget {
     QuickTalkWidget()
     ReminderTalkWidget()
+    IconTalkWidget()
   }
 }
 
@@ -180,6 +181,78 @@ private struct ReminderTalkWidget: Widget {
       .padding(8)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+    }
+  }
+}
+
+/// The microphone and SOS as large pictures, without words. VoiceOver still
+/// reads 按一下說話 and 求救.
+private struct IconTalkWidget: Widget {
+  /// Also in Runner/QuickTalkWidgetBridge.swift, to see whether it is placed.
+  static let kind = "IconTalkWidget"
+
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: Self.kind, provider: QuickTalkTimeline()) { entry in
+      Group {
+        if entry.elders == nil {
+          QuickTalkIconsView()
+        } else {
+          // Family members have no microphone here, as on the small widget.
+          Link(destination: QuickTalkLink.family("dashboard")) {
+            Label("家人設定", systemImage: "person.2.fill")
+              .font(.title2.bold())
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+          }
+        }
+      }
+      .containerBackground(.background, for: .widget)
+    }
+    .configurationDisplayName("安心BAN 麥克風與 SOS")
+    .description("大大的麥克風和 SOS，按一下就能說話或求救")
+    .supportedFamilies([.systemMedium])
+    .contentMarginsDisabled()
+  }
+}
+
+struct QuickTalkIconsView: View {
+  @Environment(\.widgetRenderingMode) private var rendering
+
+  private var fullColor: Bool { rendering == .fullColor }
+  private var leaf: Color { Color(red: 0.16, green: 0.45, blue: 0.27) }
+
+  var body: some View {
+    GeometryReader { size in
+      HStack(spacing: 12) {
+        Link(destination: QuickTalkLink.listen) {
+          Image(systemName: "mic.fill")
+            .font(.system(size: 46, weight: .semibold))
+            .foregroundStyle(fullColor ? Color.white : Color.primary)
+            .frame(width: 88, height: 88)
+            .background {
+              Circle().fill(fullColor ? leaf : Color.primary.opacity(0.20))
+                .widgetAccentable()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("按一下說話")
+        Link(destination: QuickTalkLink.help) {
+          Text("SOS")
+            .font(.system(size: 40, weight: .black))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(fullColor ? Color(red: 0.56, green: 0.18, blue: 0.13) : Color.primary)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+              fullColor ? Color(red: 0.98, green: 0.90, blue: 0.87) : Color.primary.opacity(0.12),
+              in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("求救")
+        .frame(width: (size.size.width - 36) / 3)
+      }
+      .padding(12)
     }
   }
 }
