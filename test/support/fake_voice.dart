@@ -69,12 +69,26 @@ class FakePlayer implements VoicePlayer {
       if (e.startsWith('play:')) e.substring(5),
   ];
 
-  @override
-  Future<void> play(Uint8List wav) async =>
-      events.add('play:${utf8.decode(wav)}');
+  /// When set, each sentence plays until [finishPlaying] or [stop].
+  bool hold = false;
+  Completer<void>? _playing;
+
+  void finishPlaying() => _playing?.complete();
 
   @override
-  Future<void> stop() async => events.add('stop');
+  Future<void> play(Uint8List wav) async {
+    events.add('play:${utf8.decode(wav)}');
+    if (hold) await (_playing = Completer<void>()).future;
+    _playing = null;
+  }
+
+  @override
+  Future<void> stop() async {
+    events.add('stop');
+    final playing = _playing;
+    _playing = null;
+    if (playing != null && !playing.isCompleted) playing.complete();
+  }
 
   @override
   void dispose() => events.add('dispose');

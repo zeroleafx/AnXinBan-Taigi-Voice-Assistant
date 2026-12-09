@@ -1,3 +1,5 @@
+import 'scam_check.dart';
+
 import 'package:flutter/material.dart';
 
 import 'contact_matcher.dart';
@@ -93,6 +95,13 @@ class AssistantController extends ChangeNotifier {
 
   /// The words behind the cards being shown, if they came from speech.
   String? _heard;
+  DateTime? _scamPromptExpires;
+
+  /// Whether the card asks what the caller wants, and the answer is due.
+  bool get awaitingScamAnswer {
+    final expires = _scamPromptExpires;
+    return expires != null && _now().isBefore(expires);
+  }
 
   /// Loads the saved emergency contact.
   Future<void> initialize() async {
@@ -107,6 +116,24 @@ class AssistantController extends ChangeNotifier {
   Future<void> handle(String transcript) {
     final heard = transcript.trim();
     return _work(() {
+      final now = _now();
+      final expires = _scamPromptExpires;
+      _scamPromptExpires = null;
+      final awaitingDescription = expires != null && now.isBefore(expires);
+      if (awaitingDescription && cancelsScamCheck(heard)) {
+        _heard = null;
+        return Future.value(_info(Icons.close_rounded, '已取消'));
+      }
+      final advice = checkScam(heard, awaitingDescription: awaitingDescription);
+      if (advice != null) {
+        _heard = null;
+        if (advice == ScamAdvice.ask) {
+          _scamPromptExpires = now.add(const Duration(minutes: 2));
+        }
+        return Future.value(
+          _info(Icons.shield_outlined, advice.title, detail: advice.detail),
+        );
+      }
       _heard = heard;
       final table = sounds;
       final guess = table == null
@@ -146,6 +173,7 @@ class AssistantController extends ChangeNotifier {
 
   /// The help card behind the SOS button. It calls no one by itself.
   Future<void> showEmergency() => _work(() async {
+    _scamPromptExpires = null;
     _heard = null;
     return _help();
   }, fresh: true);

@@ -188,6 +188,21 @@ void main() {
     });
   }
 
+  testWidgets('after asking what the caller wants, it listens for the answer', (
+    tester,
+  ) async {
+    await open(tester, const Size(393, 852));
+    await say(tester, '這是不是騙人的');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(recording.isRecording, isTrue);
+    heard = '對方叫我匯款';
+    await tester.tap(find.bySemanticsLabel('停止錄音'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('先不要匯款'), findsOneWidget);
+    expect(recording.isRecording, isFalse, reason: 'the advice ends it');
+  });
+
   testWidgets('the SOS button offers help without any speech', (tester) async {
     store.contact = daughter;
     await assistant.initialize();
@@ -513,6 +528,48 @@ void main() {
       expect(find.text('要下載台語朗讀模型嗎？'), findsOneWidget);
     });
 
+    testWidgets('listens for the scam answer only after the question is read', (
+      tester,
+    ) async {
+      synthesizer.installed = true;
+      player.hold = true;
+      await openOn(tester, ModelNetwork.unmetered);
+      voice.setEnabled(true);
+      await say(tester, '這是不是騙人的');
+      await settle(tester);
+      expect(find.text('對方要求你做什麼？'), findsOneWidget);
+      expect(player.played.last, 'I kiò lí chò siánn Mài kóng bi̍t-bé');
+      expect(recording.isRecording, isFalse, reason: 'not while it is read');
+      player.finishPlaying();
+      await settle(tester);
+      expect(recording.isRecording, isTrue);
+      heard = '取消';
+      await tester.tap(find.bySemanticsLabel('停止錄音'));
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('does not listen for the scam answer once the app was left', (
+      tester,
+    ) async {
+      synthesizer.installed = true;
+      player.hold = true;
+      await openOn(tester, ModelNetwork.unmetered);
+      voice.setEnabled(true);
+      await say(tester, '這是不是騙人的');
+      await settle(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      player.finishPlaying();
+      await settle(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+      expect(recording.isRecording, isFalse);
+    });
+
     testWidgets('a recording that was not understood is read aloud', (
       tester,
     ) async {
@@ -713,6 +770,27 @@ void main() {
       await settle(tester);
       expect(recording.isRecording, isTrue);
       expect(find.text('正在聽…'), findsOneWidget);
+      await stop(tester);
+    });
+
+    testWidgets('a tap from the background listens once the app is back', (
+      tester,
+    ) async {
+      await open(tester, const Size(393, 852), homeWidget: launcher);
+      await settle(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await settle(tester);
+      // Android hands the tap over before the app is on screen again.
+      launcher.tap(WidgetTap.listen);
+      await settle(tester);
+      expect(recording.isRecording, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(tester);
+      expect(recording.isRecording, isTrue);
       await stop(tester);
     });
 
