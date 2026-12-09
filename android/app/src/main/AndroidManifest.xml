@@ -29,6 +29,8 @@
             android:label="@string/widget_mic_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- An app update leaves the widget without its buttons. -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -40,10 +42,25 @@
             android:label="@string/widget_reminder_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- An app update leaves the widget without its buttons. -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/quick_talk_reminder_info" />
+        </receiver>
+        <receiver
+            android:name=".IconTalkWidget"
+            android:exported="false"
+            android:label="@string/widget_icons_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <!-- An app update leaves the widget without its buttons. -->
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_talk_icons_info" />
         </receiver>
         <activity
             android:name=".MainActivity"
