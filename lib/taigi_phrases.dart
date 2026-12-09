@@ -109,11 +109,11 @@ const _written = 'ài chhi̍h sàng-chhut';
 /// Card titles that never change.
 const _fixed = {
   // The question is short; the advice below is read in full.
-  '對方要求你做什麼？': 'Tuì-hong kiò lí chò siánn-mih',
-  '先不要匯款': 'Tāi-seng mài hōe-khoán Chiàu-seng kā tiān-uē khǹg lo̍h lâi chhiánn ka-jîn pang lí khòann',
-  '先不要給驗證碼或密碼': 'Tāi-seng mài hō͘ lâng giām-chèng bé á-sī bi̍t-bé Kā tiān-uē khǹg lo̍h lâi iōng lí pún-lâi chai-iánn ê tiān-uē khì khak-jīn',
-  '先不要點連結或裝程式': 'Tāi-seng mài tiám liân-kiat mā mài an-chong thêng-sek Chhiánn ka-jîn pang lí khòann',
-  '目前無法判斷': 'Chit-má iáu bē-tàng phòann-toān Tāi-seng mài chiàu i kóng ê chò chhiánn ka-jîn pang lí khòann',
+  '對方要求你做什麼？': 'I kiò lí chò siánn Mài kóng bi̍t-bé',
+  '先不要匯款': 'Mài hō͘ i chînn Tāi-seng mn̄g ka-jîn',
+  '先不要給驗證碼或密碼': 'Mài kā bi̍t-bé kóng hō͘ i thiann Mài kóng giām-chèng bé',
+  '先不要點連結或裝程式': 'Mài tiám i sàng lâi ê liân-kiat Mā mài an-chong thêng-sek',
+  '目前無法判斷': 'Guá iáu m̄ chai Tāi-seng mn̄g ka-jîn',
   // Questions before something is opened or sent.
   '要撥打電話嗎？': 'Lí beh khà chit thong tiān-ōe bô',
   '要開啟導航嗎？': 'Lí beh iōng tē-tô͘ chhōa lō͘ bô',

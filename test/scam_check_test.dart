@@ -38,15 +38,18 @@ void main() {
     expect(assistant.awaitingScamAnswer, isFalse);
   });
 
-  test('the question is read short, the advice in full', () async {
+  test('the question and money warning use short spoken phrases', () async {
     final assistant = AssistantController(FakePhone());
     addTearDown(assistant.dispose);
     await assistant.handle('這是不是騙人的');
-    expect(taigiSpeech(assistant.outcome!), 'Tuì-hong kiò lí chò siánn-mih');
+    expect(
+      taigiSpeech(assistant.outcome!),
+      'I kiò lí chò siánn Mài kóng bi̍t-bé',
+    );
     await assistant.handle('伊叫我匯款敢是詐騙');
     expect(
       taigiSpeech(assistant.outcome!),
-      startsWith('Tāi-seng mài hōe-khoán Chiàu-seng'),
+      'Mài hō͘ i chînn Tāi-seng mn̄g ka-jîn',
     );
   });
 
