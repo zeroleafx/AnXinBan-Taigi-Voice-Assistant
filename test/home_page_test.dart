@@ -538,7 +538,7 @@ void main() {
       await say(tester, '這是不是騙人的');
       await settle(tester);
       expect(find.text('對方要求你做什麼？'), findsOneWidget);
-      expect(player.played.last, 'Tuì-hong kiò lí chò siánn-mih');
+      expect(player.played.last, 'I kiò lí chò siánn Mài kóng bi̍t-bé');
       expect(recording.isRecording, isFalse, reason: 'not while it is read');
       player.finishPlaying();
       await settle(tester);
