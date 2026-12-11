@@ -181,6 +181,9 @@ void main() {
   });
 
   test('sends my location', () {
+    for (final phrase in ['開定位', '開位置', '分享定位', '分享位置', '幫我打開即時定位', '開始共享位置']) {
+      expectCommand(phrase, sharesWith(''));
+    }
     expectCommand('把我的位置傳給女兒', sharesWith('女兒'));
     expectCommand('傳位置給阿明', sharesWith('阿明'));
     expectCommand('跟女兒說我在哪裡', sharesWith('女兒'));
@@ -189,6 +192,19 @@ void main() {
     expectCommand('把位置傳給家人', sharesWith(''));
     expectCommand('用LINE傳我的位置', sharesWith('', line: true));
     expectCommand('用 LINE 把位置傳給女兒', sharesWith('', line: true));
+  });
+
+  test('stops sharing location and accepts sound-alike location commands', () {
+    for (final phrase in ['關定位', '關位置', '停止分享定位', '幫我關閉位置']) {
+      expectCommand(phrase, isA<StopLocationSharingCommand>());
+    }
+    expect(guessVoiceCommand('開位至', shippedSounds), sharesWith(''));
+    expect(guessVoiceCommand('分享位至', shippedSounds), sharesWith(''));
+    expect(
+      guessVoiceCommand('關位至', shippedSounds),
+      isA<StopLocationSharingCommand>(),
+    );
+    expect(guessVoiceCommand('開訂位', shippedSounds), isNull);
   });
 
   test('writes a message with the words as they were said', () {

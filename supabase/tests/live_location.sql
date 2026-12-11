@@ -35,9 +35,13 @@ begin
     where link_id = pairing and latitude = 25 and longitude = 121);
 
   perform set_config('request.jwt.claim.sub', elder::text, true);
-  replacement := public.start_elder_location(pairing);
+  replacement := public.start_elder_location(pairing, true);
   assert not public.update_elder_location(pairing, session, 26, 122, now());
   assert public.update_elder_location(pairing, replacement, 25, 121, now());
+  perform set_config('request.jwt.claim.sub', owner::text, true);
+  assert exists (select link_id from public.elder_live_locations
+    where link_id = pairing and expires_at = 'infinity'::timestamptz);
+  perform set_config('request.jwt.claim.sub', elder::text, true);
   perform public.stop_elder_location(pairing, replacement);
 
   perform set_config('request.jwt.claim.sub', owner::text, true);

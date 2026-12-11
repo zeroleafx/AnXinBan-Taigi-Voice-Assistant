@@ -15,6 +15,8 @@ import 'app_theme.dart';
 import 'confirmation_dialog.dart';
 import 'family_cloud.dart';
 import 'live_location.dart';
+import 'phone_actions.dart';
+import 'place.dart';
 import 'family_demo.dart';
 import 'family_demo_store.dart';
 import 'elder_draft_store.dart';
@@ -34,6 +36,7 @@ class _FamilyDashboardState extends State<FamilyDashboard>
   final drafts = ElderDraftStore();
   List<Map<String, dynamic>> links = [];
   Map<String, int> versions = {};
+  Map<String, Map<String, dynamic>> sosAlerts = {};
   bool loading = true;
   bool busy = false;
   String? error;
@@ -69,9 +72,53 @@ class _FamilyDashboardState extends State<FamilyDashboard>
 
   Future<void>? activeRefresh;
   Future<void> refresh() => activeRefresh ??= loadLinks()
+      .then((_) => loadSosAlerts())
       .then((_) => openWidgetTarget())
       .then((_) => checkPairingRequests())
       .whenComplete(() => activeRefresh = null);
+
+  Future<void> loadSosAlerts() async {
+    if (!mounted || !cloud.hasFamilyAccount) return;
+    final owner = cloud.user;
+    try {
+      final alerts = await cloud.client
+          .from('family_sos_alerts')
+          .select()
+          .timeout(const Duration(seconds: 8));
+      if (!mounted || cloud.user != owner) return;
+      setState(() {
+        sosAlerts = {
+          for (final alert in alerts) alert['link_id'] as String: alert,
+        };
+      });
+    } catch (_) {
+      if (mounted && sosAlerts.isNotEmpty) setState(() => sosAlerts = {});
+    }
+  }
+
+  Widget _sosAlert(String name, Map<String, dynamic> alert) {
+    final sentAt = DateTime.parse(alert['sent_at'] as String).toLocal();
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.sos_rounded, color: AppColors.coral),
+        title: Text('$name傳來求助位置'),
+        subtitle: Text(
+          '${MaterialLocalizations.of(context).formatShortDate(sentAt)} '
+          '${TimeOfDay.fromDateTime(sentAt).format(context)}',
+        ),
+        trailing: const Icon(Icons.map_outlined),
+        onTap: () async {
+          final opened = await DevicePhoneActions().openMap(
+            Place(
+              latitude: (alert['latitude'] as num).toDouble(),
+              longitude: (alert['longitude'] as num).toDouble(),
+            ),
+          );
+          if (!opened && mounted) showAppFeedback(context, '無法開啟地圖');
+        },
+      ),
+    );
+  }
 
   Future<void> openWidgetTarget() async {
     if (!mounted ||
@@ -317,6 +364,9 @@ class _FamilyDashboardState extends State<FamilyDashboard>
                   style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 20),
+                for (final (index, link) in links.indexed)
+                  if (sosAlerts[link['id']] case final alert?)
+                    _sosAlert(elderName(link, index), alert),
                 if (error != null) Text(error!),
                 if (links.isEmpty && error == null)
                   Card(

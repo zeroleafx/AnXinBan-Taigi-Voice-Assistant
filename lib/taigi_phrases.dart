@@ -14,6 +14,9 @@ import 'package:flutter/foundation.dart';
 
 import 'assistant_controller.dart';
 
+const locationSharingPrompt = 'Lí beh hun-hióng lí chit-má ê ūi-tì bô';
+const locationSharingStarted = 'Í-keng hun-hióng lí ê ūi-tì ah';
+
 /// The words to say for [outcome], or null when there is nothing to say.
 String? taigiSpeech(AssistantOutcome outcome) {
   final title = outcome.title;
@@ -119,7 +122,8 @@ const _fixed = {
   '要開啟導航嗎？': 'Lí beh iōng tē-tô͘ chhōa lō͘ bô',
   '要開啟地圖嗎？': 'Lí beh phah-khui tē-tô͘ bô',
   '要開啟網頁查天氣嗎？': 'Lí beh khui bāng-ia̍h cha khì-hāu bô',
-  '要分享目前位置嗎？': 'Lí beh hun-hióng lí chit-má ê ūi-tì bô',
+  '要分享目前位置嗎？': locationSharingPrompt,
+  '要停止位置共享嗎？': 'Lí beh thêng-chí hun-hióng ūi-tì bô',
   '要取消緊急聯絡人嗎？': 'Lí beh chhú-siau kín-kip liân-lo̍k-jîn bô',
   '已開啟': _opened,
   '已取消': 'Í-keng chhú-siau ah',

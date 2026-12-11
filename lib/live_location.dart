@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,13 @@ class LiveLocation extends ChangeNotifier {
   Map<String, String>? _session;
   bool busy = false;
   bool _closed = false;
+  bool _untilStopped = false;
+  bool _stopRequested = false;
+  String? _storageKey;
+  Future<void> _saveSession() => SecureAuthStorage.storage.write(
+    key: _storageKey!,
+    value: jsonEncode({'session': _session, 'stop': _stopRequested}),
+  );
   bool _sending = false;
   DateTime? _lastSent;
   String? error;
@@ -33,7 +41,7 @@ class LiveLocation extends ChangeNotifier {
   bool get active => _positions != null;
   bool get needsStop => _session != null;
 
-  Future<void> start() async {
+  Future<void> start({required bool untilStopped}) async {
     if (busy || _closed || needsStop) return;
     busy = true;
     error = null;
@@ -64,40 +72,101 @@ class LiveLocation extends ChangeNotifier {
       final link = mine.single['id'] as String;
       final token = await cloud.client.rpc<String>(
         'start_elder_location',
-        params: {'p_link': link},
+        params: untilStopped
+            ? {'p_link': link, 'p_until_stopped': true}
+            : {'p_link': link},
       );
       _session = {'p_link': link, 'p_session': token};
+      if (untilStopped) {
+        _storageKey = 'live_location_$user';
+        await _saveSession();
+        _untilStopped = true;
+      }
       if (_closed) return;
-      final settings = defaultTargetPlatform == TargetPlatform.iOS
-          ? AppleSettings(
-              distanceFilter: 20,
-              showBackgroundLocationIndicator: true,
-              pauseLocationUpdatesAutomatically: true,
-            )
-          : AndroidSettings(
-              distanceFilter: 20,
-              intervalDuration: const Duration(seconds: 15),
-              foregroundNotificationConfig: const ForegroundNotificationConfig(
-                notificationTitle: '安心BAN 正在共享位置',
-                notificationText: '開啟安心BAN即可停止共享',
-                setOngoing: true,
-              ),
-            );
-      _lastSent = null;
-      _positions = Geolocator.getPositionStream(locationSettings: settings)
-          .listen(
-            (position) => unawaited(_upload(position)),
-            onError: (Object _) => unawaited(stop()),
-            onDone: () => unawaited(stop()),
-          );
-      _expiry = Timer(const Duration(hours: 1), () => unawaited(stop()));
+      _listen();
+      if (!untilStopped) {
+        _expiry = Timer(const Duration(hours: 1), () => unawaited(stop()));
+      }
     } catch (_) {
       error = '無法開始位置共享，請稍後再試';
     } finally {
       busy = false;
       if (_closed) {
-        await stop();
+        if (!_untilStopped) await stop();
       } else {
+        notifyListeners();
+      }
+    }
+  }
+
+  void _listen() {
+    final settings = defaultTargetPlatform == TargetPlatform.iOS
+        ? AppleSettings(
+            distanceFilter: 20,
+            showBackgroundLocationIndicator: true,
+            pauseLocationUpdatesAutomatically: true,
+          )
+        : AndroidSettings(
+            distanceFilter: 20,
+            intervalDuration: const Duration(seconds: 15),
+            foregroundNotificationConfig: const ForegroundNotificationConfig(
+              notificationTitle: '安心BAN 正在共享位置',
+              notificationText: '開啟安心BAN即可停止共享',
+              setOngoing: true,
+            ),
+          );
+    _lastSent = null;
+    _positions = Geolocator.getPositionStream(locationSettings: settings)
+        .listen(
+          (position) => unawaited(_upload(position)),
+          onError: (Object _) => unawaited(_streamEnded()),
+          onDone: () => unawaited(_streamEnded()),
+        );
+  }
+
+  Future<void> _streamEnded() async {
+    if (!_untilStopped) {
+      await stop();
+      return;
+    }
+    final positions = _positions;
+    _positions = null;
+    await positions?.cancel();
+    if (!_closed) {
+      error = '定位暫停，重新開啟 App 時會嘗試恢復';
+      notifyListeners();
+    }
+  }
+
+  Future<void> restore() async {
+    final user = cloud.user;
+    if (user == null || busy || active || _closed) return;
+    busy = true;
+    try {
+      final key = 'live_location_$user';
+      final data = await SecureAuthStorage.storage.read(key: key);
+      if (data == null || _closed || cloud.user != user) return;
+      final saved = jsonDecode(data) as Map<String, dynamic>;
+      _session = Map<String, String>.from(saved['session'] as Map);
+      _storageKey = key;
+      _untilStopped = true;
+      _stopRequested = saved['stop'] == true;
+      if (_stopRequested) return;
+      final permission = await Geolocator.checkPermission();
+      if (_closed) return;
+      if (permission == LocationPermission.always ||
+          permission == LocationPermission.whileInUse) {
+        error = null;
+        _listen();
+      } else {
+        error = '請允許定位以恢復共享';
+      }
+    } catch (_) {
+      error = '暫時無法恢復位置共享';
+    } finally {
+      busy = false;
+      if (!_closed) {
+        if (_stopRequested) await stop();
         notifyListeners();
       }
     }
@@ -154,8 +223,18 @@ class LiveLocation extends ChangeNotifier {
     if (!_closed) notifyListeners();
     try {
       await positions?.cancel();
+      if (_untilStopped) {
+        _stopRequested = true;
+        await _saveSession();
+      }
       await cloud.client.rpc<void>('stop_elder_location', params: session);
+      if (_storageKey case final key?) {
+        await SecureAuthStorage.storage.delete(key: key);
+      }
       _session = null;
+      _storageKey = null;
+      _untilStopped = false;
+      _stopRequested = false;
     } catch (_) {
       error = '已停止傳送，尚未確認雲端停止共享。請連線後重試。';
     } finally {
@@ -167,7 +246,12 @@ class LiveLocation extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
-    unawaited(stop());
+    if (_untilStopped) {
+      unawaited(_positions?.cancel());
+      _positions = null;
+    } else {
+      unawaited(stop());
+    }
     super.dispose();
   }
 }
@@ -201,6 +285,7 @@ class _FamilyLocationPageState extends State<FamilyLocationPage> {
   String? _address;
   DateTime? _recordedAt;
   DateTime? _expiresAt;
+  bool _untilStopped = false;
 
   @override
   void initState() {
@@ -235,6 +320,7 @@ class _FamilyLocationPageState extends State<FamilyLocationPage> {
         _point = point;
         if (changed) _address = null;
         _recordedAt = DateTime.tryParse(row?['recorded_at'] as String? ?? '');
+        _untilStopped = row?['expires_at'] == 'infinity';
         _expiresAt = DateTime.tryParse(row?['expires_at'] as String? ?? '');
       });
       if (changed && point != null) unawaited(_resolveAddress(point));
@@ -268,7 +354,7 @@ class _FamilyLocationPageState extends State<FamilyLocationPage> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final sharing = _expiresAt?.isAfter(now) ?? false;
+    final sharing = _untilStopped || (_expiresAt?.isAfter(now) ?? false);
     final point = sharing ? _point : null;
     final coordinates = point == null
         ? ''
@@ -283,7 +369,7 @@ class _FamilyLocationPageState extends State<FamilyLocationPage> {
     final map = point == null
         ? null
         : FlutterMap(
-            key: ValueKey((point, _mapReset)),
+            key: ValueKey(_mapReset),
             options: MapOptions(
               initialCenter: point,
               initialZoom: 16,
@@ -452,10 +538,7 @@ class _FamilyLocationPageState extends State<FamilyLocationPage> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(18),
-                  child: SizedBox(
-                    height: 190,
-                    child: IgnorePointer(child: map),
-                  ),
+                  child: SizedBox(height: 190, child: map),
                 ),
                 Padding(padding: const EdgeInsets.only(top: 8), child: card),
                 Align(
