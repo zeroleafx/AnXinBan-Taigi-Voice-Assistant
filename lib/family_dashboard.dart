@@ -37,6 +37,7 @@ class _FamilyDashboardState extends State<FamilyDashboard>
   List<Map<String, dynamic>> links = [];
   Map<String, int> versions = {};
   Map<String, Map<String, dynamic>> sosAlerts = {};
+  final resolvingAlerts = <String>{};
   bool loading = true;
   bool busy = false;
   String? error;
@@ -96,8 +97,32 @@ class _FamilyDashboardState extends State<FamilyDashboard>
     }
   }
 
+  Future<void> _resolveSos(String link, String sentAt) async {
+    if (resolvingAlerts.contains(link)) return;
+    setState(() => resolvingAlerts.add(link));
+    try {
+      final resolved = await cloud.client.rpc<bool>(
+        'resolve_family_sos',
+        params: {'p_link': link, 'p_sent_at': sentAt},
+      );
+      await activeRefresh;
+      if (!mounted) return;
+      if (resolved && sosAlerts[link]?['sent_at'] == sentAt) {
+        setState(() => sosAlerts.remove(link));
+      }
+      if (resolved) showAppFeedback(context, '已標為已解決');
+      await refresh();
+    } catch (_) {
+      if (mounted) showAppFeedback(context, '無法標為已解決，請稍後再試');
+    } finally {
+      if (mounted) setState(() => resolvingAlerts.remove(link));
+    }
+  }
+
   Widget _sosAlert(String name, Map<String, dynamic> alert) {
-    final sentAt = DateTime.parse(alert['sent_at'] as String).toLocal();
+    final link = alert['link_id'] as String;
+    final timestamp = alert['sent_at'] as String;
+    final sentAt = DateTime.parse(timestamp).toLocal();
     return Card(
       child: ListTile(
         leading: const Icon(Icons.sos_rounded, color: AppColors.coral),
@@ -106,7 +131,13 @@ class _FamilyDashboardState extends State<FamilyDashboard>
           '${MaterialLocalizations.of(context).formatShortDate(sentAt)} '
           '${TimeOfDay.fromDateTime(sentAt).format(context)}',
         ),
-        trailing: const Icon(Icons.map_outlined),
+        trailing: IconButton(
+          tooltip: '標為已解決',
+          onPressed: resolvingAlerts.contains(link)
+              ? null
+              : () => _resolveSos(link, timestamp),
+          icon: const Icon(Icons.check_circle_outline, color: AppColors.leaf),
+        ),
         onTap: () async {
           final opened = await DevicePhoneActions().openMap(
             Place(
