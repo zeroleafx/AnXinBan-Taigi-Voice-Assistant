@@ -68,11 +68,19 @@ class AssistantController extends ChangeNotifier {
   AssistantController(
     this.actions, {
     EmergencyStore? store,
+    this.onShareLocation,
+    this.onStopSharingLocation,
+    this.onFamilySos,
+    this.usesPairedFamily = false,
     DateTime Function()? now,
   }) : store = store ?? MemoryEmergencyStore(),
        _now = now ?? DateTime.now;
 
   final PhoneActions actions;
+  final Future<void> Function()? onShareLocation;
+  final Future<void> Function()? onStopSharingLocation;
+  final Future<bool> Function(Place)? onFamilySos;
+  final bool usesPairedFamily;
   final EmergencyStore store;
   final DateTime Function() _now;
   AssistantOutcome? outcome;
@@ -296,6 +304,9 @@ class AssistantController extends ChangeNotifier {
         ),
         VideoSearchCommand(:final query) => ('要開啟 YouTube 嗎？', query),
         WeatherCommand() => ('要開啟網頁查天氣嗎？', '搜尋：今天天氣'),
+        StopLocationSharingCommand()
+            when guessed && onStopSharingLocation != null =>
+          ('要停止位置共享嗎？', null),
         _ => null,
       };
       if (prompt != null) {
@@ -358,6 +369,15 @@ class AssistantController extends ChangeNotifier {
             : _problem(Icons.wrong_location_rounded, '打不開地圖');
       case WhereAmICommand():
         return _whereAmI();
+      case ShareLocationCommand() when onShareLocation != null:
+        await onShareLocation!();
+        return null;
+      case StopLocationSharingCommand():
+        if (onStopSharingLocation case final stop?) {
+          await stop();
+          return null;
+        }
+        return _info(Icons.location_off_outlined, '目前沒有共享位置');
       case ShareLocationCommand(viaLine: true):
         return _sendLocation(viaLine: true);
       case ShareLocationCommand(name: ''):
@@ -377,10 +397,13 @@ class AssistantController extends ChangeNotifier {
       case SendMessageCommand(:final name, :final body):
         return _withContact(name, '要傳給哪一位？', (contact) => _text(contact, body));
       case EmergencyCommand():
-        final contact = emergencyContact;
+        final contact = usesPairedFamily ? null : emergencyContact;
         final dialed =
             !guessed && contact != null && await actions.dial(contact.number);
         return _help(dialed: dialed);
+      case SetEmergencyContactCommand() || ClearEmergencyContactCommand()
+          when usesPairedFamily:
+        return _info(Icons.people_alt_outlined, '求助位置會傳給已配對的家人');
       case SetEmergencyContactCommand(name: ''):
         return _contactCard();
       case SetEmergencyContactCommand(:final name):
@@ -553,7 +576,7 @@ class AssistantController extends ChangeNotifier {
 
   /// The help card: call the emergency contact or 119, or send the location.
   AssistantOutcome _help({bool dialed = false}) {
-    final contact = emergencyContact;
+    final contact = usesPairedFamily ? null : emergencyContact;
     return AssistantOutcome(
       tone: OutcomeTone.problem,
       icon: Icons.sos_rounded,
@@ -575,16 +598,23 @@ class AssistantController extends ChangeNotifier {
         ),
         OutcomeButton(
           icon: Icons.share_location_rounded,
-          label: contact == null ? '用 LINE 傳我的位置' : '把位置傳給 ${contact.name}',
+          label: onFamilySos != null
+              ? '通知家人我的位置'
+              : contact == null
+              ? '用 LINE 傳我的位置'
+              : '把位置傳給 ${contact.name}',
           kind: ButtonKind.quiet,
-          onPressed: () => _sendLocation(to: contact, urgent: true),
+          onPressed: onFamilySos == null
+              ? () => _sendLocation(to: contact, urgent: true)
+              : _sendFamilySos,
         ),
-        OutcomeButton(
-          icon: Icons.contact_emergency_rounded,
-          label: contact == null ? '設定緊急聯絡人' : '管理緊急聯絡人',
-          kind: ButtonKind.quiet,
-          onPressed: () async => _contactCard(),
-        ),
+        if (!usesPairedFamily)
+          OutcomeButton(
+            icon: Icons.contact_emergency_rounded,
+            label: contact == null ? '設定緊急聯絡人' : '管理緊急聯絡人',
+            kind: ButtonKind.quiet,
+            onPressed: () async => _contactCard(),
+          ),
       ],
     );
   }
@@ -616,7 +646,17 @@ class AssistantController extends ChangeNotifier {
                 : _problem(Icons.wrong_location_rounded, '打不開地圖'),
           ),
         ),
-        if (contact != null)
+        if (onShareLocation case final share?)
+          OutcomeButton(
+            icon: Icons.share_location_rounded,
+            label: '共享即時位置',
+            kind: ButtonKind.quiet,
+            onPressed: () async {
+              await share();
+              return null;
+            },
+          )
+        else if (contact != null)
           OutcomeButton(
             icon: Icons.share_location_rounded,
             label: '傳給 ${contact.name}',
@@ -624,6 +664,19 @@ class AssistantController extends ChangeNotifier {
             onPressed: () => _sendPlace(place, to: contact),
           ),
       ],
+    );
+  }
+
+  Future<AssistantOutcome?> _sendFamilySos() async {
+    final result = await actions.locate();
+    if (result is! LocationFound) return _locationProblem(result);
+    if (!await onFamilySos!(result.place)) {
+      return _problem(Icons.link_off_rounded, '請先與家人配對');
+    }
+    return _done(
+      Icons.notifications_active_outlined,
+      '求助位置已傳到家人端',
+      detail: '家人開啟安心BAN時可查看',
     );
   }
 

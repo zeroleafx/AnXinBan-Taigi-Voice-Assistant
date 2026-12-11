@@ -13,6 +13,8 @@ import 'contact_matcher.dart';
 import 'emergency_store.dart';
 import 'family_demo_store.dart';
 import 'family_cloud.dart';
+import 'confirmation_dialog.dart';
+import 'live_location.dart';
 import 'home_screen_widget.dart';
 import 'reminder_notifications.dart';
 import 'reminder_schedule.dart';
@@ -22,6 +24,7 @@ import 'voice_command.dart';
 import 'mic_button.dart';
 import 'web_transcription.dart';
 import 'phone_actions.dart';
+import 'place.dart';
 import 'recording_controller.dart';
 import 'sound_table.dart';
 import 'speech_model.dart';
@@ -71,6 +74,92 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _deferred = false;
   Timer? _familyTimer;
   bool _syncingFamily = false;
+  LiveLocation? _liveLocation;
+  bool _confirmingLocation = false;
+
+  Future<void> _shareLocationFromAssistant() async {
+    if (_liveLocation == null) {
+      showAppFeedback(context, '請先在支援定位共享的手機上與家人配對');
+      return;
+    }
+    if (_liveLocation!.needsStop) {
+      showAppFeedback(context, '已開啟位置共享');
+      return;
+    }
+    await _toggleLocation(share: true);
+  }
+
+  Future<void> _stopLocationFromAssistant() async {
+    final location = _liveLocation;
+    if (location == null || !location.needsStop) {
+      showAppFeedback(context, '目前沒有共享位置');
+      return;
+    }
+    await location.stop();
+    if (mounted && !location.needsStop) {
+      showAppFeedback(context, '已停止共享位置');
+    }
+  }
+
+  Future<bool> _sendSosLocation(Place place) async {
+    if (!widget.useFamilySettings || !FamilyCloud.available) return false;
+    return FamilyCloud().client.rpc<bool>(
+      'send_family_sos',
+      params: {'p_latitude': place.latitude, 'p_longitude': place.longitude},
+    );
+  }
+
+  Future<void> _toggleLocation({bool share = false}) async {
+    final location = _liveLocation;
+    if (location == null || location.busy || _confirmingLocation) return;
+    if (!share && location.needsStop) {
+      await location.stop();
+      return;
+    }
+    if (location.needsStop) return;
+    _confirmingLocation = true;
+    try {
+      var untilStopped = false;
+      _voice?.say(locationSharingPrompt);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) => StatefulBuilder(
+          builder: (context, setDialogState) => ConfirmationDialog(
+            title: '共享即時位置？',
+            description: '已配對的家人可以查看你的位置。手機鎖定後仍可更新，你可以隨時停止。',
+            icon: Icons.share_location_outlined,
+            options: Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('一小時')),
+                  ButtonSegment(value: true, label: Text('直到我停止')),
+                ],
+                selected: {untilStopped},
+                onSelectionChanged: (selection) =>
+                    setDialogState(() => untilStopped = selection.single),
+              ),
+            ),
+          ),
+        ),
+      );
+      _voice?.stop();
+      if (confirmed == true && mounted) {
+        await location.start(untilStopped: untilStopped);
+        if (mounted && location.active) _voice?.say(locationSharingStarted);
+      }
+    } finally {
+      _confirmingLocation = false;
+    }
+  }
+
+  void _locationChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_liveLocation?.error case final message?) {
+      showAppFeedback(context, message);
+    }
+  }
 
   HomeScreenWidget? _homeWidget;
   StreamSubscription<void>? _widgetTaps;
@@ -91,6 +180,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         AssistantController(
           DevicePhoneActions(),
           store: DeviceEmergencyStore(),
+          onShareLocation: _shareLocationFromAssistant,
+          onStopSharingLocation: _stopLocationFromAssistant,
+          onFamilySos: _sendSosLocation,
+          usesPairedFamily: widget.useFamilySettings,
         );
     _voice = widget.voice;
     if (widget.assistant == null) {
@@ -127,6 +220,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (widget.useFamilySettings &&
         widget.assistant == null &&
         FamilyCloud.available) {
+      if (LiveLocation.supported) {
+        _liveLocation = LiveLocation(FamilyCloud())
+          ..addListener(_locationChanged);
+        unawaited(_liveLocation?.restore());
+      }
       unawaited(_syncFamily());
       _familyTimer = Timer.periodic(
         const Duration(seconds: 30),
@@ -149,6 +247,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
       if (!mounted) return;
       if (!paired) {
+        unawaited(_liveLocation?.stop());
         unawaited(_recording.cancel());
         _voice?.stop();
         await chooseMode();
@@ -554,6 +653,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Permission dialogs cause "inactive"; only stop when actually backgrounded.
     if (state == AppLifecycleState.resumed) {
+      unawaited(_liveLocation?.restore());
       unawaited(_recording.setForeground(true));
       // The model may have been installed or Wi-Fi joined in the meantime.
       unawaited(_model.refresh());
@@ -582,6 +682,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_widgetTaps?.cancel());
     _familyTimer?.cancel();
+    _liveLocation?.dispose();
     _reminders.dispose();
     _recording.removeListener(_refresh);
     _recording.removeListener(_recordingChanged);
@@ -710,6 +811,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: _TopBar(
+                  locationActive: _liveLocation?.needsStop ?? false,
+                  onLocation: _liveLocation == null || _liveLocation!.busy
+                      ? null
+                      : _toggleLocation,
                   onReminders: widget.useFamilySettings ? _showReminders : null,
                   onChooseMode: widget.useFamilySettings || _busy
                       ? null
@@ -766,6 +871,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 return Column(
                   children: [
                     _TopBar(
+                      locationActive: _liveLocation?.needsStop ?? false,
+                      onLocation: _liveLocation == null || _liveLocation!.busy
+                          ? null
+                          : _toggleLocation,
                       onReminders: widget.useFamilySettings
                           ? _showReminders
                           : null,
@@ -1102,7 +1211,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.onHelp, this.onReminders, this.onChooseMode});
+  const _TopBar({
+    required this.onHelp,
+    this.onReminders,
+    this.onChooseMode,
+    this.onLocation,
+    this.locationActive = false,
+  });
+  final VoidCallback? onLocation;
+  final bool locationActive;
   final VoidCallback? onChooseMode;
   final VoidCallback? onReminders;
 
@@ -1140,6 +1257,15 @@ class _TopBar extends StatelessWidget {
             ),
           ),
         ),
+        if (onLocation != null || locationActive)
+          IconButton(
+            tooltip: locationActive ? '停止共享位置' : '共享即時位置',
+            onPressed: onLocation,
+            icon: Icon(
+              locationActive ? Icons.location_on : Icons.location_off_outlined,
+              color: locationActive ? AppColors.leaf : null,
+            ),
+          ),
         if (onReminders != null)
           IconButton(
             tooltip: '家人提醒',

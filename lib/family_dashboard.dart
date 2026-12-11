@@ -14,6 +14,9 @@ import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'confirmation_dialog.dart';
 import 'family_cloud.dart';
+import 'live_location.dart';
+import 'phone_actions.dart';
+import 'place.dart';
 import 'family_demo.dart';
 import 'family_demo_store.dart';
 import 'elder_draft_store.dart';
@@ -33,6 +36,8 @@ class _FamilyDashboardState extends State<FamilyDashboard>
   final drafts = ElderDraftStore();
   List<Map<String, dynamic>> links = [];
   Map<String, int> versions = {};
+  Map<String, Map<String, dynamic>> sosAlerts = {};
+  final resolvingAlerts = <String>{};
   bool loading = true;
   bool busy = false;
   String? error;
@@ -68,9 +73,83 @@ class _FamilyDashboardState extends State<FamilyDashboard>
 
   Future<void>? activeRefresh;
   Future<void> refresh() => activeRefresh ??= loadLinks()
+      .then((_) => loadSosAlerts())
       .then((_) => openWidgetTarget())
       .then((_) => checkPairingRequests())
       .whenComplete(() => activeRefresh = null);
+
+  Future<void> loadSosAlerts() async {
+    if (!mounted || !cloud.hasFamilyAccount) return;
+    final owner = cloud.user;
+    try {
+      final alerts = await cloud.client
+          .from('family_sos_alerts')
+          .select()
+          .timeout(const Duration(seconds: 8));
+      if (!mounted || cloud.user != owner) return;
+      setState(() {
+        sosAlerts = {
+          for (final alert in alerts) alert['link_id'] as String: alert,
+        };
+      });
+    } catch (_) {
+      if (mounted && sosAlerts.isNotEmpty) setState(() => sosAlerts = {});
+    }
+  }
+
+  Future<void> _resolveSos(String link, String sentAt) async {
+    if (resolvingAlerts.contains(link)) return;
+    setState(() => resolvingAlerts.add(link));
+    try {
+      final resolved = await cloud.client.rpc<bool>(
+        'resolve_family_sos',
+        params: {'p_link': link, 'p_sent_at': sentAt},
+      );
+      await activeRefresh;
+      if (!mounted) return;
+      if (resolved && sosAlerts[link]?['sent_at'] == sentAt) {
+        setState(() => sosAlerts.remove(link));
+      }
+      if (resolved) showAppFeedback(context, '已標為已解決');
+      await refresh();
+    } catch (_) {
+      if (mounted) showAppFeedback(context, '無法標為已解決，請稍後再試');
+    } finally {
+      if (mounted) setState(() => resolvingAlerts.remove(link));
+    }
+  }
+
+  Widget _sosAlert(String name, Map<String, dynamic> alert) {
+    final link = alert['link_id'] as String;
+    final timestamp = alert['sent_at'] as String;
+    final sentAt = DateTime.parse(timestamp).toLocal();
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.sos_rounded, color: AppColors.coral),
+        title: Text('$name傳來求助位置'),
+        subtitle: Text(
+          '${MaterialLocalizations.of(context).formatShortDate(sentAt)} '
+          '${TimeOfDay.fromDateTime(sentAt).format(context)}',
+        ),
+        trailing: IconButton(
+          tooltip: '標為已解決',
+          onPressed: resolvingAlerts.contains(link)
+              ? null
+              : () => _resolveSos(link, timestamp),
+          icon: const Icon(Icons.check_circle_outline, color: AppColors.leaf),
+        ),
+        onTap: () async {
+          final opened = await DevicePhoneActions().openMap(
+            Place(
+              latitude: (alert['latitude'] as num).toDouble(),
+              longitude: (alert['longitude'] as num).toDouble(),
+            ),
+          );
+          if (!opened && mounted) showAppFeedback(context, '無法開啟地圖');
+        },
+      ),
+    );
+  }
 
   Future<void> openWidgetTarget() async {
     if (!mounted ||
@@ -316,6 +395,9 @@ class _FamilyDashboardState extends State<FamilyDashboard>
                   style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 20),
+                for (final (index, link) in links.indexed)
+                  if (sosAlerts[link['id']] case final alert?)
+                    _sosAlert(elderName(link, index), alert),
                 if (error != null) Text(error!),
                 if (links.isEmpty && error == null)
                   Card(
@@ -841,6 +923,19 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
                       ),
                       const SizedBox(height: 24),
                       if (category == null) ...[
+                        ExpansionTile(
+                          leading: const Icon(Icons.location_on_outlined),
+                          title: const Text('查看即時位置'),
+                          shape: const Border(),
+                          collapsedShape: const Border(),
+                          children: [
+                            FamilyLocationPage(
+                              cloud: cloud,
+                              linkId: linkId,
+                              name: name,
+                            ),
+                          ],
+                        ),
                         LayoutBuilder(
                           builder: (context, constraints) {
                             final width = constraints.maxWidth;

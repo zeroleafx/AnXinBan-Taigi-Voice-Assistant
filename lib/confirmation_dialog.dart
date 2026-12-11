@@ -7,11 +7,13 @@ class ConfirmationDialog extends StatelessWidget {
     super.key,
     required this.title,
     required this.description,
+    this.options,
     this.icon = Icons.notifications_active_outlined,
   });
   final String title;
   final String description;
   final IconData icon;
+  final Widget? options;
 
   @override
   Widget build(BuildContext context) => Dialog(
@@ -58,6 +60,7 @@ class ConfirmationDialog extends StatelessWidget {
                 color: AppColors.ink.withValues(alpha: 0.75),
               ),
             ),
+            ?options,
             const SizedBox(height: 32),
             Row(
               children: [

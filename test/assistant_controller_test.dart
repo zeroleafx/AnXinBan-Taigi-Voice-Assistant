@@ -36,6 +36,41 @@ void main() {
   });
   tearDown(() => assistant.dispose());
 
+  test('paired app routes sharing and SOS through family actions', () async {
+    var shares = 0;
+    Place? sos;
+    final paired = AssistantController(
+      phone,
+      usesPairedFamily: true,
+      onShareLocation: () async => shares++,
+      onFamilySos: (place) async {
+        sos = place;
+        return true;
+      },
+    );
+    addTearDown(paired.dispose);
+    paired.emergencyContact = daughter;
+    for (final phrase in ['分享我的位置', '用LINE傳我的位置', '把我的位置傳給女兒']) {
+      await paired.handle(phrase);
+    }
+    expect(shares, 3);
+    await paired.handle('救命');
+    expect(paired.outcome!.buttons.map((button) => button.label), [
+      '打 119',
+      '通知家人我的位置',
+    ]);
+    expect(phone.dialed, isEmpty);
+    await paired.press(
+      paired.outcome!.buttons.singleWhere(
+        (button) => button.label == '通知家人我的位置',
+      ),
+    );
+    expect(sos, isNotNull);
+    expect(paired.outcome!.title, '求助位置已傳到家人端');
+    expect(phone.texts, isEmpty);
+    expect(phone.lineShares, isEmpty);
+  });
+
   test(
     'external actions wait for confirmation and cancellation does not launch',
     () async {

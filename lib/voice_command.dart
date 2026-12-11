@@ -72,6 +72,10 @@ final class ShareLocationCommand extends VoiceCommand {
   final bool viaLine;
 }
 
+final class StopLocationSharingCommand extends VoiceCommand {
+  const StopLocationSharingCommand();
+}
+
 /// Write a text message for the person to send. [body] keeps the wording as
 /// it was said.
 final class SendMessageCommand extends VoiceCommand {
@@ -152,9 +156,15 @@ VoiceCommand parseVoiceCommand(String transcript, {bool torchOn = false}) {
     return FlashlightCommand(on: _switchTo(text));
   }
 
+  final bare = _bare(text);
+  if (_stopLocationSharing.hasMatch(bare)) {
+    return const StopLocationSharingCommand();
+  }
+  if (_startLocationSharing.hasMatch(bare)) {
+    return const ShareLocationCommand();
+  }
   final share = _parseShareLocation(text);
   if (share != null) return share;
-  final bare = _bare(text);
   if (_whereAmI.any((pattern) => pattern.hasMatch(bare))) {
     return const WhereAmICommand();
   }
@@ -310,6 +320,11 @@ VoiceCommand? guessVoiceCommand(
     for (final fix in fixes) [fix],
   ]) {
     final command = read(attempt);
+    if ((command is ShareLocationCommand ||
+            command is StopLocationSharingCommand) &&
+        heard.contains('訂位')) {
+      continue;
+    }
     if (!unplaced(command)) return command;
   }
   return null;
@@ -548,6 +563,9 @@ final _soundWords = [
   '救護車', '報警', '打給警察', '打予警察', '叫警察', '找警察', '警察局', '派出所',
   '手電筒', '手電仔', '閃光燈',
   '打電話', '電話', '位置', '導航',
+  '開定位', '開位置', '開啟定位', '打開定位', '共享定位', '共享位置',
+  '分享定位', '分享位置', '關定位', '關位置', '關閉定位', '關閉位置',
+  '停止共享', '停止分享', '停止定位', '停止位置',
   '農曆', '舊曆', '陰曆', '農民曆', '禮拜幾', '星期幾',
   for (final names in _apps.values) ...names.where((name) => name.length > 1),
 ];
@@ -589,6 +607,14 @@ const _switchOffWords = [
 const _switchOnWords = ['開', '亮', '點', '照'];
 
 const _place = r'(?:位置|定位|地點)';
+final _startLocationSharing = RegExp(
+  r'^(?:(?:開啟|開始|開|打開|啟用)?(?:共享|分享)|開啟|開|打開|啟用)'
+  r'(?:我的|即時)?(?:位置|定位|地點)$',
+);
+final _stopLocationSharing = RegExp(
+  r'^(?:關掉?|關閉|停止|取消|結束)(?:共享|分享)?'
+  r'(?:我的|即時)?(?:位置|定位)$',
+);
 const _send = r'(?:傳|分享|送|寄|發|報)';
 const _toWhom = r'(?:給|予|乎|互)';
 const _where = r'(?:在|佇)(?:哪裡|哪兒|哪|佗位|叨位)';
