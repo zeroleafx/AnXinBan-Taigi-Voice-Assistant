@@ -448,6 +448,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// ready; gives up when the download screen is showing instead.
   void _listenIfAsked() {
     if (!_listenWhenReady || !mounted) return;
+    // From the background, Android hands over the tap before the app is back
+    // on screen, and the recorder will not start until then; wait for it.
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
     if (!_deferred && _model.phase != ModelPhase.ready) {
       if (_model.phase != ModelPhase.checking) _listenWhenReady = false;
       return;
@@ -598,6 +602,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       unawaited(_assistant.syncTorch());
       // The widget may have been tapped, or taken off the home screen.
       if (_homeWidget != null) {
+        // A tap taken while the app was still coming back listens now.
+        _listenIfAsked();
         unawaited(_takeWidgetTap());
         unawaited(_checkWidgetOffer());
       }
@@ -641,9 +647,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _onTranscript(String heard) async {
     // Something said before SOS was pressed must not replace the help card.
-<<<<<<< Updated upstream
-    if (!_helpAsked) await _assistant.handle(heard);
-=======
     if (_helpAsked) return;
     if (_liveLocation != null && !_assistant.awaitingScamAnswer) {
       switch (normalizeTranscript(heard)) {
@@ -675,7 +678,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // question's recording.
     _listenWhenReady = true;
     _listenIfAsked();
->>>>>>> Stashed changes
   }
 
   /// The SOS button works without speech, so also before the model is there.
@@ -1373,6 +1375,8 @@ class _Examples extends StatelessWidget {
           Expanded(child: _Hint(Icons.flashlight_on_rounded, '開手電筒')),
         ],
       ),
+      SizedBox(height: 12),
+      _Hint(Icons.shield_outlined, '這是不是詐騙？'),
     ],
   );
 }

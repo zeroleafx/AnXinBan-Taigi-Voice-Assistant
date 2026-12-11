@@ -40,6 +40,7 @@ abstract interface class TaigiSynthesizer {
 }
 
 abstract interface class VoicePlayer {
+  /// Plays [wav]; completes when it has played to the end or was stopped.
   Future<void> play(Uint8List wav);
   Future<void> stop();
   void dispose();
@@ -74,6 +75,12 @@ class TaigiVoice extends ChangeNotifier {
   int? downloadPercent;
 
   AssistantOutcome? _shown;
+
+  /// Completes once the card on screen has been read to the end, or at once
+  /// when there is nothing to read: true. False when it was cut short, by a
+  /// newer card or [stop].
+  Future<bool> get cardRead => _cardRead;
+  Future<bool> _cardRead = Future.value(true);
 
   /// Counts cards, so audio for a card that is already gone is not played.
   int _turn = 0;
@@ -117,27 +124,37 @@ class TaigiVoice extends ChangeNotifier {
     final outcome = assistant.outcome;
     if (identical(outcome, _shown)) return;
     _shown = outcome;
-    if (!_enabled) return;
+    if (!_enabled) {
+      _cardRead = Future.value(true);
+      return;
+    }
     final words = outcome == null ? null : taigiSpeech(outcome);
     if (outcome != null && words == null) {
       debugPrint('TaigiVoice: no Taiwanese for "${outcome.title}"');
     }
-    unawaited(_say(words, ++_turn));
+    _cardRead = _say(words, ++_turn);
   }
 
   /// Stops what is playing, then says [words] unless a newer card came.
-  Future<void> _say(String? words, int turn) async {
+  /// True when it was said to the end, or there was nothing to say.
+  Future<bool> _say(String? words, int turn) async {
+    bool current() => !_disposed && turn == _turn;
     try {
       await player.stop();
-      if (words == null || _disposed || turn != _turn) return;
+      if (!current()) return false;
+      if (words == null) return true;
       final wav = _recent[words] ?? await synthesizer.synthesize(words);
-      if (wav == null || _disposed || turn != _turn) return;
+      if (!current()) return false;
+      // Not ready yet: the card on screen says it.
+      if (wav == null) return true;
       _remember(words, wav);
       debugPrint('TaigiVoice: saying "$words"');
       await player.play(wav);
+      return current();
     } catch (error) {
       // The card on screen still says it.
       debugPrint('TaigiVoice: could not say "$words": $error');
+      return current();
     }
   }
 

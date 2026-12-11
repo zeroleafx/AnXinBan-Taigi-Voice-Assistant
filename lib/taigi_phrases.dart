@@ -108,6 +108,12 @@ const _written = 'ài chhi̍h sàng-chhut';
 
 /// Card titles that never change.
 const _fixed = {
+  // The question is short; the advice below is read in full.
+  '對方要求你做什麼？': 'I kiò lí chò siánn Mài kóng bi̍t-bé',
+  '先不要匯款': 'Mài hō͘ i chînn Tāi-seng mn̄g ka-jîn',
+  '先不要給驗證碼或密碼': 'Mài kā bi̍t-bé kóng hō͘ i thiann Mài kóng giām-chèng bé',
+  '先不要點連結或裝程式': 'Mài tiám i sàng lâi ê liân-kiat Mā mài an-chong thêng-sek',
+  '目前無法判斷': 'Guá iáu m̄ chai Tāi-seng mn̄g ka-jîn',
   // Questions before something is opened or sent.
   '要撥打電話嗎？': 'Lí beh khà chit thong tiān-ōe bô',
   '要開啟導航嗎？': 'Lí beh iōng tē-tô͘ chhōa lō͘ bô',
