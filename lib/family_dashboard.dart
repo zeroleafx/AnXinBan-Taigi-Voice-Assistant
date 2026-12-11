@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'confirmation_dialog.dart';
 import 'family_cloud.dart';
+import 'live_location.dart';
 import 'family_demo.dart';
 import 'family_demo_store.dart';
 import 'elder_draft_store.dart';
@@ -841,6 +842,19 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
                       ),
                       const SizedBox(height: 24),
                       if (category == null) ...[
+                        ExpansionTile(
+                          leading: const Icon(Icons.location_on_outlined),
+                          title: const Text('查看即時位置'),
+                          shape: const Border(),
+                          collapsedShape: const Border(),
+                          children: [
+                            FamilyLocationPage(
+                              cloud: cloud,
+                              linkId: linkId,
+                              name: name,
+                            ),
+                          ],
+                        ),
                         LayoutBuilder(
                           builder: (context, constraints) {
                             final width = constraints.maxWidth;

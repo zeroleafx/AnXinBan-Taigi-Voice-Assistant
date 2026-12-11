@@ -13,6 +13,8 @@ import 'contact_matcher.dart';
 import 'emergency_store.dart';
 import 'family_demo_store.dart';
 import 'family_cloud.dart';
+import 'confirmation_dialog.dart';
+import 'live_location.dart';
 import 'home_screen_widget.dart';
 import 'reminder_notifications.dart';
 import 'reminder_schedule.dart';
@@ -71,6 +73,40 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _deferred = false;
   Timer? _familyTimer;
   bool _syncingFamily = false;
+  LiveLocation? _liveLocation;
+  bool _confirmingLocation = false;
+
+  Future<void> _toggleLocation({bool? share}) async {
+    final location = _liveLocation;
+    if (location == null || location.busy || _confirmingLocation) return;
+    if (share == false || (share == null && location.needsStop)) {
+      await location.stop();
+      return;
+    }
+    if (location.needsStop) return;
+    _confirmingLocation = true;
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) => const ConfirmationDialog(
+          title: '共享即時位置？',
+          description: '接下來一小時，已配對的家人可以查看你的位置。手機鎖定後仍會更新，你可以隨時停止。',
+          icon: Icons.share_location_outlined,
+        ),
+      );
+      if (confirmed == true && mounted) await location.start();
+    } finally {
+      _confirmingLocation = false;
+    }
+  }
+
+  void _locationChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_liveLocation?.error case final message?) {
+      showAppFeedback(context, message);
+    }
+  }
 
   HomeScreenWidget? _homeWidget;
   StreamSubscription<void>? _widgetTaps;
@@ -127,6 +163,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (widget.useFamilySettings &&
         widget.assistant == null &&
         FamilyCloud.available) {
+      if (LiveLocation.supported) {
+        _liveLocation = LiveLocation(FamilyCloud())
+          ..addListener(_locationChanged);
+      }
       unawaited(_syncFamily());
       _familyTimer = Timer.periodic(
         const Duration(seconds: 30),
@@ -149,6 +189,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
       if (!mounted) return;
       if (!paired) {
+        unawaited(_liveLocation?.stop());
         unawaited(_recording.cancel());
         _voice?.stop();
         await chooseMode();
@@ -576,6 +617,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_widgetTaps?.cancel());
     _familyTimer?.cancel();
+    _liveLocation?.dispose();
     _reminders.dispose();
     _recording.removeListener(_refresh);
     _recording.removeListener(_recordingChanged);
@@ -599,7 +641,41 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _onTranscript(String heard) async {
     // Something said before SOS was pressed must not replace the help card.
+<<<<<<< Updated upstream
     if (!_helpAsked) await _assistant.handle(heard);
+=======
+    if (_helpAsked) return;
+    if (_liveLocation != null && !_assistant.awaitingScamAnswer) {
+      switch (normalizeTranscript(heard)) {
+        case '開始共享位置':
+        case '開始分享位置':
+          await _toggleLocation(share: true);
+          return;
+        case '停止共享位置':
+        case '停止分享位置':
+          await _toggleLocation(share: false);
+          return;
+      }
+    }
+    await _assistant.handle(heard);
+    if (_assistant.awaitingScamAnswer) unawaited(_listenForScamAnswer());
+  }
+
+  /// After 對方要求你做什麼？ has been read to the end, listens for the
+  /// answer; not when something else came first or the app was left.
+  Future<void> _listenForScamAnswer() async {
+    final question = _assistant.outcome;
+    final voice = _voice;
+    if (voice != null && voice.enabled && !await voice.cardRead) return;
+    if (!mounted || !identical(_assistant.outcome, question)) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    if (_helpAsked) return;
+    // As for the widget: starts once the recorder has finished with the
+    // question's recording.
+    _listenWhenReady = true;
+    _listenIfAsked();
+>>>>>>> Stashed changes
   }
 
   /// The SOS button works without speech, so also before the model is there.
@@ -686,6 +762,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: _TopBar(
+                  locationActive: _liveLocation?.needsStop ?? false,
+                  onLocation: _liveLocation == null || _liveLocation!.busy
+                      ? null
+                      : _toggleLocation,
                   onReminders: widget.useFamilySettings ? _showReminders : null,
                   onChooseMode: widget.useFamilySettings || _busy
                       ? null
@@ -742,6 +822,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 return Column(
                   children: [
                     _TopBar(
+                      locationActive: _liveLocation?.needsStop ?? false,
+                      onLocation: _liveLocation == null || _liveLocation!.busy
+                          ? null
+                          : _toggleLocation,
                       onReminders: widget.useFamilySettings
                           ? _showReminders
                           : null,
@@ -1078,7 +1162,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.onHelp, this.onReminders, this.onChooseMode});
+  const _TopBar({
+    required this.onHelp,
+    this.onReminders,
+    this.onChooseMode,
+    this.onLocation,
+    this.locationActive = false,
+  });
+  final VoidCallback? onLocation;
+  final bool locationActive;
   final VoidCallback? onChooseMode;
   final VoidCallback? onReminders;
 
@@ -1116,6 +1208,15 @@ class _TopBar extends StatelessWidget {
             ),
           ),
         ),
+        if (onLocation != null || locationActive)
+          IconButton(
+            tooltip: locationActive ? '停止共享位置' : '共享即時位置',
+            onPressed: onLocation,
+            icon: Icon(
+              locationActive ? Icons.location_on : Icons.location_off_outlined,
+              color: locationActive ? AppColors.leaf : null,
+            ),
+          ),
         if (onReminders != null)
           IconButton(
             tooltip: '家人提醒',

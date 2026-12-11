@@ -10,7 +10,11 @@
 	<key>NSContactsUsageDescription</key>
 	<string>安心BAN需要讀取通訊錄，才能照您講的名字幫您打電話。通訊錄不會上傳。</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>安心BAN需要知道您的位置，才能告訴您現在在哪裡，或在您要求時把位置寫進訊息。</string>
+	<string>安心BAN需要知道您的位置，才能告訴您現在在哪裡，或在您同意共享時，鎖定螢幕後仍將位置更新給已配對的家人。</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
