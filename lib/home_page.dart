@@ -906,7 +906,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 _Headline(title: title, subtitle: subtitle),
                                 SizedBox(height: micSize * 0.2 + 16),
                                 MicButton(
-                                  backend: _recording.backend,
+                                  levels: _recording.levels,
                                   size: micSize,
                                   state: micState,
                                   onPressed: _recording.busy || _busy

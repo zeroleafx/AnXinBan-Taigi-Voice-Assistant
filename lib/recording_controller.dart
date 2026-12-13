@@ -143,6 +143,45 @@ class RecordingController extends ChangeNotifier {
   static const maxDuration = Duration(minutes: 1);
   late final StreamSubscription<RecordState> _stateSubscription;
 
+  // Share one native meter with the microphone ring. At 100 ms per sample,
+  // require ~300 ms of activity before counting 1.8 s of quiet.
+  final _levels = StreamController<double>.broadcast();
+  Stream<double> get levels => _levels.stream;
+  StreamSubscription<double>? _meter;
+
+  void _startMeter() {
+    var loud = 0;
+    var quiet = 0;
+    var heard = false;
+    try {
+      _meter = backend.decibels.listen(
+        (db) {
+          if (_disposed || !isRecording || busy || db.isNaN) return;
+          _levels.add(db);
+          if (db >= -35) {
+            quiet = 0;
+            if (++loud >= 3) heard = true;
+          } else {
+            loud = 0;
+            if (heard && ++quiet >= 18) unawaited(stop());
+          }
+        },
+        onError: (Object _) {
+          // Manual stop and the recording limit remain available.
+          loud = quiet = 0;
+          heard = false;
+        },
+      );
+    } catch (_) {
+      // Some devices cannot supply a meter. Keep recording manually.
+    }
+  }
+
+  void _stopMeter() {
+    unawaited(_meter?.cancel());
+    _meter = null;
+  }
+
   String get durationLabel {
     final seconds = elapsed.inSeconds;
     return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
@@ -179,6 +218,7 @@ class RecordingController extends ChangeNotifier {
       _watch
         ..reset()
         ..start();
+      _startMeter();
       _limitTimer = Timer(maxDuration, () => unawaited(stop()));
       _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
         elapsed = _watch.elapsed;
@@ -197,6 +237,7 @@ class RecordingController extends ChangeNotifier {
     if (busy || !isRecording || _disposed) return;
     busy = true;
     _notify();
+    _stopMeter();
     _limitTimer?.cancel();
     try {
       final path = await backend.stop();
@@ -236,6 +277,7 @@ class RecordingController extends ChangeNotifier {
     if (busy || !isRecording || _disposed) return;
     busy = true;
     _notify();
+    _stopMeter();
     _limitTimer?.cancel();
     await _cancelSafely();
     _watch.stop();
@@ -246,6 +288,7 @@ class RecordingController extends ChangeNotifier {
   }
 
   Future<void> _cancelSafely() async {
+    _stopMeter();
     try {
       await backend.cancel();
     } catch (_) {
@@ -263,6 +306,8 @@ class RecordingController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(_levels.close());
+    _stopMeter();
     _limitTimer?.cancel();
     _timer?.cancel();
     _watch.stop();
