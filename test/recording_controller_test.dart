@@ -12,8 +12,15 @@ class FakeBackend implements RecordingBackend {
     return retained;
   }
 
+  final meter = StreamController<double>.broadcast(sync: true);
   @override
-  Stream<double> get decibels => const Stream.empty();
+  Stream<double> get decibels => meter.stream;
+
+  void samples(double db, int count) {
+    for (var i = 0; i < count; i++) {
+      meter.add(db);
+    }
+  }
 
   bool permission = true;
   bool failStart = false;
@@ -48,6 +55,7 @@ class FakeBackend implements RecordingBackend {
 
   @override
   Future<void> dispose() async {
+    await meter.close();
     await events.close();
   }
 }
@@ -60,6 +68,43 @@ void main() {
     controller = RecordingController(backend);
   });
   tearDown(() => controller.dispose());
+
+  testWidgets('ignore initial quiet, brief noise and mid-sentence pauses', (
+    tester,
+  ) async {
+    controller.transcribe = (_) async => '開燈';
+    await controller.toggle();
+    backend.samples(-60, 30);
+    backend.samples(-20, 2);
+    backend.samples(-60, 20);
+    backend.samples(-20, 3);
+    backend.samples(-60, 17);
+    backend.samples(-20, 4);
+    backend.samples(-60, 17);
+    expect(backend.stops, 0);
+    backend.samples(-60, 1);
+    await tester.pump();
+    expect(backend.stops, 1);
+    expect(controller.transcript, '開燈');
+    expect(backend.meter.hasListener, false);
+  });
+
+  test(
+    'cancel clears speech history and manual stop survives meter errors',
+    () async {
+      await controller.toggle();
+      backend.samples(-20, 4);
+      await controller.cancel();
+      expect(backend.meter.hasListener, false);
+      await controller.toggle();
+      backend.samples(-60, 30);
+      backend.meter.addError(StateError('no meter'));
+      expect(backend.stops, 0);
+      await controller.toggle();
+      expect(backend.stops, 1);
+      expect(backend.meter.hasListener, false);
+    },
+  );
 
   testWidgets('60 seconds stops and saves once', (tester) async {
     await controller.toggle();

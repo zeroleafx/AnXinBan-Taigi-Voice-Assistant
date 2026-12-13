@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 
 import 'app_theme.dart';
-import 'recording_controller.dart';
 
 enum MicState { ready, recording, busy }
 
@@ -12,13 +11,13 @@ enum MicState { ready, recording, busy }
 class MicButton extends StatelessWidget {
   const MicButton({
     super.key,
-    required this.backend,
+    required this.levels,
     required this.size,
     required this.state,
     required this.onPressed,
   });
 
-  final RecordingBackend backend;
+  final Stream<double> levels;
   final double size;
   final MicState state;
   final VoidCallback? onPressed;
@@ -61,7 +60,7 @@ class MicButton extends StatelessWidget {
                   ),
                 ),
               ),
-              if (recording) _MicLevelRing(backend: backend, size: size),
+              if (recording) _MicLevelRing(levels: levels, size: size),
               if (busy)
                 SizedBox.square(
                   dimension: halo - 8,
@@ -123,8 +122,8 @@ class MicButton extends StatelessWidget {
 }
 
 class _MicLevelRing extends StatefulWidget {
-  const _MicLevelRing({required this.backend, required this.size});
-  final RecordingBackend backend;
+  const _MicLevelRing({required this.levels, required this.size});
+  final Stream<double> levels;
   final double size;
 
   @override
@@ -138,7 +137,7 @@ class _MicLevelRingState extends State<_MicLevelRing> {
   @override
   void initState() {
     super.initState();
-    subscription = widget.backend.decibels.listen(
+    subscription = widget.levels.listen(
       (db) {
         if (!mounted) return;
         setState(() {
