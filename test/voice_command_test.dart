@@ -232,6 +232,9 @@ void main() {
   });
 
   test('names keep their first character', () {
+    expectCommand('可以幫我打給我兒子嗎？', calls('兒子'));
+    expectCommand('打給我們的阿明嗎', calls('阿明'));
+    expectCommand('打給阮小姐嗎', calls('阮小姐'));
     expectCommand('打給我女兒', calls('女兒'));
     expectCommand('打給阮小姐', calls('阮小姐'));
     expectCommand('打給和平', calls('和平'));

@@ -1,4 +1,6 @@
 import 'scam_check.dart';
+import 'call_aliases.dart';
+import 'call_feedback.dart';
 
 import 'package:flutter/material.dart';
 
@@ -68,6 +70,8 @@ class AssistantController extends ChangeNotifier {
   AssistantController(
     this.actions, {
     EmergencyStore? store,
+    this.aliases,
+    this.feedback,
     this.onShareLocation,
     this.onStopSharingLocation,
     this.onFamilySos,
@@ -82,6 +86,9 @@ class AssistantController extends ChangeNotifier {
   final Future<bool> Function(Place)? onFamilySos;
   final bool usesPairedFamily;
   final EmergencyStore store;
+  final CallAliases? aliases;
+  final CallFeedback? feedback;
+  CallAttempt? _attempt;
   final DateTime Function() _now;
   AssistantOutcome? outcome;
 
@@ -206,7 +213,10 @@ class AssistantController extends ChangeNotifier {
   Future<void> _work(OutcomeStep step, {bool fresh = false}) async {
     if (_disposed || working) return;
     working = true;
-    if (fresh) outcome = null;
+    if (fresh) {
+      outcome = null;
+      _attempt = null;
+    }
     _notify();
     try {
       final next = await step();
@@ -223,7 +233,13 @@ class AssistantController extends ChangeNotifier {
     }
   }
 
-  AssistantOutcome _confirm(String title, String? detail, OutcomeStep execute) {
+  AssistantOutcome _confirm(
+    String title,
+    String? detail,
+    OutcomeStep execute, {
+    OutcomeButton? correction,
+    VoidCallback? onCancel,
+  }) {
     final previous = outcome;
     var used = false;
     return AssistantOutcome(
@@ -250,9 +266,11 @@ class AssistantController extends ChangeNotifier {
           kind: ButtonKind.quiet,
           onPressed: () async {
             used = true;
+            onCancel?.call();
             return _info(Icons.close_rounded, '已取消');
           },
         ),
+        ?correction,
       ],
     );
   }
@@ -355,7 +373,16 @@ class AssistantController extends ChangeNotifier {
       case CallContactCommand(name: ''):
         return _info(Icons.call_rounded, '要打給誰？', detail: '例如：打予阿明');
       case CallContactCommand(:final name):
-        return _withContact(name, '要打給哪一位？', _call);
+        _attempt = CallAttempt(name);
+        return _withContact(
+          name,
+          '要打給哪一位？',
+          (contact) => _call(
+            contact,
+            correction: aliases == null ? null : _pickInstead(name),
+          ),
+          correct: true,
+        );
       case DialNumberCommand(:final number):
         return await actions.dial(number)
             ? _done(Icons.call_rounded, '撥打 $number')
@@ -460,9 +487,19 @@ class AssistantController extends ChangeNotifier {
     String name,
     String question,
     Future<AssistantOutcome?> Function(ContactEntry contact) then, {
+    bool correct = false,
     Future<AssistantOutcome?> Function(ContactEntry contact)? unsure,
   }) async {
-    Future<AssistantOutcome?> offer(List<ContactEntry> found) async {
+    Future<AssistantOutcome?> offer(
+      List<ContactEntry> found, {
+      ContactEntry? pinned,
+    }) async {
+      if (correct) {
+        final history = feedback;
+        if (history != null) found = await history.rank(name, found, _now());
+        if (pinned != null) found = [pinned, ...found];
+        _attempt?.shown = List.of(found);
+      }
       if (found.length == 1) {
         final asWritten = matchContacts(name, found).isNotEmpty;
         return (asWritten ? then : unsure ?? then)(found.single);
@@ -473,14 +510,25 @@ class AssistantController extends ChangeNotifier {
         icon: Icons.people_alt_rounded,
         title: question,
         heard: _heard,
+        buttons: [if (correct && aliases != null) _pickInstead(name)],
         choices: found,
         onChoice: then,
       );
     }
 
-    final saved = matchContacts(name, familyContacts, limit: 3);
-    if (saved.isNotEmpty) return offer(saved);
-    final access = await actions.loadContacts();
+    final saved = matchContacts(
+      name,
+      familyContacts,
+      limit: 3,
+      scores: correct ? _attempt?.scores : null,
+    );
+    ContactsAccess access;
+    try {
+      access = await actions.loadContacts(requestPermission: saved.isEmpty);
+    } on Exception {
+      if (saved.isNotEmpty) return offer(saved);
+      rethrow;
+    }
     final listed = _listed();
     final matches = matchContacts(
       name,
@@ -491,7 +539,21 @@ class AssistantController extends ChangeNotifier {
       ],
       limit: 3,
       sounds: sounds,
+      includePhoneticAlternatives: true,
+      scores: correct ? _attempt?.scores : null,
     );
+    if (correct && access.granted) {
+      final learned = await aliases?.find(
+        normalizeTranscript(name),
+        access.contacts,
+      );
+      if (learned != null) {
+        final others = matches.where(
+          (c) => asDialed(c.number) != asDialed(learned.number),
+        );
+        return offer(others.take(2).toList(), pinned: learned);
+      }
+    }
     if (matches.isNotEmpty) return offer(matches);
     if (!access.granted) {
       return AssistantOutcome(
@@ -503,10 +565,72 @@ class AssistantController extends ChangeNotifier {
         buttons: [_settingsButton],
       );
     }
+    if (correct && aliases != null) {
+      return AssistantOutcome(
+        tone: OutcomeTone.problem,
+        icon: Icons.person_search_rounded,
+        title: '找不到「$name」',
+        heard: _heard,
+        buttons: [_pickInstead(name, missing: true)],
+      );
+    }
     return _problem(
       Icons.person_search_rounded,
       '找不到「$name」',
       detail: '通訊錄裡沒有這個名字',
+    );
+  }
+
+  OutcomeButton _pickInstead(String name, {bool missing = false}) =>
+      OutcomeButton(
+        icon: Icons.contacts_rounded,
+        label: missing ? '從通訊錄選擇' : '改選其他人',
+        kind: missing ? ButtonKind.primary : ButtonKind.quiet,
+        onPressed: () async {
+          final picked = await actions.pickContact();
+          if (picked == null || picked.numbers.isEmpty) return null;
+          _attempt?.manual = true;
+          return _askAlias(name, picked);
+        },
+      );
+
+  AssistantOutcome _askAlias(
+    String name,
+    ContactEntry picked, {
+    bool failed = false,
+  }) {
+    return AssistantOutcome(
+      tone: OutcomeTone.info,
+      icon: Icons.person_add_rounded,
+      title: failed ? '儲存失敗，請重試或只撥這次' : '以後說「$name」就找 ${picked.name} 嗎？',
+      detail: picked.number,
+      heard: _heard,
+      buttons: [
+        OutcomeButton(
+          icon: Icons.bookmark_add_rounded,
+          label: '記住稱謂',
+          onPressed: () async {
+            try {
+              await aliases!.save(normalizeTranscript(name), picked);
+            } catch (_) {
+              return _askAlias(name, picked, failed: true);
+            }
+            _attempt?.remembered = true;
+            return _call(picked);
+          },
+        ),
+        OutcomeButton(
+          icon: Icons.call_rounded,
+          label: '只撥這次',
+          onPressed: () => _call(picked),
+        ),
+        OutcomeButton(
+          icon: Icons.close_rounded,
+          label: '取消',
+          kind: ButtonKind.quiet,
+          onPressed: () async => _info(Icons.close_rounded, '已取消'),
+        ),
+      ],
     );
   }
 
@@ -549,17 +673,35 @@ class AssistantController extends ChangeNotifier {
     return {for (final entry in closest.entries) entry.value: entry.key};
   }
 
-  Future<AssistantOutcome?> _call(ContactEntry contact) async => _confirm(
-    '要打給 ${contact.name} 嗎？',
-    contact.number,
-    () async => await actions.dial(contact.number)
-        ? _done(
-            Icons.call_rounded,
-            '打給 ${contact.name}',
-            detail: contact.number,
-          )
-        : _cannotDial(),
-  );
+  Future<AssistantOutcome?> _call(
+    ContactEntry contact, {
+    OutcomeButton? correction,
+  }) async {
+    final attempt = _attempt;
+    void finish(bool confirmed) {
+      if (attempt != null) {
+        feedback?.record(attempt, contact, confirmed, _now());
+      }
+      _attempt = null;
+    }
+
+    return _confirm(
+      '要打給 ${contact.name} 嗎？',
+      contact.number,
+      () async {
+        finish(true);
+        return await actions.dial(contact.number)
+            ? _done(
+                Icons.call_rounded,
+                '打給 ${contact.name}',
+                detail: contact.number,
+              )
+            : _cannotDial();
+      },
+      onCancel: () => finish(false),
+      correction: correction,
+    );
+  }
 
   Future<AssistantOutcome?> _text(ContactEntry contact, String body) async =>
       _confirm(

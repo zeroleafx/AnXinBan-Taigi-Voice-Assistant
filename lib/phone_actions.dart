@@ -34,7 +34,7 @@ abstract interface class PhoneActions {
   /// name under its icon, or null when there is no such app.
   Future<String?> openNamedApp(String name);
   Future<bool> dial(String number);
-  Future<ContactsAccess> loadContacts();
+  Future<ContactsAccess> loadContacts({bool requestPermission = true});
 
   /// Lets the person pick someone from the contacts. Null when they did not.
   Future<ContactEntry?> pickContact();
@@ -162,8 +162,14 @@ class DevicePhoneActions implements PhoneActions {
   }
 
   @override
-  Future<ContactsAccess> loadContacts() async {
-    if (!await _mayReadContacts()) return const ContactsAccess.denied();
+  Future<ContactsAccess> loadContacts({bool requestPermission = true}) async {
+    final status = requestPermission
+        ? await FlutterContacts.permissions.request(PermissionType.read)
+        : await FlutterContacts.permissions.check(PermissionType.read);
+    if (status != PermissionStatus.granted &&
+        status != PermissionStatus.limited) {
+      return const ContactsAccess.denied();
+    }
     final contacts = await FlutterContacts.getAll(
       properties: {ContactProperty.name, ContactProperty.phone},
     );

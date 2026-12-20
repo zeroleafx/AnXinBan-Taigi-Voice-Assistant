@@ -416,7 +416,7 @@ VoiceCommand? _parseEmergencyContact(String raw) {
   for (final pattern in _setContact) {
     final match = pattern.firstMatch(text);
     if (match == null) continue;
-    final name = _trim(match.group(1)!, leading: _nameLead);
+    final name = _trimName(match.group(1)!);
     return SetEmergencyContactCommand(_whoWords.contains(name) ? '' : name);
   }
   // "打給緊急聯絡人" is a call for help.
@@ -437,7 +437,7 @@ VoiceCommand? _parseShareLocation(String text) {
     if (_lineWords.hasMatch(text)) {
       return const ShareLocationCommand(viaLine: true);
     }
-    final name = _trim(who, leading: _nameLead);
+    final name = _trimName(who);
     return ShareLocationCommand(name: _anyone.contains(name) ? '' : name);
   }
   return null;
@@ -448,7 +448,7 @@ VoiceCommand? _parseMessage(_Spoken spoken) {
   final sms = _sms.firstMatch(text);
   if (sms != null) {
     return SendMessageCommand(
-      name: _trim(sms.group(1)!, leading: _nameLead),
+      name: _trimName(sms.group(1)!),
       body: spoken.tail(sms.group(2)?.length ?? 0),
     );
   }
@@ -475,7 +475,7 @@ VoiceCommand? _parseCall(String text) {
   if (target == null && digits != null) target = digits.group(1)!;
   if (target == null) return null;
 
-  final name = _trim(target, leading: _nameLead);
+  final name = _trimName(target);
   final number = spokenDigits(name);
   return number != null ? DialNumberCommand(number) : CallContactCommand(name);
 }
@@ -492,12 +492,19 @@ String? _parsePlace(String text) {
   return place;
 }
 
-String _trim(String value, {required List<String> leading}) {
+String _trimName(String value) =>
+    _trim(value, leading: _nameLead, endings: _nameEndings);
+
+String _trim(
+  String value, {
+  required List<String> leading,
+  List<String> endings = _fillers,
+}) {
   var text = value;
   var changed = true;
   while (changed) {
     changed = false;
-    for (final word in _fillers) {
+    for (final word in endings) {
       if (text.length > word.length && text.endsWith(word)) {
         text = text.substring(0, text.length - word.length);
         changed = true;
@@ -510,7 +517,7 @@ String _trim(String value, {required List<String> leading}) {
       }
     }
   }
-  return _fillers.contains(text) || leading.contains(text) ? '' : text;
+  return endings.contains(text) || leading.contains(text) ? '' : text;
 }
 
 /// Drops polite openings and sentence-final particles: "請問我在哪裡啊" is
@@ -668,7 +675,7 @@ final _callPatterns = [
 final _dialDigits = RegExp(r'(?:打|撥)(?:一下)?([0-9零〇○洞一么幺二兩三四五六七八九]{3,})');
 
 /// Words before a person's name that are not part of it: "打給我女兒".
-const _nameLead = ['給', '予', '乎', '互', '一下', '我的', '我們', '我'];
+const _nameLead = ['給', '予', '乎', '互', '一下', '我們的', '我的', '我們', '我'];
 
 final _navigateTo = RegExp(
   r'(?:帶我去|帶我到|載我去|載我到|導航到|導航去|導航至|導航|我想要去|我想欲去|我要去|我欲去|我想去|欲去|要去)(.*)$',
@@ -699,6 +706,7 @@ const _fillers = [
   '的手機', '的電話', '手機', '電話', '拜託', //
   '啦', '啊', '喔', '哦', '呢', '吧', '嘛', '欸', '耶', '唷', '咧', '矣',
 ];
+const _nameEndings = [..._fillers, '嗎'];
 const _politeLead = [
   '請問', '請你', '請', '麻煩你', '麻煩', '拜託', //
   '可不可以幫我', '可以幫我', '幫我', '幫忙', '你知道', '告訴我', '跟我說',

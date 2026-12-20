@@ -65,7 +65,8 @@ class FakePhone implements PhoneActions {
   }
 
   @override
-  Future<ContactsAccess> loadContacts() async => contactsAllowed
+  Future<ContactsAccess> loadContacts({bool requestPermission = true}) async =>
+      contactsAllowed
       ? ContactsAccess.granted(contacts)
       : const ContactsAccess.denied();
 

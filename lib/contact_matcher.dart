@@ -44,6 +44,8 @@ List<ContactEntry> matchContacts(
   Iterable<ContactEntry> contacts, {
   int limit = 5,
   SoundTable? sounds,
+  bool includePhoneticAlternatives = false,
+  Map<ContactEntry, int>? scores,
 }) {
   final query = normalizeTranscript(spoken);
   if (query.isEmpty) return const [];
@@ -98,12 +100,19 @@ List<ContactEntry> matchContacts(
   if (scored.isEmpty) return const [];
   final top = scored.map((entry) => entry.$1).reduce(max);
   final topWritten = scored.map((entry) => entry.$2).reduce(max);
+  // Voice commands can offer the strongest sound-only alternatives even
+  // when Breeze's transcript exactly matches another contact.
+  final topPhonetic = includePhoneticAlternatives
+      ? scored.fold(0, (top, entry) => entry.$2 == 0 ? max(top, entry.$1) : top)
+      : 0;
   final winners = [
     for (final entry in scored)
       // Names that fit as written tie or do not. Names that fit by sound
       // also tie when their sounds are nearly as close, and they never push
       // out the names that fit best as written.
-      if (top - entry.$1 < _nearly || entry.$2 > 0 && entry.$2 == topWritten)
+      if (top - entry.$1 < _nearly ||
+          entry.$2 > 0 && entry.$2 == topWritten ||
+          topPhonetic > 0 && entry.$2 == 0 && topPhonetic - entry.$1 < _nearly)
         entry,
   ];
   winners.sort((a, b) {
@@ -118,6 +127,9 @@ List<ContactEntry> matchContacts(
   if (kept.isNotEmpty && !kept.any(fitsBest)) {
     final written = winners.where(fitsBest).firstOrNull;
     if (written != null) kept.last = written;
+  }
+  for (final (score, _, contact) in kept) {
+    scores?[contact] = score;
   }
   return [for (final (_, _, contact) in kept) contact];
 }

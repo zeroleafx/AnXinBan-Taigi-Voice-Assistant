@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:an_xin_ban/assistant_controller.dart';
 import 'package:an_xin_ban/contact_matcher.dart';
+import 'package:an_xin_ban/call_aliases.dart';
+import 'package:an_xin_ban/call_feedback.dart';
 import 'package:an_xin_ban/emergency_store.dart';
 import 'package:an_xin_ban/place.dart';
 import 'package:an_xin_ban/voice_command.dart';
@@ -31,6 +33,8 @@ void main() {
     assistant = AssistantController(
       phone,
       store: store,
+      aliases: CallAliases.memory(),
+      feedback: CallFeedback.memory(),
       now: () => DateTime(2026, 11, 10, 15, 5),
     );
   });
@@ -605,6 +609,90 @@ void main() {
     expect(assistant.outcome, isNull);
   });
 
+  test(
+    'feedback preserves displayed order and separates cancellation',
+    () async {
+      await assistant.handle('打給小明');
+      await tap('取消');
+      phone.contacts = phone.contacts.skip(1).toList();
+      await assistant.handle('打給阿明');
+      final choices = shown().choices;
+      await assistant.choose(choices.last);
+      await tap('確認');
+      final events = await assistant.feedback!.history();
+      expect(events.first['confirmed'], false);
+      expect(events.last['confirmed'], true);
+      expect(events.last['rank'], choices.length);
+      expect(events.last['candidates'].last['score'], isPositive);
+    },
+  );
+
+  test(
+    'repeat confirmed choices reorder calls but explicit aliases win',
+    () async {
+      phone.contacts = phone.contacts.skip(1).toList();
+      for (var i = 0; i < 2; i++) {
+        await assistant.handle('打給阿明');
+        expect(names(shown().choices), ['王小明', '陳志明']);
+        await assistant.choose(shown().choices.last);
+        await tap('確認');
+      }
+      await assistant.handle('打給阿明');
+      expect(names(shown().choices), ['陳志明', '王小明']);
+      await assistant.aliases!.save('阿明', phone.contacts.first);
+      await assistant.handle('打給阿明');
+      expect(names(shown().choices), ['王小明', '陳志明']);
+      expect(phone.dialed, ['0933', '0933']);
+    },
+  );
+
+  test('replace a wrong single match and reuse the correction', () async {
+    await assistant.handle('可以幫我打給阿明嗎');
+    await tap('改選其他人');
+    expect(shown().title, '要打給 阿明 嗎？');
+    phone.picked = phone.contacts.last;
+    await tap('改選其他人');
+    await tap('記住稱謂');
+    expect(phone.dialed, isEmpty);
+    await tap('取消');
+    await assistant.handle('打給阿明');
+    expect(names(shown().choices), ['陳志明', '阿明']);
+    phone.picked = phone.contacts[1];
+    await tap('改選其他人');
+    await tap('只撥這次');
+    expect(phone.dialed, isEmpty);
+    await tap('確認');
+    expect(phone.dialed, ['0922']);
+  });
+
+  test('a corrected call alias requires separate dial confirmation', () async {
+    phone.picked = phone.contacts.first;
+    await assistant.handle('打給大漢的');
+    await tap('從通訊錄選擇');
+    await tap('記住稱謂');
+    expect(phone.dialed, isEmpty);
+    await tap('取消');
+    await assistant.handle('打給大漢的');
+    expect(shown().title, '要打給 阿明 嗎？');
+    await tap('確認');
+    expect(phone.dialed, ['0912 345 678']);
+    phone.contacts = [];
+    await assistant.handle('打給大漢的');
+    expect(buttons(), contains('從通訊錄選擇'));
+  });
+
+  test('one-time selection never creates a call alias', () async {
+    await assistant.handle('打給大漢的');
+    await tap('從通訊錄選擇');
+    phone.picked = phone.contacts.first;
+    await tap('從通訊錄選擇');
+    await tap('只撥這次');
+    await tap('取消');
+    await assistant.handle('打給大漢的');
+    expect(buttons(), contains('從通訊錄選擇'));
+    expect(phone.dialed, isEmpty);
+  });
+
   group('by sound', () {
     setUp(() => assistant.sounds = shippedSounds);
 
@@ -638,6 +726,26 @@ void main() {
       await tap('確認');
       expect(phone.dialed, ['0944']);
     });
+
+    test(
+      'family exact and phone phonetic matches both require selection',
+      () async {
+        assistant.familyContacts = const [
+          ContactEntry(name: '阿銘', numbers: ['0955']),
+        ];
+        await assistant.handle('打給阿銘');
+        expect(names(shown().choices), ['阿銘', '阿明']);
+        expect(phone.dialed, isEmpty);
+        await assistant.choose(shown().choices.last);
+        expect(phone.dialed, isEmpty);
+        await tap('確認');
+        expect(phone.dialed, ['0912 345 678']);
+
+        phone.contactsAllowed = false;
+        await assistant.handle('打給阿銘');
+        expect(shown().title, '要打給 阿銘 嗎？');
+      },
+    );
 
     test('a contact the family saved is found by sound too', () async {
       assistant.familyContacts = const [

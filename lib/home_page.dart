@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
 import 'assistant_controller.dart';
+import 'call_aliases.dart';
+import 'call_feedback.dart';
 import 'breeze_channel.dart';
 import 'contact_matcher.dart';
 import 'emergency_store.dart';
@@ -175,11 +177,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!FamilyCloud.available || !FamilyCloud().hasFamilyAccount) {
       unawaited(DeviceHomeScreenWidget.setFamilyWidget(null));
     }
+    final profile =
+        (FamilyCloud.available ? FamilyCloud().user : null) ?? 'local';
     _assistant =
         widget.assistant ??
         AssistantController(
           DevicePhoneActions(),
           store: DeviceEmergencyStore(),
+          aliases: CallAliases.device(profile),
+          feedback: CallFeedback.device(profile),
           onShareLocation: _shareLocationFromAssistant,
           onStopSharingLocation: _stopLocationFromAssistant,
           onFamilySos: _sendSosLocation,
