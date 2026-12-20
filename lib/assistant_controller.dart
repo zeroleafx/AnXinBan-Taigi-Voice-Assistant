@@ -45,6 +45,7 @@ class AssistantOutcome {
     this.onChoice,
     this.buttons = const [],
     this.showExamples = false,
+    this.aliasPrompt,
   });
 
   final OutcomeTone tone;
@@ -63,6 +64,7 @@ class AssistantOutcome {
 
   /// Show what can be said, after a request that was not understood.
   final bool showExamples;
+  final ({String name, ContactEntry contact, bool failed})? aliasPrompt;
 }
 
 /// Turns what was heard into a phone action and keeps the result for the UI.
@@ -604,6 +606,7 @@ class AssistantController extends ChangeNotifier {
     return AssistantOutcome(
       tone: OutcomeTone.info,
       icon: Icons.person_add_rounded,
+      aliasPrompt: (name: name, contact: picked, failed: failed),
       title: failed ? '儲存失敗，請重試或只撥這次' : '以後說「$name」就找 ${picked.name} 嗎？',
       detail: picked.number,
       heard: _heard,

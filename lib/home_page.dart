@@ -859,12 +859,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
     final (title, subtitle) = _headline;
+    final result = _assistant.outcome;
     final micState = _recording.isRecording
         ? MicState.recording
         : _busy
         ? MicState.busy
         : MicState.ready;
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: ColoredBox(
         color: AppColors.bone,
         child: SafeArea(
@@ -890,65 +892,71 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           : chooseMode,
                       onHelp: _assistant.working ? null : _askForHelp,
                     ),
-                    if (_assistant.aliases != null &&
-                        !_recording.isRecording &&
-                        !_busy &&
-                        _assistant.outcome == null)
-                      TextButton.icon(
-                        onPressed: _manageAliases,
-                        icon: const Icon(Icons.edit_outlined),
-                        label: const Text('管理撥號稱謂'),
-                      ),
-                    if (_deferred &&
-                        _model.phase != ModelPhase.ready &&
+                    if (result != null &&
+                        result.aliasPrompt != null &&
                         !_recording.isRecording)
-                      TextButton(
-                        onPressed: _recording.busy
-                            ? null
-                            : () => setState(() => _deferred = false),
-                        child: const Text('下載語音模型以啟用辨識'),
-                      ),
-                    // Everything scales down instead of scrolling on small
-                    // screens or with large system text.
-                    Expanded(
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: SizedBox(
-                            width: box.maxWidth,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _Headline(title: title, subtitle: subtitle),
-                                SizedBox(height: micSize * 0.2 + 16),
-                                MicButton(
-                                  levels: _recording.levels,
-                                  size: micSize,
-                                  state: micState,
-                                  onPressed: _recording.busy || _busy
-                                      ? null
-                                      : _tapMic,
-                                ),
-                              ],
+                      Expanded(child: _aliasPanel(result))
+                    else ...[
+                      if (_assistant.aliases != null &&
+                          !_recording.isRecording &&
+                          !_busy &&
+                          _assistant.outcome == null)
+                        TextButton.icon(
+                          onPressed: _manageAliases,
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('管理撥號稱謂'),
+                        ),
+                      if (_deferred &&
+                          _model.phase != ModelPhase.ready &&
+                          !_recording.isRecording)
+                        TextButton(
+                          onPressed: _recording.busy
+                              ? null
+                              : () => setState(() => _deferred = false),
+                          child: const Text('下載語音模型以啟用辨識'),
+                        ),
+                      // Everything scales down instead of scrolling on small
+                      // screens or with large system text.
+                      Expanded(
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: SizedBox(
+                              width: box.maxWidth,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _Headline(title: title, subtitle: subtitle),
+                                  SizedBox(height: micSize * 0.2 + 16),
+                                  MicButton(
+                                    levels: _recording.levels,
+                                    size: micSize,
+                                    state: micState,
+                                    onPressed: _recording.busy || _busy
+                                        ? null
+                                        : _tapMic,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: height * 0.42),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.bottomCenter,
-                        child: SizedBox(
-                          width: box.maxWidth,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 250),
-                            child: _panel(),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: height * 0.42),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.bottomCenter,
+                          child: SizedBox(
+                            width: box.maxWidth,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 250),
+                              child: _panel(),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 );
               },
@@ -1213,14 +1221,187 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return null;
   }
 
+  Widget _aliasPanel(AssistantOutcome result) {
+    final prompt = result.aliasPrompt!;
+    final actions = result.buttons
+        .where((b) => b.icon != Icons.edit_outlined)
+        .toList();
+    final edit = result.buttons
+        .where((b) => b.icon == Icons.edit_outlined)
+        .firstOrNull;
+    VoidCallback? press(OutcomeButton action) =>
+        _assistant.working ? null : () => _assistant.press(action);
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            '要記住這個稱謂嗎？',
+                            style: TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        ?_voiceToggle(),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.card,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: const Color(0xffdce8de)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const CircleAvatar(
+                                  radius: 25,
+                                  backgroundColor: AppColors.celadon,
+                                  child: Icon(
+                                    Icons.person_rounded,
+                                    color: AppColors.leaf,
+                                    size: 30,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        prompt.contact.name,
+                                        style: const TextStyle(
+                                          fontSize: 24,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      Text(
+                                        prompt.contact.number,
+                                        style: const TextStyle(
+                                          fontSize: 18,
+                                          color: Color(0xff546460),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 36, color: Color(0xffdce8de)),
+                            const Text(
+                              '撥號時的稱謂',
+                              style: TextStyle(
+                                fontSize: 17,
+                                color: Color(0xff546460),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    prompt.name,
+                                    style: const TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.leaf,
+                                    ),
+                                  ),
+                                ),
+                                if (edit != null)
+                                  TextButton.icon(
+                                    onPressed: press(edit),
+                                    icon: const Icon(Icons.edit_outlined),
+                                    label: const Text(
+                                      '修改',
+                                      style: TextStyle(fontSize: 18),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (prompt.failed)
+                      const Text(
+                        '儲存失敗，請重試或只撥這次',
+                        style: TextStyle(color: AppColors.coral, fontSize: 18),
+                      ),
+                    const SizedBox(height: 28),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 56),
+                        textStyle: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      onPressed: press(actions[0]),
+                      child: Text(actions[0].label),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 56),
+                        textStyle: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      onPressed: press(actions[1]),
+                      child: Text(actions[1].label),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: press(actions[2]),
+                      child: Text(
+                        actions[2].label,
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<String?> _editAlias(String original) async {
     try {
       final labels = await _assistant.aliases!.labels();
       if (!mounted) return null;
       final form = GlobalKey<FormState>();
       var value = original;
-      return await showDialog<String>(
+      return await showModalBottomSheet<String>(
         context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: AppColors.card,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
         builder: (dialog) {
           void submit() {
             if (form.currentState!.validate()) {
@@ -1228,36 +1409,95 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             }
           }
 
-          return AlertDialog(
-            scrollable: true,
-            title: const Text('修改稱謂'),
-            content: Form(
-              key: form,
-              child: TextFormField(
-                initialValue: original,
-                autofocus: true,
-                maxLength: 40,
-                decoration: const InputDecoration(labelText: '平常怎麼稱呼這個人？'),
-                onChanged: (text) => value = text,
-                onFieldSubmitted: (_) => submit(),
-                validator: (text) {
-                  final key = normalizeTranscript(text ?? '');
-                  if (key.isEmpty) return '請輸入稱謂';
-                  if (key != normalizeTranscript(original) &&
-                      labels.containsKey(key)) {
-                    return '這個稱謂已經有人使用';
-                  }
-                  return null;
-                },
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(dialog).bottom,
+            ),
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+                child: Form(
+                  key: form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        '修改稱謂',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text('平常怎麼稱呼這個人？', style: TextStyle(fontSize: 18)),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        initialValue: original,
+                        autofocus: true,
+                        maxLength: 40,
+                        style: const TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        decoration: InputDecoration(
+                          counterText: '',
+                          filled: true,
+                          fillColor: AppColors.bone,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        onChanged: (text) => value = text,
+                        onFieldSubmitted: (_) => submit(),
+                        validator: (text) {
+                          final key = normalizeTranscript(text ?? '');
+                          if (key.isEmpty) return '請輸入稱謂';
+                          if (key != normalizeTranscript(original) &&
+                              labels.containsKey(key)) {
+                            return '這個稱謂已經有人使用';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 22),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 56),
+                                textStyle: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              onPressed: () => Navigator.pop(dialog),
+                              child: const Text('取消'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 56),
+                                textStyle: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              onPressed: submit,
+                              child: const Text('完成'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog),
-                child: const Text('取消'),
-              ),
-              FilledButton(onPressed: submit, child: const Text('完成')),
-            ],
           );
         },
       );
