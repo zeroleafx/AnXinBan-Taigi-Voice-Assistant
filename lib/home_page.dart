@@ -185,6 +185,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           DevicePhoneActions(),
           store: DeviceEmergencyStore(),
           aliases: CallAliases.device(profile),
+          editAlias: _editAlias,
           feedback: CallFeedback.device(profile),
           onShareLocation: _shareLocationFromAssistant,
           onStopSharingLocation: _stopLocationFromAssistant,
@@ -889,6 +890,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           : chooseMode,
                       onHelp: _assistant.working ? null : _askForHelp,
                     ),
+                    if (_assistant.aliases != null &&
+                        !_recording.isRecording &&
+                        !_busy &&
+                        _assistant.outcome == null)
+                      TextButton.icon(
+                        onPressed: _manageAliases,
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('管理撥號稱謂'),
+                      ),
                     if (_deferred &&
                         _model.phase != ModelPhase.ready &&
                         !_recording.isRecording)
@@ -1201,6 +1211,144 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
     return null;
+  }
+
+  Future<String?> _editAlias(String original) async {
+    try {
+      final labels = await _assistant.aliases!.labels();
+      if (!mounted) return null;
+      final form = GlobalKey<FormState>();
+      var value = original;
+      return await showDialog<String>(
+        context: context,
+        builder: (dialog) {
+          void submit() {
+            if (form.currentState!.validate()) {
+              Navigator.pop(dialog, value.trim());
+            }
+          }
+
+          return AlertDialog(
+            scrollable: true,
+            title: const Text('修改稱謂'),
+            content: Form(
+              key: form,
+              child: TextFormField(
+                initialValue: original,
+                autofocus: true,
+                maxLength: 40,
+                decoration: const InputDecoration(labelText: '平常怎麼稱呼這個人？'),
+                onChanged: (text) => value = text,
+                onFieldSubmitted: (_) => submit(),
+                validator: (text) {
+                  final key = normalizeTranscript(text ?? '');
+                  if (key.isEmpty) return '請輸入稱謂';
+                  if (key != normalizeTranscript(original) &&
+                      labels.containsKey(key)) {
+                    return '這個稱謂已經有人使用';
+                  }
+                  return null;
+                },
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('取消'),
+              ),
+              FilledButton(onPressed: submit, child: const Text('完成')),
+            ],
+          );
+        },
+      );
+    } catch (_) {
+      if (mounted) showAppFeedback(context, '無法讀取稱謂，請再試一次');
+      return null;
+    }
+  }
+
+  Future<void> _manageAliases() async {
+    final store = _assistant.aliases!;
+    try {
+      final labels = await store.labels();
+      if (!mounted) return;
+      final choice = await showDialog<(String?, bool)>(
+        context: context,
+        builder: (dialog) => SimpleDialog(
+          title: const Text('管理撥號稱謂'),
+          children: [
+            if (labels.isEmpty) const ListTile(title: Text('還沒有記住的撥號稱謂')),
+            for (final entry in labels.entries)
+              ListTile(
+                title: Text(entry.key),
+                subtitle: Text(entry.value),
+                leading: const Icon(Icons.edit_outlined),
+                onTap: () => Navigator.pop(dialog, (entry.key, false)),
+                trailing: IconButton(
+                  tooltip: '刪除稱謂「${entry.key}」',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => Navigator.pop(dialog, (entry.key, true)),
+                ),
+              ),
+            if (_assistant.feedback != null)
+              ListTile(
+                leading: const Icon(Icons.history_rounded),
+                title: const Text('清除排序學習紀錄'),
+                onTap: () => Navigator.pop(dialog, (null, true)),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('關閉'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || choice == null) return;
+      final (old, destructive) = choice;
+      if (destructive) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            scrollable: true,
+            title: Text(old == null ? '清除排序學習紀錄？' : '刪除稱謂「$old」？'),
+            content: Text(
+              old == null
+                  ? '清除這個帳號在本機的撥號偏好，保留已記住的稱謂。清除後無法復原。'
+                  : '移除「$old」與「${labels[old]}」的對應。通訊錄和排序紀錄會保留。',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: Text(old == null ? '清除' : '刪除'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+        if (old == null) {
+          await _assistant.feedback!.clear();
+        } else {
+          await store.remove(old);
+        }
+        if (mounted) {
+          showAppFeedback(context, old == null ? '已清除排序學習紀錄' : '已刪除稱謂「$old」');
+        }
+        return;
+      }
+      if (old == null) return;
+      final edited = await _editAlias(old);
+      if (!mounted || edited == null) return;
+      final next = normalizeTranscript(edited);
+      if (old == next) return;
+      await store.rename(old, next);
+      if (mounted) showAppFeedback(context, '已改為「$edited」');
+    } catch (_) {
+      if (mounted) showAppFeedback(context, '無法更新撥號偏好，請再試一次');
+    }
   }
 
   Widget _closeButton() => IconButton.filledTonal(

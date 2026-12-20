@@ -20,6 +20,34 @@ class CallAliases {
         : jsonDecode(raw) as Map<String, dynamic>;
   }
 
+  Future<Map<String, String>> labels() async {
+    final entries = await _read();
+    return {for (final e in entries.entries) e.key: e.value[0] as String};
+  }
+
+  Future<void> remove(String alias) async {
+    final entries = await _read();
+    if (entries.remove(alias) == null || _key == null) return;
+    if (entries.isEmpty) {
+      await _storage.delete(key: _key);
+    } else {
+      await _storage.write(key: _key, value: jsonEncode(entries));
+    }
+  }
+
+  Future<void> rename(String old, String next) async {
+    final entries = await _read();
+    if (!entries.containsKey(old) ||
+        next.isEmpty ||
+        entries.containsKey(next)) {
+      throw StateError('Invalid alias');
+    }
+    entries[next] = entries.remove(old);
+    if (_key != null) {
+      await _storage.write(key: _key, value: jsonEncode(entries));
+    }
+  }
+
   Future<void> save(String alias, ContactEntry contact) async {
     final entries = await _read();
     entries[alias] = [contact.name, asDialed(contact.number)];

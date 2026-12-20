@@ -53,6 +53,19 @@ class CallFeedback {
   Future<String?> _read() async =>
       _key == null ? _memory : _storage.read(key: _key);
 
+  // Queue deletion after previous writes so they cannot restore cleared history.
+  Future<void> clear() {
+    final deletion = _pending.then((_) async {
+      if (_key == null) {
+        _memory = null;
+      } else {
+        await _storage.delete(key: _key);
+      }
+    });
+    _pending = deletion.catchError((Object _) {});
+    return deletion;
+  }
+
   Future<List<dynamic>> history() async {
     await _pending;
     final raw = await _read();

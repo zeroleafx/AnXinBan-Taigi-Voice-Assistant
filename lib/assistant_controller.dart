@@ -71,6 +71,7 @@ class AssistantController extends ChangeNotifier {
     this.actions, {
     EmergencyStore? store,
     this.aliases,
+    this.editAlias,
     this.feedback,
     this.onShareLocation,
     this.onStopSharingLocation,
@@ -87,6 +88,7 @@ class AssistantController extends ChangeNotifier {
   final bool usesPairedFamily;
   final EmergencyStore store;
   final CallAliases? aliases;
+  final Future<String?> Function(String)? editAlias;
   final CallFeedback? feedback;
   CallAttempt? _attempt;
   final DateTime Function() _now;
@@ -606,6 +608,18 @@ class AssistantController extends ChangeNotifier {
       detail: picked.number,
       heard: _heard,
       buttons: [
+        if (editAlias != null)
+          OutcomeButton(
+            icon: Icons.edit_outlined,
+            label: '修改稱謂',
+            onPressed: () async {
+              final edited = await editAlias!(name);
+              if (edited == null || normalizeTranscript(edited).isEmpty) {
+                return null;
+              }
+              return _askAlias(edited, picked);
+            },
+          ),
         OutcomeButton(
           icon: Icons.bookmark_add_rounded,
           label: '記住稱謂',
@@ -614,6 +628,9 @@ class AssistantController extends ChangeNotifier {
               await aliases!.save(normalizeTranscript(name), picked);
             } catch (_) {
               return _askAlias(name, picked, failed: true);
+            }
+            if (_attempt?.name != name) {
+              _attempt = CallAttempt(name)..manual = true;
             }
             _attempt?.remembered = true;
             return _call(picked);
