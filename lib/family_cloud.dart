@@ -249,7 +249,10 @@ class FamilyCloud {
     ) as num).toInt();
   }
 
+  String? activeElderLink;
+
   Future<bool> pull() async {
+    activeElderLink = null;
     final elderId = user;
     if (elderId == null) return false;
     final matches = (await links())
@@ -262,7 +265,8 @@ class FamilyCloud {
       return false;
     }
     await FamilyDemoStore().preferences.setString('paired_elder_user', elderId);
-    final data = await elderSnapshot(matches.single['id'] as String);
+    activeElderLink = matches.single['id'] as String;
+    final data = await elderSnapshot(activeElderLink!);
     if (data == null) {
       await FamilyDemoStore().write('applied', []);
       return true;

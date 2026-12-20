@@ -78,6 +78,7 @@ class AssistantController extends ChangeNotifier {
     this.onShareLocation,
     this.onStopSharingLocation,
     this.onFamilySos,
+    this.requestAlias,
     this.usesPairedFamily = false,
     DateTime Function()? now,
   }) : store = store ?? MemoryEmergencyStore(),
@@ -88,6 +89,14 @@ class AssistantController extends ChangeNotifier {
   final Future<void> Function()? onStopSharingLocation;
   final Future<bool> Function(Place)? onFamilySos;
   final bool usesPairedFamily;
+  final Future<void> Function(String, ContactEntry?)? requestAlias;
+  bool learningEnabled = true;
+
+  void suspendLearning() {
+    learningEnabled = false;
+    _attempt = null;
+  }
+
   final EmergencyStore store;
   final CallAliases? aliases;
   final Future<String?> Function(String)? editAlias;
@@ -377,7 +386,7 @@ class AssistantController extends ChangeNotifier {
       case CallContactCommand(name: ''):
         return _info(Icons.call_rounded, '要打給誰？', detail: '例如：打予阿明');
       case CallContactCommand(:final name):
-        _attempt = CallAttempt(name);
+        _attempt = learningEnabled ? CallAttempt(name) : null;
         return _withContact(
           name,
           '要打給哪一位？',
@@ -499,9 +508,19 @@ class AssistantController extends ChangeNotifier {
       ContactEntry? pinned,
     }) async {
       if (correct) {
-        final history = feedback;
+        final history = learningEnabled ? feedback : null;
         if (history != null) found = await history.rank(name, found, _now());
         if (pinned != null) found = [pinned, ...found];
+        if (usesPairedFamily && found.length > 1) {
+          final key = normalizeTranscript(name);
+          bool assigned(ContactEntry c) =>
+              familyContacts.contains(c) &&
+              c.aliases.any((alias) => normalizeTranscript(alias) == key);
+          found = [
+            ...found.where(assigned),
+            ...found.where((c) => !assigned(c)),
+          ];
+        }
         _attempt?.shown = List.of(found);
       }
       if (found.length == 1) {
@@ -514,9 +533,15 @@ class AssistantController extends ChangeNotifier {
         icon: Icons.people_alt_rounded,
         title: question,
         heard: _heard,
-        buttons: [if (correct && aliases != null) _pickInstead(name)],
+        buttons: [
+          if (correct && aliases != null) _pickInstead(name),
+          if (correct && requestAlias != null) _helpWithName(name),
+        ],
         choices: found,
-        onChoice: then,
+        onChoice: correct && requestAlias != null
+            ? (contact) =>
+                  _call(contact, suggestion: _suggestContact(name, contact))
+            : then,
       );
     }
 
@@ -546,7 +571,7 @@ class AssistantController extends ChangeNotifier {
       includePhoneticAlternatives: true,
       scores: correct ? _attempt?.scores : null,
     );
-    if (correct && access.granted) {
+    if (correct && access.granted && !usesPairedFamily) {
       final learned = await aliases?.find(
         normalizeTranscript(name),
         access.contacts,
@@ -575,7 +600,16 @@ class AssistantController extends ChangeNotifier {
         icon: Icons.person_search_rounded,
         title: '找不到「$name」',
         heard: _heard,
-        buttons: [_pickInstead(name, missing: true)],
+        buttons: [
+          _pickInstead(name, missing: true),
+          if (requestAlias != null) _helpWithName(name),
+          OutcomeButton(
+            icon: Icons.close_rounded,
+            label: '取消',
+            kind: ButtonKind.quiet,
+            onPressed: () async => _info(Icons.close_rounded, '已取消'),
+          ),
+        ],
       );
     }
     return _problem(
@@ -584,6 +618,62 @@ class AssistantController extends ChangeNotifier {
       detail: '通訊錄裡沒有這個名字',
     );
   }
+
+  OutcomeButton _helpWithName(String name) => OutcomeButton(
+    label: '請家人協助',
+    icon: Icons.people_outline,
+    kind: ButtonKind.quiet,
+    onPressed: () async => _confirm('把「$name」傳給家人嗎？', '請家人設定這個稱謂', () async {
+      try {
+        await requestAlias!(name, null);
+        return _done(Icons.check_rounded, '已請家人協助');
+      } catch (_) {
+        return _problem(
+          Icons.cloud_off_outlined,
+          '未能確認送出',
+          detail: '請確認網路及家人配對後再試',
+        );
+      }
+    }),
+  );
+
+  OutcomeButton _suggestContact(String name, ContactEntry contact) =>
+      OutcomeButton(
+        icon: Icons.people_outline,
+        label: '請家人記住',
+        kind: ButtonKind.quiet,
+        onPressed: () async => AssistantOutcome(
+          tone: OutcomeTone.info,
+          icon: Icons.people_outline,
+          title: '把「$name」和聯絡人傳給家人嗎？',
+          detail: '${contact.name}　${contact.number}',
+          buttons: [
+            OutcomeButton(
+              icon: Icons.send_outlined,
+              label: '送給家人',
+              onPressed: () async {
+                try {
+                  await requestAlias!(name, contact);
+                  return await _call(contact, status: '已送給家人確認');
+                } catch (_) {
+                  return _call(
+                    contact,
+                    status: '未能確認送出',
+                    suggestion: _suggestContact(name, contact),
+                  );
+                }
+              },
+            ),
+            OutcomeButton(
+              icon: Icons.close_rounded,
+              label: '取消',
+              kind: ButtonKind.quiet,
+              onPressed: () =>
+                  _call(contact, suggestion: _suggestContact(name, contact)),
+            ),
+          ],
+        ),
+      );
 
   OutcomeButton _pickInstead(String name, {bool missing = false}) =>
       OutcomeButton(
@@ -594,6 +684,14 @@ class AssistantController extends ChangeNotifier {
           final picked = await actions.pickContact();
           if (picked == null || picked.numbers.isEmpty) return null;
           _attempt?.manual = true;
+          if (usesPairedFamily) {
+            return _call(
+              picked,
+              suggestion: requestAlias == null
+                  ? null
+                  : _suggestContact(name, picked),
+            );
+          }
           return _askAlias(name, picked);
         },
       );
@@ -696,10 +794,12 @@ class AssistantController extends ChangeNotifier {
   Future<AssistantOutcome?> _call(
     ContactEntry contact, {
     OutcomeButton? correction,
+    OutcomeButton? suggestion,
+    String? status,
   }) async {
     final attempt = _attempt;
     void finish(bool confirmed) {
-      if (attempt != null) {
+      if (attempt != null && identical(attempt, _attempt) && learningEnabled) {
         feedback?.record(attempt, contact, confirmed, _now());
       }
       _attempt = null;
@@ -707,7 +807,7 @@ class AssistantController extends ChangeNotifier {
 
     return _confirm(
       '要打給 ${contact.name} 嗎？',
-      contact.number,
+      status == null ? contact.number : '${contact.number}\n$status',
       () async {
         finish(true);
         return await actions.dial(contact.number)
@@ -719,7 +819,7 @@ class AssistantController extends ChangeNotifier {
             : _cannotDial();
       },
       onCancel: () => finish(false),
-      correction: correction,
+      correction: suggestion ?? correction,
     );
   }
 

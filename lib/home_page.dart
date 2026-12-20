@@ -76,6 +76,61 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _deferred = false;
   Timer? _familyTimer;
   bool _syncingFamily = false;
+  late final String _learningProfile;
+  String? _pairedLink;
+  String get _enabledKey => 'learning_enabled.$_learningProfile';
+
+  Future<void> _requestAlias(String phrase, ContactEntry? contact) async {
+    final link = _pairedLink;
+    if (link == null || FamilyCloud().user != _learningProfile) {
+      throw StateError('No active pairing');
+    }
+    await FamilyCloud().client
+        .rpc(
+          contact == null ? 'request_call_alias' : 'suggest_call_alias',
+          params: {
+            'p_link': link,
+            'p_phrase': phrase,
+            if (contact != null) ...{
+              'p_name': contact.name,
+              'p_number': contact.number,
+            },
+          },
+        )
+        .timeout(const Duration(seconds: 8));
+  }
+
+  Future<void> _syncLearning(String link) async {
+    final cloud = FamilyCloud();
+    final row = await cloud.client
+        .from('family_call_preferences')
+        .select('enabled,reset_id')
+        .eq('link_id', link)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 6));
+    if (!mounted || cloud.user != _learningProfile || _pairedLink != link) {
+      return;
+    }
+    final prefs = FamilyDemoStore().preferences;
+    final token = row?['reset_id'] as String?;
+    final key = 'learning_reset.$link';
+    if (token != null && await prefs.getString(key) != token) {
+      _assistant.suspendLearning();
+      await _assistant.feedback?.clear();
+      await prefs.setString(key, token);
+    }
+    final enabled = row?['enabled'] as bool? ?? true;
+    if (_assistant.learningEnabled != enabled ||
+        await prefs.getInt(_enabledKey) != (enabled ? 1 : 0)) {
+      await prefs.setInt(_enabledKey, enabled ? 1 : 0);
+      if (enabled) {
+        _assistant.learningEnabled = true;
+      } else {
+        _assistant.suspendLearning();
+      }
+    }
+  }
+
   LiveLocation? _liveLocation;
   bool _confirmingLocation = false;
 
@@ -179,13 +234,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     final profile =
         (FamilyCloud.available ? FamilyCloud().user : null) ?? 'local';
+    _learningProfile = profile;
     _assistant =
         widget.assistant ??
         AssistantController(
           DevicePhoneActions(),
           store: DeviceEmergencyStore(),
           aliases: CallAliases.device(profile),
-          editAlias: _editAlias,
+          editAlias: widget.useFamilySettings ? null : _editAlias,
+          requestAlias: widget.useFamilySettings ? _requestAlias : null,
           feedback: CallFeedback.device(profile),
           onShareLocation: _shareLocationFromAssistant,
           onStopSharingLocation: _stopLocationFromAssistant,
@@ -196,7 +253,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (widget.assistant == null) {
       // Until the table is read, names must match as written.
       unawaited(SoundTable.load().then((table) => _assistant.sounds = table));
-      if (widget.useFamilySettings) unawaited(_initializeFamilySettings());
+      if (widget.useFamilySettings) {
+        _assistant.suspendLearning();
+        unawaited(_initializeFamilySettings(restoreLearning: true));
+      }
       final synthesizer = _voice == null ? createTaigiSynthesizer() : null;
       final player = _voice == null ? createVoicePlayer() : null;
       if (synthesizer != null && player != null) {
@@ -249,17 +309,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     _syncingFamily = true;
     try {
-      final paired = await FamilyCloud().pull().timeout(
-        const Duration(seconds: 10),
-      );
+      final cloud = FamilyCloud();
+      final paired = await cloud.pull().timeout(const Duration(seconds: 10));
       if (!mounted) return;
       if (!paired) {
+        _pairedLink = null;
         unawaited(_liveLocation?.stop());
         unawaited(_recording.cancel());
         _voice?.stop();
         await chooseMode();
       } else {
         await _initializeFamilySettings();
+        final link = cloud.activeElderLink;
+        if (link != null && mounted && cloud.user == _learningProfile) {
+          _pairedLink = link;
+          await _syncLearning(link);
+        }
       }
     } catch (_) {
     } finally {
@@ -389,8 +454,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _initializeFamilySettings() async {
+  Future<void> _initializeFamilySettings({bool restoreLearning = false}) async {
     try {
+      if (restoreLearning) {
+        final cached = await FamilyDemoStore().preferences.getInt(_enabledKey);
+        if (mounted && _pairedLink == null) {
+          _assistant.learningEnabled = cached == 1;
+        }
+      }
       final entries = await FamilyDemoStore().read('applied');
       if (!mounted) return;
       unawaited(ReminderNotifications.sync(entries));
@@ -887,6 +958,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       onReminders: widget.useFamilySettings
                           ? _showReminders
                           : null,
+                      onManageAliases:
+                          !widget.useFamilySettings &&
+                              _assistant.aliases != null &&
+                              !_recording.isRecording &&
+                              !_busy &&
+                              result == null
+                          ? _manageAliases
+                          : null,
                       onChooseMode: widget.useFamilySettings || _busy
                           ? null
                           : chooseMode,
@@ -897,15 +976,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         !_recording.isRecording)
                       Expanded(child: _aliasPanel(result))
                     else ...[
-                      if (_assistant.aliases != null &&
-                          !_recording.isRecording &&
-                          !_busy &&
-                          _assistant.outcome == null)
-                        TextButton.icon(
-                          onPressed: _manageAliases,
-                          icon: const Icon(Icons.edit_outlined),
-                          label: const Text('管理撥號稱謂'),
-                        ),
                       if (_deferred &&
                           _model.phase != ModelPhase.ready &&
                           !_recording.isRecording)
@@ -1512,35 +1582,166 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       final labels = await store.labels();
       if (!mounted) return;
-      final choice = await showDialog<(String?, bool)>(
+      final choice = await showModalBottomSheet<(String?, bool)>(
         context: context,
-        builder: (dialog) => SimpleDialog(
-          title: const Text('管理撥號稱謂'),
-          children: [
-            if (labels.isEmpty) const ListTile(title: Text('還沒有記住的撥號稱謂')),
-            for (final entry in labels.entries)
-              ListTile(
-                title: Text(entry.key),
-                subtitle: Text(entry.value),
-                leading: const Icon(Icons.edit_outlined),
-                onTap: () => Navigator.pop(dialog, (entry.key, false)),
-                trailing: IconButton(
-                  tooltip: '刪除稱謂「${entry.key}」',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => Navigator.pop(dialog, (entry.key, true)),
-                ),
-              ),
-            if (_assistant.feedback != null)
-              ListTile(
-                leading: const Icon(Icons.history_rounded),
-                title: const Text('清除排序學習紀錄'),
-                onTap: () => Navigator.pop(dialog, (null, true)),
-              ),
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(dialog),
-              child: const Text('關閉'),
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: AppColors.card,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        builder: (sheet) => SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheet).height * .8,
             ),
-          ],
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          '管理撥號稱謂',
+                          style: TextStyle(
+                            fontSize: 25,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ),
+                      IconButton.filledTonal(
+                        tooltip: '關閉',
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xffedf5ef),
+                          foregroundColor: AppColors.leaf,
+                          minimumSize: const Size.square(48),
+                        ),
+                        onPressed: () => Navigator.pop(sheet),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  if (labels.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 26,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xfff0f7f1),
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: const Column(
+                        children: [
+                          CircleAvatar(
+                            radius: 29,
+                            backgroundColor: AppColors.celadon,
+                            child: Icon(
+                              Icons.person_add_alt_1_rounded,
+                              size: 30,
+                              color: AppColors.leaf,
+                            ),
+                          ),
+                          SizedBox(height: 14),
+                          Text(
+                            '還沒有記住的稱謂',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            '撥號時從通訊錄選人，再點「記住稱謂」，就能在這裡修改。',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 17,
+                              height: 1.5,
+                              color: Color(0xff506259),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  for (final entry in labels.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: const Color(0xfff0f7f1),
+                        borderRadius: BorderRadius.circular(18),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          leading: const Icon(
+                            Icons.edit_outlined,
+                            color: AppColors.leaf,
+                          ),
+                          title: Text(
+                            entry.key,
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            entry.value,
+                            style: const TextStyle(fontSize: 17),
+                          ),
+                          onTap: () => Navigator.pop(sheet, (entry.key, false)),
+                          trailing: IconButton(
+                            tooltip: '刪除稱謂「${entry.key}」',
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: Color(0xffa53e30),
+                            ),
+                            onPressed: () =>
+                                Navigator.pop(sheet, (entry.key, true)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_assistant.feedback != null) ...[
+                    const Divider(height: 36, color: Color(0xffdce8de)),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.history_rounded,
+                        color: AppColors.leaf,
+                        size: 28,
+                      ),
+                      title: const Text(
+                        '清除排序學習紀錄',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        '重設推薦順序，保留已記住的稱謂',
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: Color(0xff506259),
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.pop(sheet, (null, true)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ),
       );
       if (!mounted || choice == null) return;
@@ -1548,24 +1749,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (destructive) {
         final confirmed = await showDialog<bool>(
           context: context,
-          builder: (dialog) => AlertDialog(
-            scrollable: true,
-            title: Text(old == null ? '清除排序學習紀錄？' : '刪除稱謂「$old」？'),
-            content: Text(
-              old == null
-                  ? '清除這個帳號在本機的撥號偏好，保留已記住的稱謂。清除後無法復原。'
-                  : '移除「$old」與「${labels[old]}」的對應。通訊錄和排序紀錄會保留。',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialog, false),
-                child: const Text('取消'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialog, true),
-                child: Text(old == null ? '清除' : '刪除'),
-              ),
-            ],
+          builder: (dialog) => ConfirmationDialog(
+            icon: old == null
+                ? Icons.history_rounded
+                : Icons.delete_outline_rounded,
+            title: old == null ? '清除排序學習紀錄？' : '刪除稱謂「$old」？',
+            description: old == null
+                ? '清除這個帳號在本機的撥號偏好，保留已記住的稱謂。清除後無法復原。'
+                : '移除「$old」與「${labels[old]}」的對應。通訊錄和排序紀錄會保留。',
           ),
         );
         if (!mounted || confirmed != true) return;
@@ -1609,12 +1800,14 @@ class _TopBar extends StatelessWidget {
     required this.onHelp,
     this.onReminders,
     this.onChooseMode,
+    this.onManageAliases,
     this.onLocation,
     this.locationActive = false,
   });
   final VoidCallback? onLocation;
   final bool locationActive;
   final VoidCallback? onChooseMode;
+  final VoidCallback? onManageAliases;
   final VoidCallback? onReminders;
 
   /// Opens the help card. Always on screen, so help never depends on speech.
@@ -1665,6 +1858,12 @@ class _TopBar extends StatelessWidget {
             tooltip: '家人提醒',
             onPressed: onReminders,
             icon: const Icon(Icons.notifications_outlined),
+          ),
+        if (onManageAliases != null)
+          IconButton(
+            tooltip: '管理撥號稱謂',
+            onPressed: onManageAliases,
+            icon: const Icon(Icons.contacts_outlined),
           ),
         if (onChooseMode != null)
           IconButton(

@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'confirmation_dialog.dart';
 import 'family_cloud.dart';
+import 'contact_matcher.dart';
 import 'live_location.dart';
 import 'phone_actions.dart';
 import 'place.dart';
@@ -520,6 +521,11 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
 
   void showFeedback(String message) {
     feedbackTimer?.cancel();
+    if (category == 'personal') {
+      if (feedback != null) setState(() => feedback = null);
+      showAppFeedback(context, message);
+      return;
+    }
     setState(() => feedback = message);
     feedbackTimer = Timer(Duration(seconds: message.length > 30 ? 6 : 3), () {
       if (mounted) setState(() => feedback = null);
@@ -611,13 +617,273 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
     if (mounted) setState(() => entries = next);
   }
 
-  Future<void> edit(String kind, [int? index]) async {
+  bool? learning;
+  List<Map<String, dynamic>> requests = [];
+
+  Future<void> refreshLearning() async {
+    if (!await unlock() || !mounted) return;
+    final settings = await cloud.client
+        .from('family_call_preferences')
+        .select('enabled')
+        .eq('link_id', linkId)
+        .maybeSingle();
+    final pending = await cloud.client
+        .from('family_alias_requests')
+        .select()
+        .eq('link_id', linkId)
+        .order('created_at');
+    if (!mounted || !unlocked) return;
+    setState(() {
+      learning = settings?['enabled'] as bool? ?? true;
+      requests = pending;
+    });
+  }
+
+  Future<void> changeLearning(bool? enabled) async {
+    if (enabled == null &&
+        !await confirm('清除$name的排序紀錄？', '長輩下次同步時會清除本機撥號偏好。已發布的聯絡人與綽號會保留。')) {
+      return;
+    }
+    if (!mounted || !await unlock()) return;
+    await cloud.client.rpc(
+      'set_call_learning',
+      params: {'p_link': linkId, 'p_enabled': enabled},
+    );
+    if (!mounted) return;
+    if (enabled != null) setState(() => learning = enabled);
+    showFeedback('已送出，等待$name同步');
+  }
+
+  Future<void> closeRequest(Map<String, dynamic> request) async {
+    if (!await confirm(
+      '結束「${request['phrase']}」的請求？',
+      '這只會移除請求。修改聯絡人後，請記得發布草稿。',
+    )) {
+      return;
+    }
+    if (!mounted || !await unlock()) return;
+    await cloud.client
+        .from('family_alias_requests')
+        .delete()
+        .eq('link_id', linkId)
+        .eq('id', request['id']);
+    if (mounted) setState(() => requests.remove(request));
+  }
+
+  Widget personalization() {
+    final ready = unlocked && learning != null;
+    const heading = TextStyle(
+      fontSize: 19,
+      fontWeight: FontWeight.w700,
+      color: AppColors.ink,
+    );
+    const note = TextStyle(
+      fontSize: 16,
+      height: 1.45,
+      color: Color(0xff536561),
+    );
+    Widget group(List<Widget> children) => Material(
+      color: AppColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xffdce7e0)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+    if (!ready) {
+      return group([
+        ListTile(
+          contentPadding: const EdgeInsets.all(18),
+          leading: const Icon(Icons.lock_outline, color: AppColors.leaf),
+          title: const Text('解鎖個人化管理', style: heading),
+          subtitle: const Text('使用家人 PIN 查看設定與請求', style: note),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: busy ? null : () => run(refreshLearning),
+        ),
+      ]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        group([
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 10,
+            ),
+            title: const Text('自動學習撥號偏好', style: heading),
+            subtitle: Text(
+              learning! ? '常選的聯絡人會優先顯示' : '已暫停記錄與個人化排序',
+              style: note,
+            ),
+            value: learning!,
+            onChanged: busy
+                ? null
+                : (value) => run(() => changeLearning(value)),
+          ),
+          const Divider(height: 1, indent: 18, endIndent: 18),
+          ListTile(
+            leading: const Icon(Icons.contacts_outlined, color: AppColors.leaf),
+            title: const Text(
+              '聯絡人與綽號',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+            ),
+            subtitle: const Text('修改後請發布草稿', style: note),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: busy ? null : () => setState(() => category = 'contact'),
+          ),
+        ]),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            const Expanded(child: Text('待協助的稱謂', style: heading)),
+            IconButton(
+              tooltip: '重新整理',
+              icon: const Icon(Icons.refresh_rounded, color: AppColors.leaf),
+              onPressed: busy ? null : () => run(refreshLearning),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        if (requests.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: const Color(0xffe7f3eb),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: AppColors.leaf),
+                SizedBox(width: 12),
+                Expanded(child: Text('目前沒有待處理的請求', style: note)),
+              ],
+            ),
+          ),
+        for (final request in requests)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: group([
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
+                child: Text('「${request['phrase']}」', style: heading),
+              ),
+              if (request['contact_name'] != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Text(
+                    "長輩選擇：${request['contact_name']}\n${request['contact_number']}",
+                    style: note,
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    TextButton.icon(
+                      icon: const Icon(Icons.person_add_alt_1_outlined),
+                      label: const Text('設定聯絡人'),
+                      onPressed: busy
+                          ? null
+                          : () => run(() => assignRequest(request)),
+                    ),
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => run(() => closeRequest(request)),
+                      child: const Text('結束請求'),
+                    ),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+        const SizedBox(height: 28),
+        const Divider(height: 1),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text(
+            '清除排序學習紀錄',
+            style: TextStyle(
+              color: Color(0xffa43c31),
+              fontWeight: FontWeight.w600,
+              fontSize: 17,
+            ),
+          ),
+          subtitle: const Text('保留已發布的聯絡人與綽號', style: note),
+          trailing: const Icon(Icons.history_rounded, color: Color(0xffa43c31)),
+          onTap: busy ? null : () => run(() => changeLearning(null)),
+        ),
+      ],
+    );
+  }
+
+  Future<void> assignRequest(Map<String, dynamic> request) async {
+    final phrase = request['phrase'] as String;
+    final number = request['contact_number'] as String?;
+    if (number != null) {
+      final match = entries.indexWhere(
+        (e) =>
+            e['kind'] == 'contact' && asDialed(e['value']!) == asDialed(number),
+      );
+      await edit('contact', match < 0 ? null : match, phrase, request);
+      return;
+    }
+    final index = await showDialog<int>(
+      context: context,
+      builder: (dialog) => SimpleDialog(
+        title: Text('「$phrase」是誰？'),
+        children: [
+          ListTile(
+            title: const Text('新增聯絡人'),
+            leading: const Icon(Icons.add),
+            onTap: () => Navigator.pop(dialog, -1),
+          ),
+          for (final (i, entry) in entries.indexed)
+            if (entry['kind'] == 'contact')
+              ListTile(
+                title: Text(entry['label']!),
+                subtitle: Text(entry['value']!),
+                onTap: () => Navigator.pop(dialog, i),
+              ),
+        ],
+      ),
+    );
+    if (index == null || !mounted) return;
+    await edit('contact', index < 0 ? null : index, phrase);
+  }
+
+  Future<void> edit(
+    String kind, [
+    int? index,
+    String? phrase,
+    Map<String, dynamic>? suggestion,
+  ]) async {
     if (!await unlock() || !mounted) return;
     final value = await showDialog<Map<String, String>>(
       context: context,
       builder: (_) => FamilyEntryDialog(
         kind: kind,
-        original: index == null ? null : entries[index],
+        original: phrase == null
+            ? (index == null ? null : entries[index])
+            : {
+                if (index != null)
+                  ...entries[index]
+                else if (suggestion != null) ...{
+                  'label': suggestion['contact_name'] as String,
+                  'value': suggestion['contact_number'] as String,
+                },
+                'aliases': {
+                  if (index != null)
+                    ...entries[index]['aliases']!.split(RegExp('[,，]')),
+                  phrase,
+                }.where((a) => a.trim().isNotEmpty).join('，'),
+              },
       ),
     );
     if (value == null || !await unlock()) return;
@@ -735,19 +1001,34 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
     final items = entries.where((e) => e['kind'] == kind);
     final preview = items.take(2).map((e) => e['label']).join('、');
     final count = items.length;
+    final personal = kind == 'personal';
     return Card(
       margin: EdgeInsets.zero,
       color: Color.alphaBlend(color.withValues(alpha: .6), Colors.white),
       elevation: 0,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: busy ? null : () => setState(() => category = kind),
+        onTap: busy
+            ? null
+            : () {
+                setState(() => category = kind);
+                if (personal) run(refreshLearning);
+              },
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [Icon(icon), const Spacer(), Text('$count 筆')]),
+              Row(
+                children: [
+                  Icon(icon),
+                  const Spacer(),
+                  if (personal)
+                    const Icon(Icons.chevron_right)
+                  else
+                    Text('$count 筆'),
+                ],
+              ),
               const SizedBox(height: 12),
               Text(
                 title,
@@ -778,6 +1059,8 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
         title: Text(
           category == null
               ? '安心BAN'
+              : category == 'personal'
+              ? '個人化管理'
               : category == 'contact'
               ? '聯絡人與綽號'
               : category == 'place'
@@ -800,89 +1083,102 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
             ),
         ],
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: SafeArea(
-        bottom: false,
-        top: false,
-        minimum: const EdgeInsets.symmetric(horizontal: 20),
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: category != null
-              ? SizedBox(
-                  width: double.infinity,
-                  height: 80,
-                  child: Stack(
-                    alignment: Alignment.topCenter,
-                    children: [
-                      Positioned.fill(
-                        top: 30,
-                        child: ClipPath(
-                          clipper: const _AddBarClipper(),
-                          child: const ColoredBox(color: AppColors.ocean),
+      bottomNavigationBar: category == 'personal'
+          ? null
+          : SafeArea(
+              top: false,
+              minimum: const EdgeInsets.fromLTRB(20, 6, 20, 10),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: category != null
+                    ? SizedBox(
+                        width: double.infinity,
+                        height: 80,
+                        child: Stack(
+                          alignment: Alignment.topCenter,
+                          children: [
+                            Positioned.fill(
+                              top: 30,
+                              child: ClipPath(
+                                clipper: const _AddBarClipper(),
+                                child: const ColoredBox(color: AppColors.ocean),
+                              ),
+                            ),
+                            Material(
+                              type: MaterialType.transparency,
+                              child: IconButton.filled(
+                                tooltip: switch (category) {
+                                  'contact' => '新增聯絡人與綽號',
+                                  'place' => '新增常用地址',
+                                  _ => '新增提醒事項',
+                                },
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size.square(60),
+                                  backgroundColor: AppColors.ocean,
+                                  foregroundColor: Colors.white,
+                                  elevation: 3,
+                                  shadowColor: AppColors.ink.withValues(
+                                    alpha: 0.28,
+                                  ),
+                                  shape: const CircleBorder(),
+                                ),
+                                onPressed: busy || loading || error != null
+                                    ? null
+                                    : () => run(() => edit(category!)),
+                                icon: const Icon(Icons.add_rounded, size: 38),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      Material(
-                        type: MaterialType.transparency,
-                        child: IconButton.filled(
-                          tooltip: switch (category) {
-                            'contact' => '新增聯絡人與綽號',
-                            'place' => '新增常用地址',
-                            _ => '新增提醒事項',
-                          },
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size.square(60),
-                            backgroundColor: AppColors.ocean,
-                            foregroundColor: Colors.white,
-                            elevation: 3,
-                            shadowColor: AppColors.ink.withValues(alpha: 0.28),
-                            shape: const CircleBorder(),
+                      )
+                    : Material(
+                        color: AppColors.ocean,
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
                           ),
-                          onPressed: busy || loading || error != null
-                              ? null
-                              : () => run(() => edit(category!)),
-                          icon: const Icon(Icons.add_rounded, size: 38),
+                          child: Row(
+                            children: [
+                              action('重載', Icons.refresh_rounded, () async {
+                                if (await confirm(
+                                  '重新載入設定？',
+                                  '未發佈的草稿將被雲端設定取代。',
+                                )) {
+                                  await load(discardDraft: true);
+                                }
+                              }),
+                              action('改名', Icons.edit_outlined, rename),
+                              action(
+                                '發布',
+                                Icons.cloud_upload_outlined,
+                                publish,
+                                enabled: !sameFamilySettings(
+                                  published,
+                                  entries,
+                                ),
+                              ),
+                              action('解除', Icons.link_off_rounded, unlink),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                )
-              : Material(
-                  color: AppColors.ocean,
-                  shape: const StadiumBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    child: Row(
-                      children: [
-                        action('重載', Icons.refresh_rounded, () async {
-                          if (await confirm('重新載入設定？', '未發佈的草稿將被雲端設定取代。')) {
-                            await load(discardDraft: true);
-                          }
-                        }),
-                        action('改名', Icons.edit_outlined, rename),
-                        action(
-                          '發布',
-                          Icons.cloud_upload_outlined,
-                          publish,
-                          enabled: !sameFamilySettings(published, entries),
-                        ),
-                        action('解除', Icons.link_off_rounded, unlink),
-                      ],
-                    ),
-                  ),
-                ),
-        ),
-      ),
+              ),
+            ),
       body: Stack(
         fit: StackFit.expand,
         children: [
           loading
               ? const Center(child: CircularProgressIndicator())
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 136),
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    24,
+                    24,
+                    24 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   children: [
                     if (error != null) ...[
                       Text(error!),
@@ -916,7 +1212,9 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        sameFamilySettings(published, entries)
+                        category == 'personal'
+                            ? '學習設定會在長輩下次同步時生效'
+                            : sameFamilySettings(published, entries)
                             ? '目前沒有未發布的修改'
                             : '有修改尚未發布',
                         style: const TextStyle(color: AppColors.leaf),
@@ -977,10 +1275,21 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
                                     AppColors.teal,
                                   ),
                                 ),
+                                SizedBox(
+                                  width: width,
+                                  child: section(
+                                    'personal',
+                                    '個人化管理',
+                                    Icons.tune_rounded,
+                                    const Color(0xffb6dbe6),
+                                  ),
+                                ),
                               ],
                             );
                           },
                         ),
+                      ] else if (category == 'personal') ...[
+                        personalization(),
                       ] else ...[
                         if (!entries.any((e) => e['kind'] == category))
                           const Padding(

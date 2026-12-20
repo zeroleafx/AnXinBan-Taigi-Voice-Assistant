@@ -665,6 +665,52 @@ void main() {
     expect(phone.dialed, ['0922']);
   });
 
+  test(
+    'paired correction stays local until the elder confirms a request',
+    () async {
+      final sent = <String>[];
+      final aliases = CallAliases.memory();
+      final history = CallFeedback.memory();
+      final paired = AssistantController(
+        phone,
+        aliases: aliases,
+        feedback: history,
+        usesPairedFamily: true,
+        requestAlias: (word, contact) async => sent.add(
+          contact == null ? word : '$word ${contact.name} ${contact.number}',
+        ),
+      )..learningEnabled = false;
+      addTearDown(paired.dispose);
+      Future<void> press(String label) => paired.press(
+        paired.outcome!.buttons.singleWhere((b) => b.label == label),
+      );
+      await paired.handle('打給大漢的');
+      await press('請家人協助');
+      expect(sent, isEmpty);
+      await press('取消');
+      expect(sent, isEmpty);
+      await paired.handle('打給大漢的');
+      await press('請家人協助');
+      await press('確認');
+      expect(sent, ['大漢的']);
+      phone.picked = phone.contacts.first;
+      await paired.handle('打給大漢的');
+      await press('從通訊錄選擇');
+      expect(paired.outcome!.title, '要打給 阿明 嗎？');
+      await press('請家人記住');
+      expect(sent, ['大漢的']);
+      await press('取消');
+      await press('請家人記住');
+      await press('送給家人');
+      expect(sent.last, '大漢的 阿明 0912 345 678');
+      expect(phone.dialed, isEmpty);
+      await press('確認');
+      expect(await history.history(), isEmpty);
+      expect(await aliases.labels(), isEmpty);
+      expect(sent.length, 2);
+    },
+  );
+
   test('a corrected call alias requires separate dial confirmation', () async {
     phone.picked = phone.contacts.first;
     await assistant.handle('打給大漢的');
