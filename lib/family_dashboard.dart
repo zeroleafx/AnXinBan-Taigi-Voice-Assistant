@@ -519,9 +519,9 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
   String? feedback;
   Timer? feedbackTimer;
 
-  void showFeedback(String message) {
+  void showFeedback(String message, {bool fromPersonalization = false}) {
     feedbackTimer?.cancel();
-    if (category == 'personal') {
+    if (fromPersonalization || category == 'personal') {
       if (feedback != null) setState(() => feedback = null);
       showAppFeedback(context, message);
       return;
@@ -606,7 +606,14 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
     try {
       await action();
     } catch (_) {
-      if (mounted) showFeedback('操作未完成，請重試；若雲端已更新，請先重新載入');
+      if (mounted) {
+        showFeedback(
+          '操作未完成，請重試；若雲端已更新，請先重新載入',
+          fromPersonalization: entries.any(
+            (entry) => entry.containsKey('_requests'),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -855,7 +862,7 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
       ),
     );
     if (index == null || !mounted) return;
-    await edit('contact', index < 0 ? null : index, phrase);
+    await edit('contact', index < 0 ? null : index, phrase, request);
   }
 
   Future<void> edit(
@@ -874,7 +881,8 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
             : {
                 if (index != null)
                   ...entries[index]
-                else if (suggestion != null) ...{
+                else if (suggestion != null &&
+                    suggestion['contact_number'] != null) ...{
                   'label': suggestion['contact_name'] as String,
                   'value': suggestion['contact_number'] as String,
                 },
@@ -901,6 +909,24 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
         }
       }
     }
+    // Keep the request IDs in the local draft only. Removing a contact,
+    // changing its number or dropping its aliases cancels pending closure.
+    if (kind == 'contact') {
+      final previous = index == null ? null : entries[index];
+      Set<String> names(Map<String, String> row) => {
+        row['label']!,
+        ...row['aliases']!.split(RegExp('[,，]')).map((a) => a.trim()),
+      }..remove('');
+      final ids = <String>{
+        if (previous != null &&
+            previous['value'] == value['value'] &&
+            names(value).containsAll(names(previous)))
+          ...?previous['_requests']?.split(','),
+        if (suggestion != null) suggestion['id'] as String,
+      };
+      value.remove('_requests');
+      if (ids.isNotEmpty) value['_requests'] = ids.join(',');
+    }
     final next = [...entries];
     if (index == null) {
       next.add(value);
@@ -908,7 +934,13 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
       next[index] = value;
     }
     await save(next);
-    if (mounted) showFeedback('已儲存草稿，發佈後會同步給$name');
+    if (!mounted) return;
+    if (suggestion != null) {
+      setState(() => category = null);
+      showFeedback('已儲存草稿，發布後會自動結案', fromPersonalization: true);
+    } else {
+      showFeedback('已儲存草稿，發佈後會同步給$name');
+    }
   }
 
   Future<bool> confirm(String title, String text) async =>
@@ -921,11 +953,24 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
 
   Future<void> publish() async {
     if (!await unlock()) return;
-    revision = await cloud.publishElder(linkId, entries, revision);
-    await drafts.save(owner, linkId, entries, revision);
+    final ids = <String>{};
+    final clean = entries.map((row) {
+      final copy = Map<String, String>.of(row);
+      final pending = copy.remove('_requests');
+      if (pending != null) ids.addAll(pending.split(','));
+      return copy;
+    }).toList();
+    revision = ids.isEmpty
+        ? await cloud.publishElder(linkId, clean, revision)
+        : await cloud.publishAndResolve(linkId, clean, revision, ids.toList());
+    await drafts.save(owner, linkId, clean, revision);
     if (mounted) {
-      setState(() => published = [...entries]);
-      showFeedback('設定已發佈，等待$name同步');
+      setState(() {
+        entries = clean;
+        published = [...clean];
+        requests = requests.where((r) => !ids.contains(r['id'])).toList();
+      });
+      showFeedback('設定已發佈，等待$name同步', fromPersonalization: ids.isNotEmpty);
     }
   }
 

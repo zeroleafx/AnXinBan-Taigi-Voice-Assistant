@@ -676,9 +676,12 @@ void main() {
         aliases: aliases,
         feedback: history,
         usesPairedFamily: true,
-        requestAlias: (word, contact) async => sent.add(
-          contact == null ? word : '$word ${contact.name} ${contact.number}',
-        ),
+        requestAlias: (word, contact) async {
+          sent.add(
+            contact == null ? word : '$word ${contact.name} ${contact.number}',
+          );
+          return true;
+        },
       )..learningEnabled = false;
       addTearDown(paired.dispose);
       Future<void> press(String label) => paired.press(

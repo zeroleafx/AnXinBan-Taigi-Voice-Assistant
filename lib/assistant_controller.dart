@@ -89,7 +89,7 @@ class AssistantController extends ChangeNotifier {
   final Future<void> Function()? onStopSharingLocation;
   final Future<bool> Function(Place)? onFamilySos;
   final bool usesPairedFamily;
-  final Future<void> Function(String, ContactEntry?)? requestAlias;
+  final Future<bool> Function(String, ContactEntry?)? requestAlias;
   bool learningEnabled = true;
 
   void suspendLearning() {
@@ -625,7 +625,9 @@ class AssistantController extends ChangeNotifier {
     kind: ButtonKind.quiet,
     onPressed: () async => _confirm('把「$name」傳給家人嗎？', '請家人設定這個稱謂', () async {
       try {
-        await requestAlias!(name, null);
+        if (!await requestAlias!(name, null)) {
+          return _done(Icons.schedule, '已暫存，連線後會自動重送');
+        }
         return _done(Icons.check_rounded, '已請家人協助');
       } catch (_) {
         return _problem(
@@ -653,8 +655,11 @@ class AssistantController extends ChangeNotifier {
               label: '送給家人',
               onPressed: () async {
                 try {
-                  await requestAlias!(name, contact);
-                  return await _call(contact, status: '已送給家人確認');
+                  final sent = await requestAlias!(name, contact);
+                  return await _call(
+                    contact,
+                    status: sent ? '已送給家人確認' : '已暫存，連線後會自動重送',
+                  );
                 } catch (_) {
                   return _call(
                     contact,

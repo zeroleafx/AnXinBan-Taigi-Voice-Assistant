@@ -1,3 +1,6 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
+
+import 'alias_outbox.dart';
 import 'app_feedback.dart';
 
 import 'dart:async';
@@ -80,31 +83,42 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String? _pairedLink;
   String get _enabledKey => 'learning_enabled.$_learningProfile';
 
-  Future<void> _requestAlias(String phrase, ContactEntry? contact) async {
-    final link = _pairedLink;
-    if (link == null || FamilyCloud().user != _learningProfile) {
+  StreamSubscription<List<ConnectivityResult>>? _aliasNetwork;
+  String? _lastSync;
+  String get _queueKey => 'alias_queue.$_learningProfile';
+  late final _outbox = AliasOutbox(
+    () => SecureAuthStorage.storage.read(key: _queueKey),
+    (value) => SecureAuthStorage.storage.write(key: _queueKey, value: value),
+    (row) async {
+      final cloud = FamilyCloud();
+      if (!mounted ||
+          cloud.user != _learningProfile ||
+          _pairedLink != row['p_link']) {
+        throw StateError('Pairing not verified');
+      }
+      await cloud.client.rpc('deliver_call_alias', params: row);
+    },
+  );
+
+  Future<bool> _requestAlias(String phrase, ContactEntry? contact) async {
+    final link =
+        _pairedLink ??
+        await FamilyDemoStore().preferences.getString(
+          FamilyCloud.linkKey(_learningProfile),
+        );
+    if (!mounted ||
+        link == null ||
+        link.isEmpty ||
+        FamilyCloud().user != _learningProfile) {
       throw StateError('No active pairing');
     }
-    await FamilyCloud().client
-        .rpc(
-          contact == null ? 'request_call_alias' : 'suggest_call_alias',
-          params: {
-            'p_link': link,
-            'p_phrase': phrase,
-            if (contact != null) ...{
-              'p_name': contact.name,
-              'p_number': contact.number,
-            },
-          },
-        )
-        .timeout(const Duration(seconds: 8));
+    return _outbox.submit(link, phrase.trim(), contact?.name, contact?.number);
   }
 
-  Future<void> _syncLearning(String link) async {
-    final cloud = FamilyCloud();
+  Future<void> _syncLearning(String link, FamilyCloud cloud) async {
     final row = await cloud.client
         .from('family_call_preferences')
-        .select('enabled,reset_id')
+        .select()
         .eq('link_id', link)
         .maybeSingle()
         .timeout(const Duration(seconds: 6));
@@ -112,6 +126,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     final prefs = FamilyDemoStore().preferences;
+    final resolved = row?['resolved_revision'] as int?;
+    final seen = 'resolved.$link';
+    if (resolved != null &&
+        (cloud.activeElderRevision ?? -1) >= resolved &&
+        await prefs.getInt(seen) != resolved &&
+        mounted) {
+      showAppFeedback(context, '家人已設定撥號稱謂');
+      await prefs.setInt(seen, resolved);
+    }
     final token = row?['reset_id'] as String?;
     final key = 'learning_reset.$link';
     if (token != null && await prefs.getString(key) != token) {
@@ -293,6 +316,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         unawaited(_liveLocation?.restore());
       }
       unawaited(_syncFamily());
+      _aliasNetwork = Connectivity().onConnectivityChanged.listen((states) {
+        if (states.any((state) => state != ConnectivityResult.none)) {
+          unawaited(_syncFamily());
+        }
+      }, onError: (Object _) {});
       _familyTimer = Timer.periodic(
         const Duration(seconds: 30),
         (_) => unawaited(_syncFamily()),
@@ -311,9 +339,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       final cloud = FamilyCloud();
       final paired = await cloud.pull().timeout(const Duration(seconds: 10));
-      if (!mounted) return;
+      if (!mounted || cloud.user != _learningProfile) return;
       if (!paired) {
         _pairedLink = null;
+        unawaited(_outbox.prune(null).catchError((Object _) {}));
         unawaited(_liveLocation?.stop());
         unawaited(_recording.cancel());
         _voice?.stop();
@@ -323,7 +352,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         final link = cloud.activeElderLink;
         if (link != null && mounted && cloud.user == _learningProfile) {
           _pairedLink = link;
-          await _syncLearning(link);
+          unawaited(
+            _outbox
+                .prune(link)
+                .then((_) => _outbox.flush(link))
+                .catchError((Object _) => false),
+          );
+          await _syncLearning(link, cloud);
+          if (mounted) _lastSync = TimeOfDay.now().format(context);
         }
       }
     } catch (_) {
@@ -369,6 +405,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ],
                 ),
               ),
+              if (_lastSync != null) Text('上次同步設定　$_lastSync'),
               Flexible(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -759,6 +796,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_widgetTaps?.cancel());
+    _aliasNetwork?.cancel();
     _familyTimer?.cancel();
     _liveLocation?.dispose();
     _reminders.dispose();
