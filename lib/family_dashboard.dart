@@ -519,9 +519,9 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
   String? feedback;
   Timer? feedbackTimer;
 
-  void showFeedback(String message, {bool fromPersonalization = false}) {
+  void showFeedback(String message) {
     feedbackTimer?.cancel();
-    if (fromPersonalization || category == 'personal') {
+    if (category == 'personal') {
       if (feedback != null) setState(() => feedback = null);
       showAppFeedback(context, message);
       return;
@@ -606,14 +606,7 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
     try {
       await action();
     } catch (_) {
-      if (mounted) {
-        showFeedback(
-          '操作未完成，請重試；若雲端已更新，請先重新載入',
-          fromPersonalization: entries.any(
-            (entry) => entry.containsKey('_requests'),
-          ),
-        );
-      }
+      if (mounted) showFeedback('操作未完成，請重試；若雲端已更新，請先重新載入');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -937,7 +930,7 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
     if (!mounted) return;
     if (suggestion != null) {
       setState(() => category = null);
-      showFeedback('已儲存草稿，發布後會自動結案', fromPersonalization: true);
+      showFeedback('已儲存草稿，發布後會自動結案');
     } else {
       showFeedback('已儲存草稿，發佈後會同步給$name');
     }
@@ -970,7 +963,7 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
         published = [...clean];
         requests = requests.where((r) => !ids.contains(r['id'])).toList();
       });
-      showFeedback('設定已發佈，等待$name同步', fromPersonalization: ids.isNotEmpty);
+      showFeedback('設定已發佈，等待$name同步');
     }
   }
 
