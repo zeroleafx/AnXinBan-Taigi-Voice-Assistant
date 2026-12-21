@@ -714,6 +714,32 @@ void main() {
     },
   );
 
+  test('alias answers act only on the current prompt and never dial', () async {
+    phone.picked = phone.contacts.first;
+    Future<AssistantOutcome> ask() async {
+      await assistant.handle('打給大漢的');
+      await tap('從通訊錄選擇');
+      return shown();
+    }
+
+    final first = await ask();
+    expect(await assistant.answerAlias(first, '不要記住還是記住'), false);
+    expect(await assistant.answerAlias(first, '打給阿明'), false);
+    expect(shown(), same(first));
+    expect(await assistant.answerAlias(first, '毋免'), true);
+    expect(shown().title, '已取消');
+    final second = await ask();
+    expect(await assistant.answerAlias(first, '記住'), false);
+    expect(await assistant.answerAlias(second, '這擺就好'), true);
+    expect(shown().title, '要打給 阿明 嗎？');
+    expect(await assistant.aliases!.labels(), isEmpty);
+    await tap('取消');
+    expect(await assistant.answerAlias(await ask(), '好，記起來。'), true);
+    expect(await assistant.aliases!.labels(), contains('大漢的'));
+    expect(shown().title, '要打給 阿明 嗎？');
+    expect(phone.dialed, isEmpty);
+  });
+
   test('a corrected call alias requires separate dial confirmation', () async {
     phone.picked = phone.contacts.first;
     await assistant.handle('打給大漢的');

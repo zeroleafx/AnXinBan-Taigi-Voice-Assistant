@@ -132,21 +132,29 @@ class TaigiVoice extends ChangeNotifier {
     if (outcome != null && words == null) {
       debugPrint('TaigiVoice: no Taiwanese for "${outcome.title}"');
     }
-    _cardRead = _say(words, ++_turn);
+    _cardRead = _say(
+      words,
+      ++_turn,
+      requireAudio: outcome?.aliasPrompt != null,
+    );
   }
 
   /// Stops what is playing, then says [words] unless a newer card came.
   /// True when it was said to the end, or there was nothing to say.
-  Future<bool> _say(String? words, int turn) async {
+  Future<bool> _say(
+    String? words,
+    int turn, {
+    bool requireAudio = false,
+  }) async {
     bool current() => !_disposed && turn == _turn;
     try {
       await player.stop();
       if (!current()) return false;
-      if (words == null) return true;
+      if (words == null) return !requireAudio;
       final wav = _recent[words] ?? await synthesizer.synthesize(words);
       if (!current()) return false;
       // Not ready yet: the card on screen says it.
-      if (wav == null) return true;
+      if (wav == null) return !requireAudio;
       _remember(words, wav);
       debugPrint('TaigiVoice: saying "$words"');
       await player.play(wav);
@@ -154,7 +162,7 @@ class TaigiVoice extends ChangeNotifier {
     } catch (error) {
       // The card on screen still says it.
       debugPrint('TaigiVoice: could not say "$words": $error');
-      return current();
+      return !requireAudio && current();
     }
   }
 

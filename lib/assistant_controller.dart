@@ -16,6 +16,45 @@ import 'voice_command.dart';
 
 enum OutcomeTone { done, info, problem }
 
+enum AliasReply { remember, once, cancel }
+
+AliasReply? parseAliasReply(String heard) =>
+    switch (normalizeTranscript(heard)) {
+      '記住' ||
+      '記住稱謂' ||
+      '記起來' ||
+      '記落來' ||
+      '幫我記住' ||
+      '好記起來' ||
+      '好記住' ||
+      '好' ||
+      '好啊' ||
+      '對' ||
+      '著' ||
+      '欲' => AliasReply.remember,
+      '只撥這次' ||
+      '只撥這一次' ||
+      '只打這次' ||
+      '只打一次' ||
+      '只打這一次' ||
+      '這次就好' ||
+      '這擺就好' ||
+      '干焦這擺' ||
+      '這擺就好矣' => AliasReply.once,
+      '取消' ||
+      '不要' ||
+      '毋愛' ||
+      '毋是' ||
+      '毋通' ||
+      '毋免' ||
+      '不用' ||
+      '不要記住' ||
+      '不用記住' ||
+      '算了' ||
+      '停止' => AliasReply.cancel,
+      _ => null,
+    };
+
 enum ButtonKind { primary, urgent, quiet }
 
 /// A step that may replace the card on screen. Null keeps the current one.
@@ -28,12 +67,14 @@ class OutcomeButton {
     required this.label,
     required this.onPressed,
     this.kind = ButtonKind.primary,
+    this.aliasReply,
   });
 
   final IconData icon;
   final String label;
   final OutcomeStep onPressed;
   final ButtonKind kind;
+  final AliasReply? aliasReply;
 }
 
 class AssistantOutcome {
@@ -217,6 +258,21 @@ class AssistantController extends ChangeNotifier {
   Future<void> press(OutcomeButton button) async {
     if (!(outcome?.buttons.contains(button) ?? false)) return;
     await _work(button.onPressed);
+  }
+
+  /// A delayed transcript must never apply to another contact or command.
+  Future<bool> answerAlias(AssistantOutcome prompt, String heard) async {
+    if (_disposed ||
+        working ||
+        prompt.aliasPrompt == null ||
+        !identical(prompt, outcome)) {
+      return false;
+    }
+    final reply = parseAliasReply(heard);
+    if (reply == null) return false;
+    final button = prompt.buttons.singleWhere((b) => b.aliasReply == reply);
+    await press(button);
+    return true;
   }
 
   void clear() {
@@ -782,6 +838,7 @@ class AssistantController extends ChangeNotifier {
         OutcomeButton(
           icon: Icons.bookmark_add_rounded,
           label: '記住稱謂',
+          aliasReply: AliasReply.remember,
           onPressed: () async {
             try {
               await aliases!.save(normalizeTranscript(name), picked);
@@ -798,11 +855,13 @@ class AssistantController extends ChangeNotifier {
         OutcomeButton(
           icon: Icons.call_rounded,
           label: '只撥這次',
+          aliasReply: AliasReply.once,
           onPressed: () => _call(picked),
         ),
         OutcomeButton(
           icon: Icons.close_rounded,
           label: '取消',
+          aliasReply: AliasReply.cancel,
           kind: ButtonKind.quiet,
           onPressed: () async => _info(Icons.close_rounded, '已取消'),
         ),

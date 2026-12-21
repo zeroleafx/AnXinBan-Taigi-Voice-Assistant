@@ -292,6 +292,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _recording.addListener(_refresh);
     _recording.addListener(_recordingChanged);
     _assistant.addListener(_refresh);
+    _assistant.addListener(_aliasChanged);
     _voice?.addListener(_refresh);
     if (_voice case final voice? when widget.voice == null) {
       unawaited(_restoreVoice(voice));
@@ -677,6 +678,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _toggleVoice() async {
+    _invalidateAlias();
     final voice = _voice;
     if (voice == null || _preparingVoice) return;
     if (voice.enabled) {
@@ -788,6 +790,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _invalidateAlias();
       unawaited(_recording.setForeground(false));
     }
   }
@@ -803,6 +806,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _recording.removeListener(_refresh);
     _recording.removeListener(_recordingChanged);
     _assistant.removeListener(_refresh);
+    _assistant.removeListener(_aliasChanged);
+    _aliasTimer?.cancel();
     _model.removeListener(_modelChanged);
     _recording.onTranscript = null;
     _voice?.removeListener(_refresh);
@@ -820,9 +825,90 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// True from pressing SOS until the person asks for speech again.
   bool _helpAsked = false;
 
+  AssistantOutcome? _aliasCard;
+  AssistantOutcome? _aliasCapture;
+  int _aliasGeneration = 0;
+  int? _captureGeneration;
+  Timer? _aliasTimer;
+  String? _aliasHint;
+
+  bool get _canAnswer =>
+      _recording.autoTranscribe && _recording.transcribe != null;
+
+  void _invalidateAlias() {
+    _aliasGeneration++;
+    _aliasTimer?.cancel();
+    if (_aliasCapture != null && _recording.isRecording) {
+      unawaited(_recording.cancel());
+    }
+  }
+
+  void _aliasChanged() {
+    final card = _assistant.outcome;
+    if (identical(card, _aliasCard)) return;
+    _invalidateAlias();
+    _aliasCard = card;
+    _aliasHint = null;
+    if (card?.aliasPrompt?.failed == false && _voice?.enabled == true) {
+      unawaited(_afterAliasSpeech(card!, _aliasGeneration));
+    }
+  }
+
+  Future<void> _afterAliasSpeech(AssistantOutcome card, int generation) async {
+    final voice = _voice!;
+    if (!await voice.cardRead ||
+        !mounted ||
+        !voice.enabled ||
+        generation != _aliasGeneration) {
+      return;
+    }
+    await _listenAlias(card);
+  }
+
+  Future<void> _listenAlias(AssistantOutcome card) async {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (!mounted ||
+        !identical(card, _assistant.outcome) ||
+        !_canAnswer ||
+        _assistant.working ||
+        _recording.busy ||
+        _recording.isRecording ||
+        (state != null && state != AppLifecycleState.resumed) ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    _voice?.stop();
+    _aliasHint = null;
+    _aliasCapture = card;
+    final generation = ++_aliasGeneration;
+    _captureGeneration = generation;
+    await _recording.toggle();
+    if (!mounted || !_recording.isRecording) return;
+    if (generation != _aliasGeneration) {
+      await _recording.cancel();
+      return;
+    }
+    _aliasTimer = Timer(const Duration(seconds: 12), () {
+      if (mounted && generation == _aliasGeneration && _recording.isRecording) {
+        _aliasHint = '時間到了，請再說一次或點選按鈕';
+        _invalidateAlias();
+      }
+    });
+  }
+
   Future<void> _onTranscript(String heard) async {
     // Something said before SOS was pressed must not replace the help card.
     if (_helpAsked) return;
+    final prompt = _aliasCapture;
+    if (prompt != null) {
+      _aliasTimer?.cancel();
+      if (_captureGeneration != _aliasGeneration) return;
+      final handled = await _assistant.answerAlias(prompt, heard);
+      if (!handled && mounted && identical(prompt, _assistant.outcome)) {
+        setState(() => _aliasHint = '沒有聽清楚，請再說一次或點選按鈕');
+      }
+      return;
+    }
     await _assistant.handle(heard);
     if (_assistant.awaitingScamAnswer) unawaited(_listenForScamAnswer());
   }
@@ -847,6 +933,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _askForHelp() {
     unawaited(HapticFeedback.heavyImpact());
     _helpAsked = true;
+    _invalidateAlias();
     unawaited(_recording.cancel());
     unawaited(_assistant.showEmergency());
   }
@@ -875,6 +962,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// Reads "沒有聽清楚" and the other recording cards aloud, once each.
   void _recordingChanged() {
     final recording = _recording;
+    if (_aliasCapture != null && !recording.busy && !recording.isRecording) {
+      _aliasTimer?.cancel();
+      _aliasCapture = null;
+      _aliasHint ??= recording.error ?? recording.speechError;
+    }
     final words = recording.isRecording || recording.recognizing
         ? null
         : taigiRecordingSpeech(
@@ -1009,9 +1101,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           : chooseMode,
                       onHelp: _assistant.working ? null : _askForHelp,
                     ),
-                    if (result != null &&
-                        result.aliasPrompt != null &&
-                        !_recording.isRecording)
+                    if (result != null && result.aliasPrompt != null)
                       Expanded(child: _aliasPanel(result))
                     else ...[
                       if (_deferred &&
@@ -1337,8 +1427,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final edit = result.buttons
         .where((b) => b.icon == Icons.edit_outlined)
         .firstOrNull;
-    VoidCallback? press(OutcomeButton action) =>
-        _assistant.working ? null : () => _assistant.press(action);
+    VoidCallback? press(OutcomeButton action) => _assistant.working
+        ? null
+        : () async {
+            _invalidateAlias();
+            _voice?.stop();
+            await _assistant.press(action);
+          };
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         child: ConstrainedBox(
@@ -1449,6 +1544,32 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
+                    if (_canAnswer) ...[
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: _recording.busy || _assistant.working
+                            ? null
+                            : _recording.isRecording
+                            ? _recording.stop
+                            : () => _listenAlias(result),
+                        icon: Icon(
+                          _recording.isRecording
+                              ? Icons.stop_circle_outlined
+                              : Icons.mic_none,
+                        ),
+                        label: Text(
+                          _recording.isRecording
+                              ? '正在聽，點一下結束'
+                              : _recording.recognizing
+                              ? '辨識中…'
+                              : '用說的',
+                        ),
+                      ),
+                      Text(
+                        _aliasHint ?? '說「記起來」、「這擺就好」或「取消」',
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                     if (prompt.failed)
                       const Text(
                         '儲存失敗，請重試或只撥這次',

@@ -7,6 +7,7 @@ import 'package:record/record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:an_xin_ban/assistant_controller.dart';
 import 'package:an_xin_ban/contact_matcher.dart';
+import 'package:an_xin_ban/call_aliases.dart';
 import 'package:an_xin_ban/emergency_store.dart';
 import 'package:an_xin_ban/home_page.dart';
 import 'package:an_xin_ban/home_screen_widget.dart';
@@ -526,6 +527,48 @@ void main() {
       expect(find.text('要下載台語朗讀模型嗎？'), findsNothing);
       await press(tester, find.byTooltip('開啟語音模式'));
       expect(find.text('要下載台語朗讀模型嗎？'), findsOneWidget);
+    });
+
+    testWidgets('alias reply waits for speech and requires dial confirmation', (
+      tester,
+    ) async {
+      voice.dispose();
+      assistant.dispose();
+      assistant = AssistantController(
+        phone,
+        store: store,
+        aliases: CallAliases.memory(),
+      );
+      voice = TaigiVoice(assistant, synthesizer, player);
+      phone.picked = daughter;
+      synthesizer.installed = true;
+      await openOn(tester, ModelNetwork.unmetered);
+      voice.setEnabled(true);
+      await assistant.handle('打給大漢的');
+      await settle(tester);
+      player.hold = true;
+      await assistant.press(
+        assistant.outcome!.buttons.firstWhere((b) => b.label == '從通訊錄選擇'),
+      );
+      await settle(tester);
+      expect(player.played.last, contains('kì khí-lâi'));
+      expect(recording.isRecording, isFalse);
+      player.finishPlaying();
+      await settle(tester);
+      expect(recording.isRecording, isTrue);
+      await tester.pump(const Duration(seconds: 13));
+      await settle(tester);
+      expect(recording.isRecording, isFalse);
+      expect(await assistant.aliases!.labels(), isEmpty);
+      await press(tester, find.text('用說的'));
+      expect(recording.isRecording, isTrue);
+      heard = '記起來';
+      player.hold = false;
+      await recording.stop();
+      await settle(tester);
+      expect(assistant.outcome!.title, '要打給 女兒 嗎？');
+      expect(phone.dialed, isEmpty);
+      expect(recording.isRecording, isFalse);
     });
 
     testWidgets('listens for the scam answer only after the question is read', (
