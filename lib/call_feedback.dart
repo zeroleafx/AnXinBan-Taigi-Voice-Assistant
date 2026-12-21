@@ -77,18 +77,18 @@ class CallFeedback {
     return (value) => base64UrlEncode(mac.convert(utf8.encode(value)).bytes);
   }
 
-  /// Rank only current candidates. Each confirmation loses half its weight
-  /// every 30 days. A single choice cannot change the original ordering.
-  Future<List<ContactEntry>> rank(
+  /// A single confirmation cannot influence a decision. Older confirmations
+  /// lose half their weight every 30 days. Missing history is not a zero vote.
+  Future<Map<ContactEntry, double>> evidence(
     String name,
     List<ContactEntry> contacts,
     DateTime now,
   ) async {
-    if (contacts.length < 2) return contacts;
+    if (contacts.length < 2) return {};
     try {
       await _pending.timeout(const Duration(milliseconds: 250));
       final raw = await _read().timeout(const Duration(milliseconds: 250));
-      if (raw == null) return contacts;
+      if (raw == null) return {};
       final data = jsonDecode(raw) as Map<String, dynamic>;
       final id = _identifier(data['key'] as String);
       final query = id('name:${normalizeTranscript(name)}');
@@ -117,15 +117,12 @@ class CallFeedback {
             (weights[id('number:${asDialed(contact.number)}')] ?? 0) - 1.0,
           ),
       ];
-      final order = List.generate(contacts.length, (i) => i);
-      order.sort((a, b) {
-        final byWeight = scores[b].compareTo(scores[a]);
-        return byWeight == 0 ? a.compareTo(b) : byWeight;
-      });
-      return [for (final i in order) contacts[i]];
+      final total = scores.reduce((a, b) => a + b);
+      if (total == 0) return {};
+      return {for (final (i, c) in contacts.indexed) c: scores[i] / total};
     } catch (_) {
       // History is optional, including when secure storage is locked.
-      return contacts;
+      return {};
     }
   }
 

@@ -6,6 +6,7 @@ import 'call_feedback.dart';
 import 'package:flutter/material.dart';
 
 import 'contact_matcher.dart';
+import 'contact_confidence.dart';
 import 'emergency_store.dart';
 import 'lunar_date.dart';
 import 'phone_actions.dart';
@@ -504,23 +505,67 @@ class AssistantController extends ChangeNotifier {
     bool correct = false,
     Future<AssistantOutcome?> Function(ContactEntry contact)? unsure,
   }) async {
+    final scores = correct ? (_attempt?.scores ?? <ContactEntry, int>{}) : null;
     Future<AssistantOutcome?> offer(
       List<ContactEntry> found, {
       ContactEntry? pinned,
     }) async {
       if (correct) {
-        final history = learningEnabled ? feedback : null;
-        if (history != null) found = await history.rank(name, found, _now());
-        if (pinned != null) found = [pinned, ...found];
-        if (usesPairedFamily && found.length > 1) {
-          final key = normalizeTranscript(name);
-          bool assigned(ContactEntry c) =>
-              familyContacts.contains(c) &&
-              c.aliases.any((alias) => normalizeTranscript(alias) == key);
-          found = [
-            ...found.where(assigned),
-            ...found.where((c) => !assigned(c)),
-          ];
+        final key = normalizeTranscript(name);
+        final candidates = [?pinned, ...found];
+        final assigned = <ContactEntry>{
+          ?pinned,
+          for (final c in found)
+            if (usesPairedFamily &&
+                familyContacts.contains(c) &&
+                c.aliases.any((a) => normalizeTranscript(a) == key))
+              c,
+        };
+        final history = learningEnabled
+            ? await feedback?.evidence(name, candidates, _now())
+            : null;
+        final confidence = {
+          for (final c in candidates)
+            c: contactConfidence(
+              key,
+              c,
+              scores?[c] ?? 0,
+              sounds: sounds,
+              confirmedAlias: assigned.isEmpty ? null : assigned.contains(c),
+              history: history?[c],
+            ),
+        };
+        final ranked = candidates.indexed.toList()
+          ..sort((a, b) {
+            final order = confidence[b.$2]!.compareTo(confidence[a.$2]!);
+            return order != 0 ? order : a.$1.compareTo(b.$1);
+          });
+        found = [for (final (_, c) in ranked) c];
+        final decision = decideCall(
+          confidence[found.first]!,
+          found.length > 1 ? confidence[found[1]] : null,
+        );
+        if (decision == CallDecision.clarify) {
+          return AssistantOutcome(
+            tone: OutcomeTone.problem,
+            icon: Icons.person_search_rounded,
+            title: '請再說一次要打給誰',
+            heard: _heard,
+            buttons: [
+              if (aliases != null) _pickInstead(name, missing: true),
+              if (requestAlias != null) _helpWithName(name),
+            ],
+          );
+        }
+        // Always preserve explicit corrections and competing homophones.
+        final ambiguous =
+            assigned.isNotEmpty ||
+            found.any(
+              (c) =>
+                  (scores?[c] ?? 0) >= 7500 && matchContacts(name, [c]).isEmpty,
+            );
+        if (decision == CallDecision.confirm && !ambiguous) {
+          found = found.take(1).toList();
         }
         _attempt?.shown = List.of(found);
       }
@@ -546,12 +591,7 @@ class AssistantController extends ChangeNotifier {
       );
     }
 
-    final saved = matchContacts(
-      name,
-      familyContacts,
-      limit: 3,
-      scores: correct ? _attempt?.scores : null,
-    );
+    final saved = matchContacts(name, familyContacts, limit: 3, scores: scores);
     ContactsAccess access;
     try {
       access = await actions.loadContacts(requestPermission: saved.isEmpty);
@@ -570,7 +610,7 @@ class AssistantController extends ChangeNotifier {
       limit: 3,
       sounds: sounds,
       includePhoneticAlternatives: true,
-      scores: correct ? _attempt?.scores : null,
+      scores: scores,
     );
     if (correct && access.granted && !usesPairedFamily) {
       final learned = await aliases?.find(
