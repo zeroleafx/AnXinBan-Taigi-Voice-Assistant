@@ -36,7 +36,7 @@ No authenticated client can insert a device link or read invitation records.
 
 ## Individual elder settings (deployed 2026-11-19)
 
-`supabase/migrations/202611190001_per_elder_settings.sql` was deployed on
+`supabase/migrations/20261119061606_per_elder_settings.sql` was deployed on
 2026-11-19 for the new family dashboard. Each pairing now owns an `elder_snapshots` row. Existing
 shared snapshots are copied to each currently paired elder with their revision
 preserved; new pairings start empty. Drafts are keyed by owner and pairing ID.
