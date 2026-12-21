@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'accessibility_controls.dart';
 import 'app_theme.dart';
 import 'family_cloud.dart';
 import 'startup_page.dart';
@@ -19,6 +20,7 @@ Future<void> main() async {
   } catch (_) {
     /* Offline local mode remains available. */
   }
+  await AccessibilityControls.restore();
   runApp(const AnXinBanApp());
 }
 
@@ -41,9 +43,24 @@ class AnXinBanApp extends StatelessWidget {
     locale: _taiwan,
     supportedLocales: const [_taiwan],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    // Large system text is honoured up to a size that still fits one screen.
-    builder: (context, child) =>
-        MediaQuery.withClampedTextScaling(maxScaleFactor: 1.2, child: child!),
+    builder: (context, child) => ValueListenableBuilder<int>(
+      valueListenable: AccessibilityControls.textStep,
+      child: child,
+      builder: (context, step, child) {
+        final data = MediaQuery.of(context);
+        final base = data.textScaler.clamp(maxScaleFactor: 1.2);
+        return MediaQuery(
+          data: data.copyWith(
+            textScaler: step == 0
+                ? base
+                : TextScaler.linear(
+                    (base.scale(16) / 16 + step * .1).clamp(.8, 1.5),
+                  ),
+          ),
+          child: child!,
+        );
+      },
+    ),
     home: home,
   );
 }

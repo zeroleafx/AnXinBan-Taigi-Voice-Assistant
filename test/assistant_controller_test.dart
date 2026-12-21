@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:an_xin_ban/assistant_controller.dart';
 import 'package:an_xin_ban/contact_matcher.dart';
@@ -1053,6 +1054,67 @@ void main() {
       expect(shown().title, '緊急聯絡人');
       expect(shown().detail, '女兒 0911-111-111');
       expect(buttons(), ['換一位', '取消緊急聯絡人']);
+    });
+
+    test(
+      'solo home is confirmed, persisted, editable and separate from family',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        assistant.dispose();
+        assistant = AssistantController(
+          phone,
+          enterHomeAddress: () async => '測試路1號',
+        );
+        await assistant.handle('帶我回家');
+        expect(buttons(), ['使用目前位置', '輸入住址', '取消']);
+        await tap('使用目前位置');
+        expect(shown().detail, home.address);
+        await tap('取消');
+        await assistant.handle('回家導航');
+        await tap('輸入住址');
+        await tap('確認');
+        expect(shown().title, '要開啟導航嗎？');
+        expect(phone.places, isEmpty);
+        await tap('取消');
+        assistant.dispose();
+        assistant = AssistantController(phone);
+        await assistant.handle('轉厝');
+        expect(shown().detail, '測試路1號');
+        await tap('確認');
+        expect(phone.places, ['測試路1號']);
+        await assistant.handle('修改住家地址');
+        await tap('使用目前位置');
+        await tap('確認');
+        expect(shown().title, '已儲存住家地址');
+        await assistant.handle('我要回家');
+        await tap('確認');
+        expect(phone.places.last, '24.08123,120.55861');
+        assistant.dispose();
+        assistant = AssistantController(phone, usesPairedFamily: true);
+        await assistant.handle('我要回家');
+        expect(shown().title, '還沒設定住家地址');
+      },
+    );
+
+    test('home needs an explicit address and a tap', () async {
+      assistant.dispose();
+      assistant = AssistantController(phone, usesPairedFamily: true)
+        ..sounds = shippedSounds;
+      assistant.familyPlaces = {'阿明家': '地址一'};
+      await assistant.handle('帶我回家');
+      expect(shown().title, '還沒設定住家地址');
+      assistant.familyPlaces = {'我家': '地址二', '厝': '地址二'};
+      await assistant.handle('導航回家');
+      expect(shown().detail, '地址二');
+      expect(phone.places, isEmpty);
+      await tap('確認');
+      expect(phone.places, ['地址二']);
+      assistant.homeAddresses.add('地址三');
+      await assistant.handle('我想回家');
+      expect(buttons(), unorderedEquals(['地址二', '地址三']));
+      await tap('地址三');
+      await tap('取消');
+      expect(phone.places, ['地址二']);
     });
 
     test('a place the family saved is found by sound', () async {

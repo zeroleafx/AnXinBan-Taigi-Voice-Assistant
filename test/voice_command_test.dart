@@ -34,6 +34,29 @@ Matcher date({required bool lunar}) =>
     isA<DateCommand>().having((c) => c.lunar, 'lunar', lunar);
 
 void main() {
+  test('accessibility commands match whole requests', () {
+    for (final e in {
+      '好 大聲一點': AccessCommand.volumeUp,
+      '太大聲了': AccessCommand.volumeDown,
+      '可以大聲一點嗎': AccessCommand.volumeUp,
+      '字太小了': AccessCommand.textUp,
+      '可不可以亮一點嗎': AccessCommand.brightnessUp,
+      '請幫我大聲一寡': AccessCommand.volumeUp,
+      '小聲一點': AccessCommand.volumeDown,
+      '螢幕太暗': AccessCommand.brightnessUp,
+      '暗一點': AccessCommand.brightnessDown,
+      '恢復亮度': AccessCommand.brightnessReset,
+      '字太小': AccessCommand.textUp,
+      '字體縮小': AccessCommand.textDown,
+      '重設字體': AccessCommand.textReset,
+      '打開放大鏡': AccessCommand.magnifier,
+    }.entries) {
+      expect(parseVoiceCommand(e.key), e.value, reason: e.key);
+    }
+    expect(parseVoiceCommand('不要打開放大鏡'), isNot(isA<AccessCommand>()));
+    expect(parseVoiceCommand('幫我轉厝'), goesTo('家'));
+    expect(parseVoiceCommand('傳簡訊給阿明說我要回家'), writes('阿明', '我要回家'));
+  });
   void expectCommand(String transcript, Matcher matcher) =>
       expect(parseVoiceCommand(transcript), matcher, reason: transcript);
 
@@ -277,6 +300,21 @@ void main() {
       );
       expect(guess(transcript), matcher, reason: transcript);
     }
+
+    test('short requests tolerate filler and sound errors without changing payloads', () {
+      expect(guess('好 大生一點'),AccessCommand.volumeUp);
+      expect(guess('字嗯太小了'),AccessCommand.textUp);
+      expect(guess('螢幕太案'),AccessCommand.brightnessUp);
+      expect(guess('打開放大境'),AccessCommand.magnifier);
+      expectGuess('好 帶我回加',goesTo('家'));
+      expectGuess('好 現在幾典',isA<TimeCommand>());
+      expectGuess('好 開手店筒',torch(on:true));
+      expectGuess('嗯 打店話給阿明',calls('阿明'));
+      for (final input in ['不要大聲一點','不要大生一點','不要打開放大境','好像有點大聲']) {
+        expect(guess(input) ?? parseVoiceCommand(input),isNot(isA<AccessCommand>()),reason:input);
+      }
+      expect(parseVoiceCommand('傳簡訊給阿明說好 大聲一點'),writes('阿明','好 大聲一點'));
+    });
 
     test('a word that sounds like a known one is read as that word', () {
       expectGuess('開手店筒', torch(on: true));

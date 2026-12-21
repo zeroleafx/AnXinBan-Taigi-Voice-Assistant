@@ -1,3 +1,5 @@
+import 'package:an_xin_ban/accessibility_controls.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -89,6 +91,7 @@ void main() {
   var heard = '';
 
   setUp(() {
+    heard = '';
     phone = FakePhone();
     store = MemoryEmergencyStore();
     assistant = AssistantController(phone, store: store);
@@ -145,6 +148,50 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }
+
+  testWidgets('font steps persist, fit a small phone, and reset', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => AccessibilityControls.textStep.value = 0);
+    await open(tester, const Size(320, 568), text: 1.6);
+    for (var i = 0; i < 3; i++) {
+      await say(tester, '字太小了');
+    }
+    expect(AccessibilityControls.textStep.value, 3);
+    AccessibilityControls.textStep.value = 0;
+    await AccessibilityControls.restore();
+    expect(AccessibilityControls.textStep.value, 3);
+    await say(tester, '字大一點');
+    expect(assistant.outcome!.title, '已經調到極限了');
+    await say(tester, '恢復字體');
+    expect(AccessibilityControls.textStep.value, 0);
+  });
+
+  testWidgets('controls handle platform responses', (tester) async {
+    const channel = MethodChannel('anxinban/controls');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => switch (call.method) {
+        'volumeUp' => 'slider',
+        'brightnessDown' => 'ok',
+        'magnifier' => 'denied',
+        _ => 'error',
+      },
+    );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await open(tester, const Size(375, 667));
+    await say(tester, '好 大聲一點');
+    expect(assistant.outcome!.title, '請滑動調整音量');
+    await say(tester, '可以大聲一點嗎');
+    expect(assistant.outcome!.title, '請滑動調整音量');
+    await say(tester, '螢幕暗一點');
+    expect(assistant.outcome!.title, '已調整螢幕亮度');
+    await say(tester, '打開放大鏡');
+    expect(assistant.outcome!.title, '請允許使用相機');
+  });
 
   // Overflow is reported as a test failure, so these also prove that every
   // state fits on one screen without scrolling.

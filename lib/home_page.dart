@@ -271,6 +271,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           onStopSharingLocation: _stopLocationFromAssistant,
           onFamilySos: _sendSosLocation,
           usesPairedFamily: widget.useFamilySettings,
+          enterHomeAddress: widget.useFamilySettings ? null : _enterHomeAddress,
         );
     _voice = widget.voice;
     if (widget.assistant == null) {
@@ -508,6 +509,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .toList();
       _assistant.familyContacts.clear();
       _assistant.familyPlaces.clear();
+      _assistant.homeAddresses.clear();
       for (final entry in entries) {
         final aliases = (entry['aliases'] ?? '')
             .split(RegExp('[,，]'))
@@ -524,6 +526,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           );
         } else if (entry['kind'] == 'place') {
           for (final alias in [entry['label']!, ...aliases]) {
+            if (homeLabels.contains(normalizeTranscript(alias))) {
+              _assistant.homeAddresses.add(entry['value']!.trim());
+            }
             _assistant.familyPlaces[normalizeTranscript(alias)] =
                 entry['value']!;
           }
@@ -1646,6 +1651,61 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<String?> _enterHomeAddress() async {
+    if (!mounted) return null;
+    var address = '';
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            24 + MediaQuery.viewInsetsOf(sheet).bottom,
+          ),
+          child: StatefulBuilder(
+            builder: (context, refresh) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '輸入住家地址',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  autofocus: true,
+                  keyboardType: TextInputType.streetAddress,
+                  style: const TextStyle(fontSize: 21),
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    hintText: '縣市、鄉鎮區、路名和門牌',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (value) => refresh(() => address = value.trim()),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: address.isEmpty
+                      ? null
+                      : () => Navigator.pop(sheet, address),
+                  child: const Text('下一步'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(sheet),
+                  child: const Text('取消'),
+                ),
+              ],
             ),
           ),
         ),

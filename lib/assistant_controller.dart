@@ -1,3 +1,6 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'accessibility_controls.dart';
 import 'scam_check.dart';
 import 'alias_outbox.dart';
 import 'call_aliases.dart';
@@ -135,6 +138,7 @@ class AssistantController extends ChangeNotifier {
     this.onFamilySos,
     this.requestAlias,
     this.usesPairedFamily = false,
+    this.enterHomeAddress,
     DateTime Function()? now,
   }) : store = store ?? MemoryEmergencyStore(),
        _now = now ?? DateTime.now;
@@ -144,6 +148,8 @@ class AssistantController extends ChangeNotifier {
   final Future<void> Function()? onStopSharingLocation;
   final Future<bool> Function(Place)? onFamilySos;
   final bool usesPairedFamily;
+  final Future<String?> Function()? enterHomeAddress;
+  static const _homeKey = 'solo.home.destination';
   final Future<bool> Function(String, ContactEntry?)? requestAlias;
   bool learningEnabled = true;
 
@@ -164,6 +170,7 @@ class AssistantController extends ChangeNotifier {
   ContactEntry? emergencyContact;
   List<ContactEntry> familyContacts = [];
   Map<String, String> familyPlaces = {};
+  final homeAddresses = <String>{};
 
   /// How characters sound, to make out a name or a word that Breeze wrote
   /// in other characters ("阿銘" for 阿明). Without it, everything has to
@@ -307,6 +314,65 @@ class AssistantController extends ChangeNotifier {
     _notify();
   }
 
+  AssistantOutcome _setupHome({required bool navigate}) {
+    if (usesPairedFamily) {
+      return _info(Icons.home_outlined, '請家人在常用地址設定住家');
+    }
+    AssistantOutcome review(String destination, String label) =>
+        _confirm('要設為住家嗎？', label, () async {
+          final prefs = await SharedPreferences.getInstance();
+          if (!await prefs.setStringList(_homeKey, [destination, label])) {
+            return _problem(Icons.home_outlined, '住家地址儲存失敗');
+          }
+          return navigate
+              ? _confirmHome(destination, label)
+              : _done(Icons.home_outlined, '已儲存住家地址', detail: label);
+        });
+    return AssistantOutcome(
+      tone: OutcomeTone.info,
+      icon: Icons.home_outlined,
+      title: '設定住家地址',
+      detail: '人在家時才選目前位置。住址只存在這支手機。',
+      heard: _heard,
+      buttons: [
+        OutcomeButton(
+          icon: Icons.my_location,
+          label: '使用目前位置',
+          onPressed: () async {
+            final result = await actions.locate();
+            if (result is! LocationFound) return _locationProblem(result);
+            final p = result.place;
+            return review('${p.latitude},${p.longitude}', p.label);
+          },
+        ),
+        if (enterHomeAddress case final enter?)
+          OutcomeButton(
+            icon: Icons.edit_outlined,
+            label: '輸入住址',
+            onPressed: () async {
+              final address = (await enter())?.trim();
+              if (address == null || address.isEmpty) return null;
+              return review(address, address);
+            },
+          ),
+        OutcomeButton(
+          icon: Icons.close,
+          label: '取消',
+          kind: ButtonKind.quiet,
+          onPressed: () async => _info(Icons.close_rounded, '已取消'),
+        ),
+      ],
+    );
+  }
+
+  AssistantOutcome _confirmHome(String destination, String label) => _confirm(
+    '要開啟導航嗎？',
+    label,
+    () async => await actions.navigate(destination)
+        ? _done(Icons.near_me_rounded, '帶你去$label')
+        : _problem(Icons.wrong_location_rounded, '打不開地圖'),
+  );
+
   Future<void> _work(OutcomeStep step, {bool fresh = false}) async {
     if (_disposed || working) return;
     working = true;
@@ -383,7 +449,34 @@ class AssistantController extends ChangeNotifier {
     bool guessed = false,
   }) async {
     if (command case NavigateCommand(:final place) when !confirmed) {
-      final matches = _familyPlaceMatches(normalizeTranscript(place));
+      final destination = normalizeTranscript(place);
+      final home = homeLabels.contains(destination);
+      if (home && !usesPairedFamily) {
+        final saved = (await SharedPreferences.getInstance()).getStringList(
+          _homeKey,
+        );
+        if (saved == null || saved.length != 2 || saved.first.trim().isEmpty) {
+          return _setupHome(navigate: true);
+        }
+        return _confirmHome(saved.first, saved.last);
+      }
+      final matches = home
+          ? {
+              for (final address in {
+                ...homeAddresses,
+                for (final entry in familyPlaces.entries)
+                  if (homeLabels.contains(entry.key)) entry.value.trim(),
+              })
+                if (address.isNotEmpty) address: address,
+            }
+          : _familyPlaceMatches(destination);
+      if (home && matches.isEmpty) {
+        return _problem(
+          Icons.home_outlined,
+          '還沒設定住家地址',
+          detail: '請在家人端的常用地址新增「家」並發布',
+        );
+      }
       if (matches.length == 1) {
         command = NavigateCommand(matches.values.single);
       } else if (matches.length > 1) {
@@ -453,6 +546,27 @@ class AssistantController extends ChangeNotifier {
       );
     }
     switch (command) {
+      case SetHomeCommand():
+        return _setupHome(navigate: false);
+      case AccessCommand():
+        final (icon, title) = switch (command) {
+          AccessCommand.volumeUp => (Icons.volume_up, '已調整媒體音量'),
+          AccessCommand.volumeDown => (Icons.volume_down, '已調整媒體音量'),
+          AccessCommand.brightnessUp ||
+          AccessCommand.brightnessDown => (Icons.brightness_6, '已調整螢幕亮度'),
+          AccessCommand.brightnessReset => (Icons.brightness_auto, '已恢復螢幕亮度'),
+          AccessCommand.textUp => (Icons.text_increase, '文字已放大'),
+          AccessCommand.textDown => (Icons.text_decrease, '文字已縮小'),
+          AccessCommand.textReset => (Icons.text_fields, '已恢復文字大小'),
+          AccessCommand.magnifier => (Icons.zoom_in, '已開啟放大鏡'),
+        };
+        return switch (await AccessibilityControls.run(command)) {
+          'ok' => _done(icon, title),
+          'slider' => _info(icon, '請滑動調整音量'),
+          'limit' => _info(icon, '已經調到極限了'),
+          'denied' => _problem(icon, '請允許使用相機', detail: '請在手機設定開啟安心 BAN 的相機權限'),
+          _ => _problem(icon, '目前無法使用這項功能'),
+        };
       case OpenAppCommand(:final app):
         return await actions.openApp(app)
             ? _done(_appIcon(app), _words('已打開', app.label))
