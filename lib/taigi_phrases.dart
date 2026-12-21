@@ -20,6 +20,9 @@ const locationSharingStarted = 'Í-keng hun-hióng lí ê ūi-tì ah';
 /// The words to say for [outcome], or null when there is nothing to say.
 String? taigiSpeech(AssistantOutcome outcome) {
   if (outcome.aliasPrompt case final prompt?) {
+    if (prompt.identify) {
+      return 'Lí beh chhōe ê sī chit ūi bô? Chhiánn kóng tio̍h, ia̍h-sī chhú-siau.';
+    }
     // 欲共這个稱呼記起來無？請講「記起來」、「這擺就好」，抑是「取消」。
     return prompt.failed
         ? 'Bô kì khí-lâi. Chhiánn koh chhì chi̍t pái.'

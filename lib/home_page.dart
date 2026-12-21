@@ -1449,10 +1449,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            '要記住這個稱謂嗎？',
-                            style: TextStyle(
+                            prompt.identify ? '你說的是這位嗎？' : '要記住這個稱謂嗎？',
+                            style: const TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.w800,
                             ),
@@ -1566,7 +1566,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ),
                       ),
                       Text(
-                        _aliasHint ?? '說「記起來」、「這擺就好」或「取消」',
+                        _aliasHint ??
+                            (prompt.identify
+                                ? '說「對」或「取消」'
+                                : '說「記起來」、「這擺就好」或「取消」'),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -1600,13 +1603,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       child: Text(actions[1].label),
                     ),
                     const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: press(actions[2]),
-                      child: Text(
-                        actions[2].label,
-                        style: const TextStyle(fontSize: 18),
+                    for (final action in actions.skip(2))
+                      TextButton(
+                        onPressed: press(action),
+                        child: Text(
+                          action.label,
+                          style: const TextStyle(fontSize: 18),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),

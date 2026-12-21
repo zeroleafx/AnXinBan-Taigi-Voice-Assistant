@@ -80,3 +80,52 @@ double _similarity(String a, String b) {
   }
   return 1 - row.last / max(x.length, y.length);
 }
+
+/// Returns the actual choices offered by the call screen. An empty result
+/// asks for clarification, a singleton still requires dial confirmation.
+List<ContactEntry> confidenceChoices(
+  String key,
+  List<ContactEntry> candidates,
+  Map<ContactEntry, int> scores, {
+  Set<ContactEntry> assigned = const {},
+  Map<ContactEntry, double>? history,
+  SoundTable? sounds,
+}) {
+  if (candidates.isEmpty) return const [];
+  final confidence = {
+    for (final c in candidates)
+      c: contactConfidence(
+        key,
+        c,
+        scores[c] ?? 0,
+        sounds: sounds,
+        confirmedAlias: assigned.isEmpty ? null : assigned.contains(c),
+        history: history?[c],
+      ),
+  };
+  final ranked = candidates.indexed.toList()
+    ..sort((a, b) {
+      final order = confidence[b.$2]!.compareTo(confidence[a.$2]!);
+      return order != 0 ? order : a.$1.compareTo(b.$1);
+    });
+  var found = [for (final (_, c) in ranked) c];
+  // The caller asks for identity before offering to remember a title.
+  // A previous selection alone must not eliminate other surname matches.
+  if (assigned.isEmpty && needsTitleCheck(key, candidates)) return found;
+  final decision = decideCall(
+    confidence[found.first]!,
+    found.length > 1 ? confidence[found[1]] : null,
+  );
+  if (decision == CallDecision.clarify) return const [];
+  // Always preserve explicit corrections and competing homophones.
+  final ambiguous =
+      assigned.isNotEmpty ||
+      found.any(
+        (c) => (scores[c] ?? 0) >= 7500 && matchContacts(key, [c]).isEmpty,
+      );
+  if (decision == CallDecision.confirm && !ambiguous) {
+    found = found.take(1).toList();
+  }
+
+  return found;
+}

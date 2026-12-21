@@ -571,6 +571,42 @@ void main() {
       expect(recording.isRecording, isFalse);
     });
 
+    testWidgets(
+      'spoken identity starts a separate alias turn before confirmation',
+      (tester) async {
+        voice.dispose();
+        assistant.dispose();
+        assistant = AssistantController(
+          phone,
+          store: store,
+          aliases: CallAliases.memory(),
+        );
+        voice = TaigiVoice(assistant, synthesizer, player);
+        phone.contacts = const [
+          ContactEntry(name: '張志豪', numbers: ['0911']),
+        ];
+        synthesizer.installed = true;
+        await openOn(tester, ModelNetwork.unmetered);
+        voice.setEnabled(true);
+        await say(tester, '打給張先生');
+        await settle(tester);
+        expect(find.text('你說的是這位嗎？'), findsOneWidget);
+        expect(recording.isRecording, isTrue);
+        heard = '對';
+        await recording.stop();
+        await settle(tester);
+        expect(await assistant.aliases!.labels(), isEmpty);
+        expect(find.text('要記住這個稱謂嗎？'), findsOneWidget);
+        expect(recording.isRecording, isTrue);
+        heard = '記起來';
+        await recording.stop();
+        await settle(tester);
+        expect(assistant.outcome!.title, '要打給 張志豪 嗎？');
+        expect(phone.dialed, isEmpty);
+        expect(recording.isRecording, isFalse);
+      },
+    );
+
     testWidgets('listens for the scam answer only after the question is read', (
       tester,
     ) async {

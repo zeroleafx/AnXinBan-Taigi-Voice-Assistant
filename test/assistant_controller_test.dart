@@ -740,6 +740,74 @@ void main() {
     expect(phone.dialed, isEmpty);
   });
 
+  group('surname and title', () {
+    const zhang = ContactEntry(name: '張志豪', numbers: ['0911']);
+    setUp(() {
+      phone.contacts = [zhang];
+    });
+    test('identity, saving and dialing are separate decisions', () async {
+      await assistant.handle('打給張先生');
+      final identity = shown();
+      expect(identity.aliasPrompt?.identify, true);
+      expect(await assistant.answerAlias(identity, '記住'), false);
+      expect(await assistant.answerAlias(identity, '對'), true);
+      expect(await assistant.aliases!.labels(), isEmpty);
+      expect(await assistant.answerAlias(identity, '對'), false);
+      await assistant.answerAlias(shown(), '記起來');
+      expect(shown().title, '要打給 張志豪 嗎？');
+      await tap('取消');
+      await assistant.handle('打給張先生');
+      expect(shown().title, '要打給 張志豪 嗎？');
+      expect(phone.dialed, isEmpty);
+    });
+    test('cancelling or calling once does not save the title', () async {
+      await assistant.handle('打給張醫生');
+      expect(await assistant.answerAlias(shown(), '毋是'), true);
+      expect(shown().title, '已取消');
+      await assistant.handle('打給張醫生');
+      await tap('對，是這位');
+      await tap('只撥這次');
+      expect(await assistant.aliases!.labels(), isEmpty);
+      expect(phone.dialed, isEmpty);
+    });
+    test(
+      'multiple surnames require selection and only saved target is reused',
+      () async {
+        phone.contacts = [
+          zhang,
+          const ContactEntry(name: '張雅婷', numbers: ['0912']),
+          const ContactEntry(name: '林張明', numbers: ['0913']),
+        ];
+        await assistant.handle('打給張先生');
+        expect(shown().choices.length, 2);
+        await assistant.choose(shown().choices.last);
+        await tap('記住稱謂');
+        await assistant.handle('打給張先生');
+        expect(shown().title, '要打給 張雅婷 嗎？');
+        expect(phone.dialed, isEmpty);
+      },
+    );
+    test('paired elders can suggest but do not save locally', () async {
+      var sent = 0;
+      final paired = AssistantController(
+        phone,
+        aliases: CallAliases.memory(),
+        usesPairedFamily: true,
+        requestAlias: (name, c) async {
+          sent++;
+          return true;
+        },
+      );
+      addTearDown(paired.dispose);
+      await paired.handle('打給張先生');
+      await paired.answerAlias(paired.outcome!, '著');
+      expect(paired.outcome!.buttons.map((b) => b.label), contains('請家人記住'));
+      expect(await paired.aliases!.labels(), isEmpty);
+      expect(sent, 0);
+      expect(phone.dialed, isEmpty);
+    });
+  });
+
   test('a corrected call alias requires separate dial confirmation', () async {
     phone.picked = phone.contacts.first;
     await assistant.handle('打給大漢的');

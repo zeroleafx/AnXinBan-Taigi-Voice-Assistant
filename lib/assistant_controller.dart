@@ -16,7 +16,7 @@ import 'voice_command.dart';
 
 enum OutcomeTone { done, info, problem }
 
-enum AliasReply { remember, once, cancel }
+enum AliasReply { identify, remember, once, cancel }
 
 AliasReply? parseAliasReply(String heard) =>
     switch (normalizeTranscript(heard)) {
@@ -107,7 +107,8 @@ class AssistantOutcome {
 
   /// Show what can be said, after a request that was not understood.
   final bool showExamples;
-  final ({String name, ContactEntry contact, bool failed})? aliasPrompt;
+  final ({String name, ContactEntry contact, bool failed, bool identify})?
+  aliasPrompt;
 }
 
 /// Turns what was heard into a phone action and keeps the result for the UI.
@@ -268,7 +269,21 @@ class AssistantController extends ChangeNotifier {
         !identical(prompt, outcome)) {
       return false;
     }
-    final reply = parseAliasReply(heard);
+    final reply = prompt.aliasPrompt!.identify
+        ? switch (normalizeTranscript(heard)) {
+            '對' ||
+            '對啊' ||
+            '著' ||
+            '是' ||
+            '是的' ||
+            '是伊' ||
+            '就是他' ||
+            '就是她' ||
+            '就是伊' => AliasReply.identify,
+            '不是' || '毋是' || '毋愛' || '取消' || '不要' => AliasReply.cancel,
+            _ => null,
+          }
+        : parseAliasReply(heard);
     if (reply == null) return false;
     final button = prompt.buttons.singleWhere((b) => b.aliasReply == reply);
     await press(button);
@@ -566,6 +581,7 @@ class AssistantController extends ChangeNotifier {
       List<ContactEntry> found, {
       ContactEntry? pinned,
     }) async {
+      var checkTitle = false;
       if (correct) {
         final key = normalizeTranscript(name);
         final candidates = [?pinned, ...found];
@@ -580,28 +596,19 @@ class AssistantController extends ChangeNotifier {
         final history = learningEnabled
             ? await feedback?.evidence(name, candidates, _now())
             : null;
-        final confidence = {
-          for (final c in candidates)
-            c: contactConfidence(
-              key,
-              c,
-              scores?[c] ?? 0,
-              sounds: sounds,
-              confirmedAlias: assigned.isEmpty ? null : assigned.contains(c),
-              history: history?[c],
-            ),
-        };
-        final ranked = candidates.indexed.toList()
-          ..sort((a, b) {
-            final order = confidence[b.$2]!.compareTo(confidence[a.$2]!);
-            return order != 0 ? order : a.$1.compareTo(b.$1);
-          });
-        found = [for (final (_, c) in ranked) c];
-        final decision = decideCall(
-          confidence[found.first]!,
-          found.length > 1 ? confidence[found[1]] : null,
+        checkTitle =
+            pinned == null &&
+            assigned.isEmpty &&
+            needsTitleCheck(key, candidates);
+        found = confidenceChoices(
+          key,
+          candidates,
+          scores!,
+          assigned: assigned,
+          history: history,
+          sounds: sounds,
         );
-        if (decision == CallDecision.clarify) {
+        if (found.isEmpty) {
           return AssistantOutcome(
             tone: OutcomeTone.problem,
             icon: Icons.person_search_rounded,
@@ -613,19 +620,10 @@ class AssistantController extends ChangeNotifier {
             ],
           );
         }
-        // Always preserve explicit corrections and competing homophones.
-        final ambiguous =
-            assigned.isNotEmpty ||
-            found.any(
-              (c) =>
-                  (scores?[c] ?? 0) >= 7500 && matchContacts(name, [c]).isEmpty,
-            );
-        if (decision == CallDecision.confirm && !ambiguous) {
-          found = found.take(1).toList();
-        }
         _attempt?.shown = List.of(found);
       }
       if (found.length == 1) {
+        if (checkTitle) return _identifyTitle(name, found.single);
         final asWritten = matchContacts(name, found).isNotEmpty;
         return (asWritten ? then : unsure ?? then)(found.single);
       }
@@ -640,14 +638,22 @@ class AssistantController extends ChangeNotifier {
           if (correct && requestAlias != null) _helpWithName(name),
         ],
         choices: found,
-        onChoice: correct && requestAlias != null
+        onChoice: checkTitle
+            ? (contact) => _afterIdentification(name, contact)
+            : correct && requestAlias != null
             ? (contact) =>
                   _call(contact, suggestion: _suggestContact(name, contact))
             : then,
       );
     }
 
-    final saved = matchContacts(name, familyContacts, limit: 3, scores: scores);
+    final saved = matchContacts(
+      name,
+      familyContacts,
+      limit: 3,
+      scores: scores,
+      checkTitles: correct,
+    );
     ContactsAccess access;
     try {
       access = await actions.loadContacts(requestPermission: saved.isEmpty);
@@ -666,6 +672,7 @@ class AssistantController extends ChangeNotifier {
       limit: 3,
       sounds: sounds,
       includePhoneticAlternatives: true,
+      checkTitles: correct,
       scores: scores,
     );
     if (correct && access.granted && !usesPairedFamily) {
@@ -677,7 +684,13 @@ class AssistantController extends ChangeNotifier {
         final others = matches.where(
           (c) => asDialed(c.number) != asDialed(learned.number),
         );
-        return offer(others.take(2).toList(), pinned: learned);
+        final alternatives = others.take(2).toList();
+        return offer(
+          needsTitleCheck(normalizeTranscript(name), alternatives)
+              ? []
+              : alternatives,
+          pinned: learned,
+        );
       }
     }
     if (matches.isNotEmpty) return offer(matches);
@@ -789,6 +802,51 @@ class AssistantController extends ChangeNotifier {
         ),
       );
 
+  AssistantOutcome _identifyTitle(String name, ContactEntry contact) =>
+      AssistantOutcome(
+        tone: OutcomeTone.info,
+        icon: Icons.person_search_rounded,
+        heard: _heard,
+        title: '你說的「$name」是 ${contact.name} 嗎？',
+        detail: contact.number,
+        aliasPrompt: (
+          name: name,
+          contact: contact,
+          failed: false,
+          identify: true,
+        ),
+        buttons: [
+          OutcomeButton(
+            icon: Icons.check_rounded,
+            label: '對，是這位',
+            aliasReply: AliasReply.identify,
+            onPressed: () => _afterIdentification(name, contact),
+          ),
+          _pickInstead(name),
+          if (requestAlias != null) _helpWithName(name),
+          OutcomeButton(
+            icon: Icons.close_rounded,
+            label: '取消',
+            aliasReply: AliasReply.cancel,
+            onPressed: () async => _info(Icons.close_rounded, '已取消'),
+          ),
+        ],
+      );
+
+  Future<AssistantOutcome?> _afterIdentification(
+    String name,
+    ContactEntry picked,
+  ) async {
+    _attempt?.manual = true;
+    if (usesPairedFamily || aliases == null) {
+      return _call(
+        picked,
+        suggestion: requestAlias == null ? null : _suggestContact(name, picked),
+      );
+    }
+    return _askAlias(name, picked);
+  }
+
   OutcomeButton _pickInstead(String name, {bool missing = false}) =>
       OutcomeButton(
         icon: Icons.contacts_rounded,
@@ -797,16 +855,7 @@ class AssistantController extends ChangeNotifier {
         onPressed: () async {
           final picked = await actions.pickContact();
           if (picked == null || picked.numbers.isEmpty) return null;
-          _attempt?.manual = true;
-          if (usesPairedFamily) {
-            return _call(
-              picked,
-              suggestion: requestAlias == null
-                  ? null
-                  : _suggestContact(name, picked),
-            );
-          }
-          return _askAlias(name, picked);
+          return _afterIdentification(name, picked);
         },
       );
 
@@ -818,7 +867,12 @@ class AssistantController extends ChangeNotifier {
     return AssistantOutcome(
       tone: OutcomeTone.info,
       icon: Icons.person_add_rounded,
-      aliasPrompt: (name: name, contact: picked, failed: failed),
+      aliasPrompt: (
+        name: name,
+        contact: picked,
+        failed: failed,
+        identify: false,
+      ),
       title: failed ? '儲存失敗，請重試或只撥這次' : '以後說「$name」就找 ${picked.name} 嗎？',
       detail: picked.number,
       heard: _heard,
