@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:math';
 
+class AliasQueueFull implements Exception {
+  const AliasQueueFull();
+}
+
 /// One encrypted queue per account. The caller supplies the storage and RPC.
 /// Persist before transmission, and remove only after an acknowledgement.
 class AliasOutbox {
@@ -31,7 +35,8 @@ class AliasOutbox {
     String? name,
     String? number,
   ) async {
-    if (phrase.trim().isEmpty ||
+    if ((name == null) != (number == null) ||
+        phrase.trim().isEmpty ||
         phrase.runes.length > 40 ||
         (name != null && (name.trim().isEmpty || name.runes.length > 120)) ||
         (number != null &&
@@ -47,7 +52,7 @@ class AliasOutbox {
         }
         break;
       }
-      if (items.length >= 30) throw StateError('Alias queue full');
+      if (items.length >= 30) throw const AliasQueueFull();
       final random = Random.secure();
       final token = List.generate(
         16,

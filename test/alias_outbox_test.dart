@@ -50,4 +50,66 @@ void main() {
     await queue.prune('b');
     expect(raw, null);
   });
+
+  test('lost acknowledgement retries the same receipt after restart', () async {
+    String? raw;
+    final receipts = <String>{};
+    var attempts = 0;
+    AliasOutbox open() => AliasOutbox(
+      () async => raw,
+      (v) async {
+        raw = v;
+      },
+      (row) async {
+        attempts++;
+        if (receipts.add(row['p_delivery'] as String)) {
+          throw StateError('ack lost');
+        }
+      },
+    );
+    expect(await open().submit('a', '大漢的', null, null), false);
+    expect(raw != null, true);
+    expect(await open().flush('a'), true);
+    expect(receipts.length, 1);
+    expect(attempts, 2);
+    expect(raw, null);
+  });
+  test(
+    'capacity preserves pending items and allows duplicate retries',
+    () async {
+      String? raw;
+      var online = false;
+      final sent = <String>[];
+      final queue = AliasOutbox(
+        () async => raw,
+        (v) async {
+          raw = v;
+        },
+        (row) async {
+          if (!online) throw StateError('offline');
+          sent.add(row['p_phrase'] as String);
+        },
+      );
+      for (var i = 0; i < 30; i++) {
+        await queue.submit('a', '稱謂$i', null, null);
+      }
+      final full = raw;
+      var rejected = false;
+      try {
+        await queue.submit('a', '新稱謂', null, null);
+      } on AliasQueueFull {
+        rejected = true;
+      }
+      expect(rejected, true);
+      expect(raw, full);
+      expect(await queue.submit('a', '稱謂0', null, null), false);
+      expect(raw, full);
+      online = true;
+      expect(await queue.flush('a'), true);
+      expect(sent.length, 30);
+      expect(await queue.submit('a', '新稱謂', null, null), true);
+      expect(sent.last, '新稱謂');
+      expect(raw, null);
+    },
+  );
 }

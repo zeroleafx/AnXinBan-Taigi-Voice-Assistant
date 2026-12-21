@@ -1,4 +1,5 @@
 import 'scam_check.dart';
+import 'alias_outbox.dart';
 import 'call_aliases.dart';
 import 'call_feedback.dart';
 
@@ -629,6 +630,12 @@ class AssistantController extends ChangeNotifier {
           return _done(Icons.schedule, '已暫存，連線後會自動重送');
         }
         return _done(Icons.check_rounded, '已請家人協助');
+      } on AliasQueueFull {
+        return _problem(
+          Icons.storage_rounded,
+          '暫存已滿，這次沒有送出',
+          detail: '請等先前的請求送出後，再試一次',
+        );
       } catch (_) {
         return _problem(
           Icons.cloud_off_outlined,
@@ -659,6 +666,12 @@ class AssistantController extends ChangeNotifier {
                   return await _call(
                     contact,
                     status: sent ? '已送給家人確認' : '已暫存，連線後會自動重送',
+                  );
+                } on AliasQueueFull {
+                  return _call(
+                    contact,
+                    status: '暫存已滿，這次沒有送出。請稍後再試',
+                    suggestion: _suggestContact(name, contact),
                   );
                 } catch (_) {
                   return _call(
