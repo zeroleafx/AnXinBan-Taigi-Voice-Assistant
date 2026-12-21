@@ -123,11 +123,11 @@ const _written = 'ài chhi̍h sàng-chhut';
 
 /// Card titles that never change.
 const _fixed = {
-  '設定住家地址':'Chhiánn siat tēng chhù ê tē chí',
-  '要設為住家嗎？':'Chit ūi sī lí ê chhù bô',
-  '已儲存住家地址':'Í keng kì lo̍h chhù ê tē chí ah',
-  '住家地址儲存失敗':'Chhù ê tē chí bōe kì lo̍h lâi',
-  '請家人在常用地址設定住家':'Chhiánn ka jîn siat tēng chhù ê tē chí',
+  '設定住家地址': 'Chhiánn siat tēng chhù ê tē chí',
+  '要設為住家嗎？': 'Chit ūi sī lí ê chhù bô',
+  '已儲存住家地址': 'Í keng kì lo̍h chhù ê tē chí ah',
+  '住家地址儲存失敗': 'Chhù ê tē chí bōe kì lo̍h lâi',
+  '請家人在常用地址設定住家': 'Chhiánn ka jîn siat tēng chhù ê tē chí',
   '還沒設定住家地址': 'Iáu bōe siat tēng chhù ê tē chí',
   '已調整媒體音量': 'Im liōng í keng tiâu hó ah',
   '已調整螢幕亮度': 'Pîn bō͘ í keng tiâu hó ah',
