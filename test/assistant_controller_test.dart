@@ -70,8 +70,21 @@ void main() {
         (button) => button.label == '通知家人我的位置',
       ),
     );
+    expect(sos, isNull);
+    expect(paired.outcome!.title, '要通知家人嗎？');
+    await paired.press(
+      paired.outcome!.buttons.firstWhere((b) => b.label == '取消'),
+    );
+    expect(sos, isNull);
+    await paired.showEmergency();
+    await paired.press(
+      paired.outcome!.buttons.firstWhere((b) => b.label == '通知家人我的位置'),
+    );
+    await paired.press(
+      paired.outcome!.buttons.firstWhere((b) => b.label == '確認'),
+    );
     expect(sos, isNotNull);
-    expect(paired.outcome!.title, '求助位置已傳到家人端');
+    expect(paired.outcome!.title, '已送出位置通知');
     expect(phone.texts, isEmpty);
     expect(phone.lineShares, isEmpty);
   });

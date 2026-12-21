@@ -1,3 +1,5 @@
+import 'privacy_page.dart';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'alias_outbox.dart';
@@ -143,7 +145,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await prefs.setString(key, token);
     }
     final enabled = row?['enabled'] as bool? ?? true;
-    if (_assistant.learningEnabled != enabled ||
+    if ((_assistant.learningPermitted &&
+            _assistant.learningEnabled != enabled) ||
         await prefs.getInt(_enabledKey) != (enabled ? 1 : 0)) {
       await prefs.setInt(_enabledKey, enabled ? 1 : 0);
       if (enabled) {
@@ -206,7 +209,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         builder: (_) => StatefulBuilder(
           builder: (context, setDialogState) => ConfirmationDialog(
             title: '共享即時位置？',
-            description: '已配對的家人可以查看你的位置。手機鎖定後仍可更新，你可以隨時停止。',
+            description:
+                '安心 BAN 會持續將你的位置傳到 Supabase，供配對家人查看。切到背景或鎖定螢幕時也會更新。點上方定位圖示可停止。',
             icon: Icons.share_location_outlined,
             options: Padding(
               padding: const EdgeInsets.only(top: 16),
@@ -267,12 +271,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           editAlias: widget.useFamilySettings ? null : _editAlias,
           requestAlias: widget.useFamilySettings ? _requestAlias : null,
           feedback: CallFeedback.device(profile),
-          onShareLocation: _shareLocationFromAssistant,
+          onShareLocation: widget.useFamilySettings
+              ? _shareLocationFromAssistant
+              : null,
           onStopSharingLocation: _stopLocationFromAssistant,
-          onFamilySos: _sendSosLocation,
+          onFamilySos: widget.useFamilySettings ? _sendSosLocation : null,
           usesPairedFamily: widget.useFamilySettings,
           enterHomeAddress: widget.useFamilySettings ? null : _enterHomeAddress,
         );
+    if (widget.assistant == null) {
+      _applyConsent();
+      allowLearning.addListener(_applyConsent);
+    }
     _voice = widget.voice;
     if (widget.assistant == null) {
       // Until the table is read, names must match as written.
@@ -800,8 +810,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  void _applyConsent() {
+    _assistant.learningPermitted = allowLearning.value;
+  }
+
   @override
   void dispose() {
+    allowLearning.removeListener(_applyConsent);
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_widgetTaps?.cancel());
     _aliasNetwork?.cancel();
@@ -1003,7 +1018,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const WelcomePage()),
+      MaterialPageRoute<void>(
+        builder: (_) => FamilyCloud.available || widget.assistant != null
+            ? const WelcomePage()
+            : const PrivacyStart(),
+      ),
       (_) => false,
     );
   }
@@ -1041,7 +1060,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: _TopBar(
+                  privacy: PrivacyButton(
+                    role: widget.useFamilySettings
+                        ? PrivacyRole.elder
+                        : PrivacyRole.standalone,
+                    location: _liveLocation,
+                    feedback: _assistant.feedback,
+                    enabled: !_busy && !_recording.isRecording,
+                  ),
                   locationActive: _liveLocation?.needsStop ?? false,
+                  transmitting: _liveLocation?.active ?? false,
                   onLocation: _liveLocation == null || _liveLocation!.busy
                       ? null
                       : _toggleLocation,
@@ -1103,7 +1131,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 return Column(
                   children: [
                     _TopBar(
+                      privacy: PrivacyButton(
+                        role: widget.useFamilySettings
+                            ? PrivacyRole.elder
+                            : PrivacyRole.standalone,
+                        location: _liveLocation,
+                        feedback: _assistant.feedback,
+                        enabled: !_busy && !_recording.isRecording,
+                      ),
                       locationActive: _liveLocation?.needsStop ?? false,
+                      transmitting: _liveLocation?.active ?? false,
                       onLocation: _liveLocation == null || _liveLocation!.busy
                           ? null
                           : _toggleLocation,
@@ -1333,7 +1370,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         tone: OutcomeTone.info,
         icon: Icons.add_to_home_screen_rounded,
         title: offer.again ? '桌面的小工具不見了，可以再放一個' : '可以在桌面放快速小工具',
-        detail: '點一下就能說話，也能馬上求救。$howTo',
+        detail: '點一下就能說話，也能開啟求助選單。$howTo',
         children: [
           _CardButton(
             icon: Icons.check_rounded,
@@ -1348,7 +1385,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       tone: OutcomeTone.info,
       icon: Icons.add_to_home_screen_rounded,
       title: offer.again ? '桌面的小工具不見了，要再放一個嗎？' : '要在桌面放快速小工具嗎？',
-      detail: '在桌面點一下就能說話，也能馬上求救',
+      detail: '在桌面點一下就能說話，也能開啟求助選單',
       children: [
         _CardButton(
           icon: Icons.add_to_home_screen_rounded,
@@ -1837,7 +1874,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       final labels = await store.labels();
       if (!mounted) return;
-      final choice = await showModalBottomSheet<(String?, bool)>(
+      final choice = await showModalBottomSheet<(String, bool)>(
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
@@ -1966,33 +2003,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                  if (_assistant.feedback != null) ...[
-                    const Divider(height: 36, color: Color(0xffdce8de)),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(
-                        Icons.history_rounded,
-                        color: AppColors.leaf,
-                        size: 28,
-                      ),
-                      title: const Text(
-                        '清除排序學習紀錄',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      subtitle: const Text(
-                        '重設推薦順序，保留已記住的稱謂',
-                        style: TextStyle(
-                          fontSize: 15,
-                          color: Color(0xff506259),
-                        ),
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => Navigator.pop(sheet, (null, true)),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -2005,27 +2015,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialog) => ConfirmationDialog(
-            icon: old == null
-                ? Icons.history_rounded
-                : Icons.delete_outline_rounded,
-            title: old == null ? '清除排序學習紀錄？' : '刪除稱謂「$old」？',
-            description: old == null
-                ? '清除這個帳號在本機的撥號偏好，保留已記住的稱謂。清除後無法復原。'
-                : '移除「$old」與「${labels[old]}」的對應。通訊錄和排序紀錄會保留。',
+            icon: Icons.delete_outline_rounded,
+            title: '刪除稱謂「$old」？',
+            description: '移除「$old」與「${labels[old]}」的對應。通訊錄和排序紀錄會保留。',
           ),
         );
         if (!mounted || confirmed != true) return;
-        if (old == null) {
-          await _assistant.feedback!.clear();
-        } else {
-          await store.remove(old);
-        }
+        await store.remove(old);
         if (mounted) {
-          showAppFeedback(context, old == null ? '已清除排序學習紀錄' : '已刪除稱謂「$old」');
+          showAppFeedback(context, '已刪除稱謂「$old」');
         }
         return;
       }
-      if (old == null) return;
       final edited = await _editAlias(old);
       if (!mounted || edited == null) return;
       final next = normalizeTranscript(edited);
@@ -2051,16 +2052,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 }
 
 class _TopBar extends StatelessWidget {
+  final Widget privacy;
   const _TopBar({
+    required this.privacy,
     required this.onHelp,
     this.onReminders,
     this.onChooseMode,
     this.onManageAliases,
     this.onLocation,
     this.locationActive = false,
+    this.transmitting = false,
   });
   final VoidCallback? onLocation;
   final bool locationActive;
+  final bool transmitting;
   final VoidCallback? onChooseMode;
   final VoidCallback? onManageAliases;
   final VoidCallback? onReminders;
@@ -2074,23 +2079,23 @@ class _TopBar extends StatelessWidget {
     child: Row(
       children: [
         Container(
-          width: 42,
-          height: 42,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
             color: AppColors.celadon,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: const Icon(Icons.spa_rounded, color: AppColors.leaf),
+          child: privacy,
         ),
         const SizedBox(width: 10),
         // The name gives way on narrow screens; the help button never does.
-        const Expanded(
+        Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              '安心BAN',
-              style: TextStyle(
+              locationActive ? (transmitting ? '位置共享中' : '待確認停止') : '安心BAN',
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 color: AppColors.ink,
@@ -2137,9 +2142,9 @@ class _TopBar extends StatelessWidget {
             minimumSize: const Size(0, 44),
             padding: const EdgeInsets.symmetric(horizontal: 14),
           ),
-          icon: const Icon(Icons.sos_rounded, size: 26),
+          icon: const Icon(Icons.phone_in_talk_rounded, size: 24),
           label: const Text(
-            '求救',
+            '求助',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
         ),

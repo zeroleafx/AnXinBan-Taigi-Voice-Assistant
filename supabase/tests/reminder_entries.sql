@@ -1,4 +1,4 @@
--- Run after 202611190003_reminder_entries.sql. All test data is rolled back.
+-- Run after 20261119081121_reminder_entries.sql. All test data is rolled back.
 begin;
 do $$
 declare

@@ -1,3 +1,5 @@
+import 'privacy_page.dart';
+
 import 'package:flutter/material.dart';
 
 import 'app_feedback.dart';
@@ -41,6 +43,10 @@ class WelcomePage extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      const Align(
+                        alignment: Alignment.centerRight,
+                        child: PrivacyButton(role: PrivacyRole.overview),
+                      ),
                       Container(
                         width: 220,
                         height: 220,

@@ -6,7 +6,13 @@ class RecordingStorage {
   RecordingStorage({this.directory});
   final Directory? directory;
 
-  Future<String?> retainLatest({String? keepPath}) async {
+  Future<void> clear() async {
+    for (final file in await _recordings()) {
+      await file.delete();
+    }
+  }
+
+  Future<List<File>> _recordings() async {
     final root = directory ?? await getApplicationDocumentsDirectory();
     final files = await root
         .list()
@@ -16,6 +22,11 @@ class RecordingStorage {
         })
         .cast<File>()
         .toList();
+    return files;
+  }
+
+  Future<String?> retainLatest({String? keepPath}) async {
+    final files = await _recordings();
     files.sort((a, b) => b.path.compareTo(a.path));
     final keep = keepPath ?? (files.isEmpty ? null : files.first.path);
     for (final file in files) {

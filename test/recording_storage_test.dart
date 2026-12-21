@@ -15,6 +15,14 @@ void main() {
   Future<File> create(String name) =>
       File('${directory.path}/$name').writeAsString('audio');
 
+  test('deleting data also removes the most recent app recording', () async {
+    final latest = await create('anxinban_200.m4a');
+    final other = await create('personal.m4a');
+    await storage.clear();
+    expect(await latest.exists(), isFalse);
+    expect(await other.exists(), isTrue);
+  });
+
   test(
     'startup keeps newest app recording and leaves unrelated files alone',
     () async {

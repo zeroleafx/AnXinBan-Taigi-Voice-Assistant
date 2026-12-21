@@ -75,15 +75,6 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:importantForAccessibility="no"
-                android:text="SOS"
-                android:textColor="#902E21"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:importantForAccessibility="no"
                 android:text="@string/quick_talk_help"
                 android:textColor="#902E21"
                 android:textSize="24sp"

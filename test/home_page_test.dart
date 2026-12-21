@@ -225,7 +225,7 @@ void main() {
       expect(find.text('你在這裡'), findsOneWidget);
       expect(find.text('彰化縣彰化市中山路三段185巷16號'), findsOneWidget);
 
-      await press(tester, find.text('求救'));
+      await press(tester, find.text('求助'));
       expect(find.text('需要幫忙嗎？'), findsOneWidget);
       expect(find.text('設定緊急聯絡人'), findsOneWidget);
 
@@ -256,7 +256,7 @@ void main() {
     store.contact = daughter;
     await assistant.initialize();
     await open(tester, const Size(393, 852));
-    await press(tester, find.text('求救'));
+    await press(tester, find.text('求助'));
     expect(phone.dialed, isEmpty, reason: 'a tap alone calls no one');
 
     await press(tester, find.text('打給 女兒'));
@@ -280,7 +280,7 @@ void main() {
     // While still recording: the recording is thrown away.
     await tester.tap(find.bySemanticsLabel('開始錄音'));
     await tester.pump();
-    await press(tester, find.text('求救'));
+    await press(tester, find.text('求助'));
     expect(recording.isRecording, false);
     expect(find.text('需要幫忙嗎？'), findsOneWidget);
     await press(tester, find.byTooltip('關閉'));
@@ -290,7 +290,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.bySemanticsLabel('停止錄音'));
     await tester.pump();
-    await press(tester, find.text('求救'));
+    await press(tester, find.text('求助'));
     slow.complete('幫我開LINE');
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -305,7 +305,7 @@ void main() {
     await open(tester, const Size(393, 852));
     expect(find.text('先下載語音模型'), findsOneWidget);
 
-    await press(tester, find.text('求救'));
+    await press(tester, find.text('求助'));
     expect(find.text('打 119'), findsOneWidget);
     await press(tester, find.text('打 119'));
     expect(phone.dialed, ['119']);
@@ -853,7 +853,7 @@ void main() {
         synthesizer.installed = true;
         await openOn(tester, ModelNetwork.unmetered);
         if (enabled) await press(tester, find.byTooltip('開啟語音模式'));
-        await press(tester, find.text('求救'));
+        await press(tester, find.text('求助'));
         expect(find.text('需要幫忙嗎？'), findsOneWidget);
         expect(find.byTooltip('開啟語音模式'), findsNothing);
         expect(find.byTooltip('關閉語音模式'), findsNothing);
