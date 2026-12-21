@@ -12,6 +12,7 @@ import 'package:an_xin_ban/emergency_store.dart';
 import 'package:an_xin_ban/home_page.dart';
 import 'package:an_xin_ban/home_screen_widget.dart';
 import 'package:an_xin_ban/main.dart';
+import 'package:an_xin_ban/mic_button.dart';
 import 'package:an_xin_ban/place.dart';
 import 'package:an_xin_ban/recording_controller.dart';
 import 'package:an_xin_ban/speech_model.dart';
@@ -451,6 +452,29 @@ void main() {
     expect(find.text('關掉手電筒'), findsNothing);
   });
 
+  testWidgets('reply waveform responds to the shared meter and unsubscribes', (
+    tester,
+  ) async {
+    final meter = StreamController<double>.broadcast();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(child: ReplyWaveform(levels: meter.stream)),
+      ),
+    );
+    final bars = find.descendant(
+      of: find.byType(ReplyWaveform),
+      matching: find.byType(AnimatedContainer),
+    );
+    expect(tester.getSize(bars.at(12)).height, 4);
+    meter.add(-10);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(tester.getSize(bars.at(12)).height, greaterThan(30));
+    await tester.pumpWidget(const SizedBox());
+    expect(meter.hasListener, isFalse);
+    await meter.close();
+  });
+
   group('the Taiwanese voice download', () {
     late FakeSynthesizer synthesizer;
     late FakePlayer player;
@@ -569,6 +593,9 @@ void main() {
       expect(assistant.outcome!.title, '要打給 女兒 嗎？');
       expect(phone.dialed, isEmpty);
       expect(recording.isRecording, isFalse);
+      expect(find.byType(ReplyWaveform), findsNothing);
+      await press(tester, find.text('取消'));
+      expect(recording.isRecording, isFalse);
     });
 
     testWidgets(
@@ -604,6 +631,86 @@ void main() {
         expect(assistant.outcome!.title, '要打給 張志豪 嗎？');
         expect(phone.dialed, isEmpty);
         expect(recording.isRecording, isFalse);
+        expect(find.byType(ReplyWaveform), findsNothing);
+        await press(tester, find.text('取消'));
+        expect(recording.isRecording, isFalse);
+      },
+    );
+
+    testWidgets(
+      'tap selection allows voice alias learning and tap-only dialing',
+      (tester) async {
+        voice.dispose();
+        assistant.dispose();
+        assistant = AssistantController(
+          phone,
+          store: store,
+          aliases: CallAliases.memory(),
+        );
+        voice = TaigiVoice(assistant, synthesizer, player);
+        synthesizer.installed = true;
+        await openOn(tester, ModelNetwork.unmetered);
+        voice.setEnabled(true);
+        await say(tester, '打給阿明');
+        await settle(tester);
+        expect(find.byType(ReplyWaveform), findsNothing);
+        expect(find.text('2'), findsOneWidget);
+        expect(recording.isRecording, isFalse);
+        await tester.pump(const Duration(seconds: 30));
+        expect(find.text('陳志明'), findsOneWidget);
+        expect(recording.isRecording, isFalse);
+        await press(tester, find.text('陳志明'));
+        await settle(tester);
+        expect(find.text('要記住這個稱謂嗎？'), findsOneWidget);
+        expect(player.played.last, contains('kì khí-lâi'));
+        expect(find.byType(ReplyWaveform), findsOneWidget);
+        heard = '記起來';
+        await recording.stop();
+        await settle(tester);
+        expect((await assistant.aliases!.labels())['阿明'], '陳志明');
+        expect(assistant.outcome!.title, '要打給 陳志明 嗎？');
+        expect(phone.dialed, isEmpty);
+        expect(recording.isRecording, isFalse);
+        expect(find.byType(ReplyWaveform), findsNothing);
+        await press(tester, find.text('確認'));
+        expect(phone.dialed, ['0933-222-111']);
+        expect(find.byType(ReplyWaveform), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'mic starts a new command instead of answering a pending call',
+      (tester) async {
+        synthesizer.installed = true;
+        await openOn(tester, ModelNetwork.unmetered);
+        voice.setEnabled(true);
+        await say(tester, '打給王小明');
+        await settle(tester);
+        final old = assistant.outcome!;
+        expect(old.callTurn, CallTurn.confirm);
+        expect(recording.isRecording, isFalse);
+        await say(tester, '開手電筒');
+        await settle(tester);
+        expect(find.text('手電筒開了'), findsOneWidget);
+        await assistant.press(old.buttons.first);
+        expect(phone.dialed, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'mic starts a fresh command from a contact list in voice mode',
+      (tester) async {
+        synthesizer.installed = true;
+        await openOn(tester, ModelNetwork.unmetered);
+        voice.setEnabled(true);
+        await say(tester, '打給阿明');
+        await settle(tester);
+        expect(assistant.outcome!.callTurn, CallTurn.select);
+        expect(recording.isRecording, isFalse);
+        await say(tester, '開手電筒');
+        await settle(tester);
+        expect(find.text('手電筒開了'), findsOneWidget);
+        expect(phone.dialed, isEmpty);
       },
     );
 

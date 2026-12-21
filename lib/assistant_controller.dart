@@ -16,6 +16,8 @@ import 'voice_command.dart';
 
 enum OutcomeTone { done, info, problem }
 
+enum CallTurn { select, confirm }
+
 enum AliasReply { identify, remember, once, cancel }
 
 AliasReply? parseAliasReply(String heard) =>
@@ -89,8 +91,11 @@ class AssistantOutcome {
     this.buttons = const [],
     this.showExamples = false,
     this.aliasPrompt,
+    this.callTurn,
   });
 
+  final CallTurn? callTurn;
+  bool get acceptsReply => aliasPrompt != null;
   final OutcomeTone tone;
   final IconData icon;
   final String title;
@@ -107,7 +112,13 @@ class AssistantOutcome {
 
   /// Show what can be said, after a request that was not understood.
   final bool showExamples;
-  final ({String name, ContactEntry contact, bool failed, bool identify})?
+  final ({
+    String name,
+    ContactEntry contact,
+    bool failed,
+    bool identify,
+    bool family,
+  })?
   aliasPrompt;
 }
 
@@ -325,6 +336,7 @@ class AssistantController extends ChangeNotifier {
     OutcomeStep execute, {
     OutcomeButton? correction,
     VoidCallback? onCancel,
+    bool dial = false,
   }) {
     final previous = outcome;
     var used = false;
@@ -332,6 +344,7 @@ class AssistantController extends ChangeNotifier {
       tone: OutcomeTone.info,
       icon: Icons.help_outline_rounded,
       title: title,
+      callTurn: dial ? CallTurn.confirm : null,
       detail: detail,
       heard: _heard,
       buttons: [
@@ -582,6 +595,7 @@ class AssistantController extends ChangeNotifier {
       ContactEntry? pinned,
     }) async {
       var checkTitle = false;
+      var offerAlias = false;
       if (correct) {
         final key = normalizeTranscript(name);
         final candidates = [?pinned, ...found];
@@ -596,6 +610,10 @@ class AssistantController extends ChangeNotifier {
         final history = learningEnabled
             ? await feedback?.evidence(name, candidates, _now())
             : null;
+        offerAlias =
+            (usesPairedFamily ? requestAlias != null : aliases != null) &&
+            assigned.isEmpty &&
+            !candidates.any((c) => scores?[c] == 10000);
         checkTitle =
             pinned == null &&
             assigned.isEmpty &&
@@ -623,7 +641,9 @@ class AssistantController extends ChangeNotifier {
         _attempt?.shown = List.of(found);
       }
       if (found.length == 1) {
-        if (checkTitle) return _identifyTitle(name, found.single);
+        if (checkTitle || (offerAlias && scores?[found.single] == 6000)) {
+          return _identifyTitle(name, found.single);
+        }
         final asWritten = matchContacts(name, found).isNotEmpty;
         return (asWritten ? then : unsure ?? then)(found.single);
       }
@@ -638,7 +658,10 @@ class AssistantController extends ChangeNotifier {
           if (correct && requestAlias != null) _helpWithName(name),
         ],
         choices: found,
-        onChoice: checkTitle
+        callTurn: correct ? CallTurn.select : null,
+        onChoice: offerAlias
+            ? (contact) async => _askAlias(name, contact)
+            : checkTitle
             ? (contact) => _afterIdentification(name, contact)
             : correct && requestAlias != null
             ? (contact) =>
@@ -814,6 +837,7 @@ class AssistantController extends ChangeNotifier {
           contact: contact,
           failed: false,
           identify: true,
+          family: false,
         ),
         buttons: [
           OutcomeButton(
@@ -838,11 +862,8 @@ class AssistantController extends ChangeNotifier {
     ContactEntry picked,
   ) async {
     _attempt?.manual = true;
-    if (usesPairedFamily || aliases == null) {
-      return _call(
-        picked,
-        suggestion: requestAlias == null ? null : _suggestContact(name, picked),
-      );
+    if (usesPairedFamily ? requestAlias == null : aliases == null) {
+      return _call(picked);
     }
     return _askAlias(name, picked);
   }
@@ -872,6 +893,7 @@ class AssistantController extends ChangeNotifier {
         contact: picked,
         failed: failed,
         identify: false,
+        family: usesPairedFamily,
       ),
       title: failed ? '儲存失敗，請重試或只撥這次' : '以後說「$name」就找 ${picked.name} 嗎？',
       detail: picked.number,
@@ -891,9 +913,12 @@ class AssistantController extends ChangeNotifier {
           ),
         OutcomeButton(
           icon: Icons.bookmark_add_rounded,
-          label: '記住稱謂',
+          label: usesPairedFamily ? '請家人記住' : '記住稱謂',
           aliasReply: AliasReply.remember,
           onPressed: () async {
+            if (usesPairedFamily) {
+              return _suggestContact(name, picked).onPressed();
+            }
             try {
               await aliases!.save(normalizeTranscript(name), picked);
             } catch (_) {
@@ -989,6 +1014,7 @@ class AssistantController extends ChangeNotifier {
               )
             : _cannotDial();
       },
+      dial: true,
       onCancel: () => finish(false),
       correction: suggestion ?? correction,
     );

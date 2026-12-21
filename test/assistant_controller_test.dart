@@ -167,6 +167,7 @@ void main() {
       expect(names(shown().choices), ['王小明', '陳志明']);
 
       await assistant.choose(shown().choices.last);
+      await tap('只撥這次');
       if (buttons().contains('確認')) await tap('確認');
       expect(phone.dialed, ['0933']);
       expect(shown().title, '打給 陳志明');
@@ -618,6 +619,7 @@ void main() {
       await assistant.handle('打給阿明');
       final choices = shown().choices;
       await assistant.choose(choices.last);
+      await tap('只撥這次');
       await tap('確認');
       final events = await assistant.feedback!.history();
       expect(events.first['confirmed'], false);
@@ -635,6 +637,7 @@ void main() {
         await assistant.handle('打給阿明');
         expect(names(shown().choices), ['王小明', '陳志明']);
         await assistant.choose(shown().choices.last);
+        await tap('只撥這次');
         await tap('確認');
       }
       await assistant.handle('打給阿明');
@@ -699,8 +702,8 @@ void main() {
       phone.picked = phone.contacts.first;
       await paired.handle('打給大漢的');
       await press('從通訊錄選擇');
-      expect(paired.outcome!.title, '要打給 阿明 嗎？');
-      await press('請家人記住');
+      expect(paired.outcome!.aliasPrompt?.family, true);
+      await paired.answerAlias(paired.outcome!, '記起來');
       expect(sent, ['大漢的']);
       await press('取消');
       await press('請家人記住');
@@ -739,6 +742,32 @@ void main() {
     expect(shown().title, '要打給 阿明 嗎？');
     expect(phone.dialed, isEmpty);
   });
+
+  test(
+    'follow-up speech is scoped to the active call and cannot dial twice',
+    () async {
+      phone.contacts = phone.contacts.skip(1).toList();
+      await assistant.handle('打給阿明');
+      final list = shown();
+      expect(await assistant.answerAlias(list, '對'), false);
+      expect(await assistant.answerAlias(list, '第三個'), false);
+      expect(await assistant.answerAlias(list, '陳志明'), false);
+      expect(await assistant.answerAlias(list, '第二個'), false);
+      await assistant.choose(list.choices.last);
+      expect(await assistant.answerAlias(shown(), '這擺就好'), true);
+      final confirmation = shown();
+      expect(await assistant.answerAlias(list, '第二位'), false);
+      expect(await assistant.answerAlias(confirmation, '對，不要打'), false);
+      expect(await assistant.answerAlias(confirmation, '打給王小明'), false);
+      expect(phone.dialed, isEmpty);
+      expect(await assistant.answerAlias(confirmation, '對。'), false);
+      expect(await assistant.answerAlias(confirmation, '取消'), false);
+      expect(phone.dialed, isEmpty);
+      await tap('確認');
+      expect(await assistant.answerAlias(confirmation, '對'), false);
+      expect(phone.dialed, ['0933']);
+    },
+  );
 
   group('surname and title', () {
     const zhang = ContactEntry(name: '張志豪', numbers: ['0911']);
@@ -866,6 +895,7 @@ void main() {
       expect(shown().title, '要打給哪一位？');
       expect(names(shown().choices), ['陳志明', '黃智明']);
       await assistant.choose(shown().choices.last);
+      await tap('只撥這次');
       await tap('確認');
       expect(phone.dialed, ['0944']);
     });

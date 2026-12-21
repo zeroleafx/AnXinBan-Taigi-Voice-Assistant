@@ -135,7 +135,7 @@ class TaigiVoice extends ChangeNotifier {
     _cardRead = _say(
       words,
       ++_turn,
-      requireAudio: outcome?.aliasPrompt != null,
+      requireAudio: outcome?.acceptsReply == true,
     );
   }
 

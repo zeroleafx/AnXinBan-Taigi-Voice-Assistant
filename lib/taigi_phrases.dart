@@ -23,6 +23,9 @@ String? taigiSpeech(AssistantOutcome outcome) {
     if (prompt.identify) {
       return 'Lí beh chhōe ê sī chit ūi bô? Chhiánn kóng tio̍h, ia̍h-sī chhú-siau.';
     }
+    if (prompt.family) {
+      return 'Beh chhiánn ka-jîn kā chit ê chheng-ho͘ kì khí-lâi bô? Chhiánn kóng kì khí-lâi, chit pái to̍h hó, ia̍h-sī chhú-siau.';
+    }
     // 欲共這个稱呼記起來無？請講「記起來」、「這擺就好」，抑是「取消」。
     return prompt.failed
         ? 'Bô kì khí-lâi. Chhiánn koh chhì chi̍t pái.'

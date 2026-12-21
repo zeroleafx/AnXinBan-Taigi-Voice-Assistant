@@ -292,7 +292,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _recording.addListener(_refresh);
     _recording.addListener(_recordingChanged);
     _assistant.addListener(_refresh);
-    _assistant.addListener(_aliasChanged);
+    _assistant.addListener(_replyChanged);
     _voice?.addListener(_refresh);
     if (_voice case final voice? when widget.voice == null) {
       unawaited(_restoreVoice(voice));
@@ -678,7 +678,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _toggleVoice() async {
-    _invalidateAlias();
+    _invalidateReply();
     final voice = _voice;
     if (voice == null || _preparingVoice) return;
     if (voice.enabled) {
@@ -790,7 +790,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      _invalidateAlias();
+      _invalidateReply();
       unawaited(_recording.setForeground(false));
     }
   }
@@ -806,8 +806,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _recording.removeListener(_refresh);
     _recording.removeListener(_recordingChanged);
     _assistant.removeListener(_refresh);
-    _assistant.removeListener(_aliasChanged);
-    _aliasTimer?.cancel();
+    _assistant.removeListener(_replyChanged);
+    _replyTimer?.cancel();
     _model.removeListener(_modelChanged);
     _recording.onTranscript = null;
     _voice?.removeListener(_refresh);
@@ -825,49 +825,53 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// True from pressing SOS until the person asks for speech again.
   bool _helpAsked = false;
 
-  AssistantOutcome? _aliasCard;
-  AssistantOutcome? _aliasCapture;
-  int _aliasGeneration = 0;
+  AssistantOutcome? _replyCard;
+  AssistantOutcome? _replyCapture;
+  int _replyGeneration = 0;
   int? _captureGeneration;
-  Timer? _aliasTimer;
-  String? _aliasHint;
+  Timer? _replyTimer;
+  String? _replyHint;
 
   bool get _canAnswer =>
       _recording.autoTranscribe && _recording.transcribe != null;
 
-  void _invalidateAlias() {
-    _aliasGeneration++;
-    _aliasTimer?.cancel();
-    if (_aliasCapture != null && _recording.isRecording) {
+  void _invalidateReply() {
+    _replyGeneration++;
+    _replyTimer?.cancel();
+    if (_replyCapture != null && _recording.isRecording) {
       unawaited(_recording.cancel());
     }
   }
 
-  void _aliasChanged() {
+  void _replyChanged() {
     final card = _assistant.outcome;
-    if (identical(card, _aliasCard)) return;
-    _invalidateAlias();
-    _aliasCard = card;
-    _aliasHint = null;
-    if (card?.aliasPrompt?.failed == false && _voice?.enabled == true) {
-      unawaited(_afterAliasSpeech(card!, _aliasGeneration));
+    if (identical(card, _replyCard)) return;
+    _invalidateReply();
+    _replyCard = card;
+    _replyHint = null;
+    if (card != null &&
+        card.acceptsReply &&
+        card.aliasPrompt?.failed != true &&
+        _voice?.enabled == true) {
+      unawaited(_afterPromptSpeech(card, _replyGeneration));
     }
   }
 
-  Future<void> _afterAliasSpeech(AssistantOutcome card, int generation) async {
+  Future<void> _afterPromptSpeech(AssistantOutcome card, int generation) async {
     final voice = _voice!;
     if (!await voice.cardRead ||
         !mounted ||
         !voice.enabled ||
-        generation != _aliasGeneration) {
+        generation != _replyGeneration) {
       return;
     }
-    await _listenAlias(card);
+    await _listenReply(card);
   }
 
-  Future<void> _listenAlias(AssistantOutcome card) async {
+  Future<void> _listenReply(AssistantOutcome card) async {
     final state = WidgetsBinding.instance.lifecycleState;
     if (!mounted ||
+        !card.acceptsReply ||
         !identical(card, _assistant.outcome) ||
         !_canAnswer ||
         _assistant.working ||
@@ -878,20 +882,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     _voice?.stop();
-    _aliasHint = null;
-    _aliasCapture = card;
-    final generation = ++_aliasGeneration;
+    _replyHint = null;
+    _replyCapture = card;
+    final generation = ++_replyGeneration;
     _captureGeneration = generation;
     await _recording.toggle();
     if (!mounted || !_recording.isRecording) return;
-    if (generation != _aliasGeneration) {
+    if (generation != _replyGeneration) {
       await _recording.cancel();
       return;
     }
-    _aliasTimer = Timer(const Duration(seconds: 12), () {
-      if (mounted && generation == _aliasGeneration && _recording.isRecording) {
-        _aliasHint = '時間到了，請再說一次或點選按鈕';
-        _invalidateAlias();
+    _replyTimer = Timer(const Duration(seconds: 12), () {
+      if (mounted && generation == _replyGeneration && _replyCapture != null) {
+        _replyHint = '時間到了，請再說一次或點選按鈕';
+        _invalidateReply();
       }
     });
   }
@@ -899,13 +903,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _onTranscript(String heard) async {
     // Something said before SOS was pressed must not replace the help card.
     if (_helpAsked) return;
-    final prompt = _aliasCapture;
+    final prompt = _replyCapture;
     if (prompt != null) {
-      _aliasTimer?.cancel();
-      if (_captureGeneration != _aliasGeneration) return;
+      _replyTimer?.cancel();
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (!mounted ||
+          _captureGeneration != _replyGeneration ||
+          (state != null && state != AppLifecycleState.resumed) ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
       final handled = await _assistant.answerAlias(prompt, heard);
       if (!handled && mounted && identical(prompt, _assistant.outcome)) {
-        setState(() => _aliasHint = '沒有聽清楚，請再說一次或點選按鈕');
+        setState(() => _replyHint = '沒有聽清楚，請再說一次或點選按鈕');
       }
       return;
     }
@@ -933,7 +943,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _askForHelp() {
     unawaited(HapticFeedback.heavyImpact());
     _helpAsked = true;
-    _invalidateAlias();
+    _invalidateReply();
     unawaited(_recording.cancel());
     unawaited(_assistant.showEmergency());
   }
@@ -962,10 +972,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// Reads "沒有聽清楚" and the other recording cards aloud, once each.
   void _recordingChanged() {
     final recording = _recording;
-    if (_aliasCapture != null && !recording.busy && !recording.isRecording) {
-      _aliasTimer?.cancel();
-      _aliasCapture = null;
-      _aliasHint ??= recording.error ?? recording.speechError;
+    if (_replyCapture != null && !recording.busy && !recording.isRecording) {
+      _replyTimer?.cancel();
+      _replyCapture = null;
+      _replyHint ??= recording.error ?? recording.speechError;
     }
     final words = recording.isRecording || recording.recognizing
         ? null
@@ -1004,6 +1014,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           : ('準備中…', '第一次使用，下載語音模型 $percent%');
     }
     if (_assistant.working) return ('處理中…', '請等一下');
+    final turn = _assistant.outcome?.callTurn;
+    if (turn == CallTurn.confirm) {
+      return ('請點確認或取消', '點麥克風可開始新指令');
+    }
+    if (turn == CallTurn.select) {
+      return ('請點選聯絡人', '點麥克風可開始新指令');
+    }
     final again = _assistant.outcome != null || _recording.transcript != null;
     return ('有啥物需要幫忙？', again ? '點一下，再講一次' : '點一下，用台語講');
   }
@@ -1208,17 +1225,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         gap: choosing || outcome.buttons.length > 2 ? 8 : 12,
         children: [
           if (outcome.showExamples) const _Examples(),
-          for (final contact in outcome.choices)
+          for (final (i, contact) in outcome.choices.indexed)
             _ContactButton(
+              ordinal: outcome.callTurn == CallTurn.select ? i + 1 : null,
               contact: contact,
-              onPressed: () => _assistant.choose(contact),
+              onPressed: () {
+                if (!identical(_assistant.outcome, outcome)) return;
+                _invalidateReply();
+                unawaited(_assistant.choose(contact));
+              },
             ),
           for (final button in outcome.buttons)
             _CardButton(
               icon: button.icon,
               label: button.label,
               kind: button.kind,
-              onPressed: () => _assistant.press(button),
+              onPressed: () {
+                if (!identical(_assistant.outcome, outcome)) return;
+                _invalidateReply();
+                unawaited(_assistant.press(button));
+              },
             ),
         ],
       );
@@ -1430,7 +1456,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     VoidCallback? press(OutcomeButton action) => _assistant.working
         ? null
         : () async {
-            _invalidateAlias();
+            _invalidateReply();
             _voice?.stop();
             await _assistant.press(action);
           };
@@ -1451,7 +1477,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       children: [
                         Expanded(
                           child: Text(
-                            prompt.identify ? '你說的是這位嗎？' : '要記住這個稱謂嗎？',
+                            prompt.identify
+                                ? '你說的是這位嗎？'
+                                : prompt.family
+                                ? '要請家人記住這個稱謂嗎？'
+                                : '要記住這個稱謂嗎？',
                             style: const TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.w800,
@@ -1545,13 +1575,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       ),
                     ),
                     if (_canAnswer) ...[
+                      if (_recording.isRecording)
+                        ReplyWaveform(levels: _recording.levels),
                       const SizedBox(height: 12),
                       TextButton.icon(
                         onPressed: _recording.busy || _assistant.working
                             ? null
                             : _recording.isRecording
                             ? _recording.stop
-                            : () => _listenAlias(result),
+                            : () => _listenReply(result),
                         icon: Icon(
                           _recording.isRecording
                               ? Icons.stop_circle_outlined
@@ -1566,7 +1598,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ),
                       ),
                       Text(
-                        _aliasHint ??
+                        _replyHint ??
                             (prompt.identify
                                 ? '說「對」或「取消」'
                                 : '說「記起來」、「這擺就好」或「取消」'),
@@ -2383,7 +2415,12 @@ class _CardButton extends StatelessWidget {
 }
 
 class _ContactButton extends StatelessWidget {
-  const _ContactButton({required this.contact, required this.onPressed});
+  const _ContactButton({
+    required this.contact,
+    required this.onPressed,
+    this.ordinal,
+  });
+  final int? ordinal;
   final ContactEntry contact;
   final VoidCallback onPressed;
 
@@ -2399,7 +2436,20 @@ class _ContactButton extends StatelessWidget {
     ),
     child: Row(
       children: [
-        const Icon(Icons.call_rounded, color: AppColors.leaf),
+        if (ordinal != null)
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: AppColors.celadon,
+            child: Text(
+              '$ordinal',
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          )
+        else
+          const Icon(Icons.call_rounded, color: AppColors.leaf),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
