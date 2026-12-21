@@ -184,16 +184,15 @@ void main() {
         await tester.pumpAndSettle();
       }
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      final bar = find.byWidget(scaffold.floatingActionButton!);
-      final rest = tester.getRect(bar);
-      if (detail) {
-        final notch = find.descendant(of: bar, matching: find.byType(ClipPath));
-        expect(
-          tester.getSize(notch.first).width,
-          tester.getSize(find.byType(Scaffold)).width - 40,
-        );
-      }
-      expect(rest.width, greaterThan(200));
+      final bar = find.byWidget(scaffold.bottomNavigationBar!);
+      final toolbar = find.descendant(
+        of: bar,
+        matching: find.byType(detail ? ClipPath : Material),
+      );
+      expect(
+        tester.getSize(toolbar.first).width,
+        tester.getSize(find.byType(Scaffold)).width - 40,
+      );
     }
   });
   testWidgets(
