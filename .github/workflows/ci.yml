@@ -50,6 +50,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -81,7 +82,20 @@ jobs:
           exit 1
       # Flutter generates the gitignored Gradle wrapper on a fresh checkout.
       - name: Build Android APK
-        run: flutter build apk --release --no-pub
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/build-apk.log"
+          for delay in 60 120 0; do
+            if flutter build apk --release --no-pub 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            # Only retry when Maven rate-limits the runner; real build errors fail now.
+            if [[ "$delay" == 0 ]] || ! grep -q 'status code 429' "$log"; then
+              exit 1
+            fi
+            echo "::warning::Maven rate limit (429); retrying in ${delay}s"
+            sleep "$delay"
+          done
       - name: Test Android model downloader
         working-directory: android
         run: bash gradlew :app:testDebugUnitTest
