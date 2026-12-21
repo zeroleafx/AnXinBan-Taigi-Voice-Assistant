@@ -2,7 +2,7 @@
 <resources>
     <!-- The home-screen widget (快速小工具). -->
     <string name="quick_talk_label">安心BAN 說話</string>
-    <string name="quick_talk_description">按一下就能用台語說話，也能馬上求救</string>
+    <string name="quick_talk_description">按一下就能用台語說話，也能馬上求助</string>
     <string name="quick_talk_listen">按一下說話</string>
-    <string name="quick_talk_help">求救</string>
+    <string name="quick_talk_help">求助</string>
 </resources>

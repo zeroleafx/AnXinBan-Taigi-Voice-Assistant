@@ -1,3 +1,4 @@
+import 'privacy_page.dart';
 import 'home_screen_widget.dart';
 import 'reminder_schedule.dart';
 
@@ -126,8 +127,11 @@ class _FamilyDashboardState extends State<FamilyDashboard>
     final sentAt = DateTime.parse(timestamp).toLocal();
     return Card(
       child: ListTile(
-        leading: const Icon(Icons.sos_rounded, color: AppColors.coral),
-        title: Text('$name傳來求助位置'),
+        leading: const Icon(
+          Icons.share_location_outlined,
+          color: AppColors.coral,
+        ),
+        title: Text('$name請你聯絡，已分享位置'),
         subtitle: Text(
           '${MaterialLocalizations.of(context).formatShortDate(sentAt)} '
           '${TimeOfDay.fromDateTime(sentAt).format(context)}',
@@ -294,6 +298,7 @@ class _FamilyDashboardState extends State<FamilyDashboard>
     appBar: AppBar(
       title: const Text('安心BAN'),
       actions: [
+        PrivacyButton(role: PrivacyRole.family, enabled: !busy),
         IconButton(
           tooltip: '重新整理',
           onPressed: manualRefresh,

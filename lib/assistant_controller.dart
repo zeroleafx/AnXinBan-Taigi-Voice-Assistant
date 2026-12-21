@@ -151,7 +151,16 @@ class AssistantController extends ChangeNotifier {
   final Future<String?> Function()? enterHomeAddress;
   static const _homeKey = 'solo.home.destination';
   final Future<bool> Function(String, ContactEntry?)? requestAlias;
-  bool learningEnabled = true;
+  bool _learningPermitted = true;
+  bool get learningPermitted => _learningPermitted;
+  set learningPermitted(bool value) {
+    _learningPermitted = value;
+    if (!value) _attempt = null;
+  }
+
+  bool _learningEnabled = true;
+  bool get learningEnabled => learningPermitted && _learningEnabled;
+  set learningEnabled(bool value) => _learningEnabled = value;
 
   void suspendLearning() {
     learningEnabled = false;
@@ -1152,8 +1161,9 @@ class AssistantController extends ChangeNotifier {
     final contact = usesPairedFamily ? null : emergencyContact;
     return AssistantOutcome(
       tone: OutcomeTone.problem,
-      icon: Icons.sos_rounded,
+      icon: Icons.phone_in_talk_rounded,
       title: dialed && contact != null ? '正在打給 ${contact.name}' : '需要幫忙嗎？',
+      detail: '家人可能無法即時看到。緊急時請直接撥 119。',
       heard: _heard,
       buttons: [
         if (contact != null)
@@ -1179,7 +1189,11 @@ class AssistantController extends ChangeNotifier {
           kind: ButtonKind.quiet,
           onPressed: onFamilySos == null
               ? () => _sendLocation(to: contact, urgent: true)
-              : _sendFamilySos,
+              : () async => _confirm(
+                  '要通知家人嗎？',
+                  '只傳送一次目前位置給配對家人，不會啟動持續定位或派遣救援。',
+                  _sendFamilySos,
+                ),
         ),
         if (!usesPairedFamily)
           OutcomeButton(
@@ -1248,8 +1262,8 @@ class AssistantController extends ChangeNotifier {
     }
     return _done(
       Icons.notifications_active_outlined,
-      '求助位置已傳到家人端',
-      detail: '家人開啟安心BAN時可查看',
+      '已送出位置通知',
+      detail: '家人開啟安心 BAN 後才能查看，尚未確認已讀。',
     );
   }
 

@@ -8,12 +8,19 @@ class ConfirmationDialog extends StatelessWidget {
     required this.title,
     required this.description,
     this.options,
+    this.destructive = false,
+    this.confirmEnabled = true,
+    this.confirmLabel = '確認',
     this.icon = Icons.notifications_active_outlined,
   });
   final String title;
   final String description;
   final IconData icon;
   final Widget? options;
+  final bool destructive;
+  final bool confirmEnabled;
+  final String confirmLabel;
+  Color get accent => destructive ? const Color(0xffa53829) : AppColors.leaf;
 
   @override
   Widget build(BuildContext context) => Dialog(
@@ -32,11 +39,13 @@ class ConfirmationDialog extends StatelessWidget {
             Center(
               child: Container(
                 padding: const EdgeInsets.all(20),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppColors.celadon,
+                  color: destructive
+                      ? const Color(0xffffe7e1)
+                      : AppColors.celadon,
                 ),
-                child: Icon(icon, size: 44, color: AppColors.leaf),
+                child: Icon(icon, size: 44, color: accent),
               ),
             ),
             const SizedBox(height: 24),
@@ -68,7 +77,9 @@ class ConfirmationDialog extends StatelessWidget {
                   child: TextButton(
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, 54),
-                      foregroundColor: AppColors.leaf,
+                      foregroundColor: destructive
+                          ? AppColors.ink
+                          : AppColors.leaf,
                     ),
                     onPressed: () => Navigator.pop(context, false),
                     child: const Text(
@@ -85,15 +96,18 @@ class ConfirmationDialog extends StatelessWidget {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 54),
-                      backgroundColor: AppColors.leaf,
+                      backgroundColor: accent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text(
-                      '確認',
-                      style: TextStyle(
+                    onPressed: confirmEnabled
+                        ? () => Navigator.pop(context, true)
+                        : null,
+                    child: Text(
+                      confirmLabel,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                       ),

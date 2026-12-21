@@ -1,3 +1,4 @@
+import 'privacy_page.dart';
 import 'reminder_schedule.dart';
 import 'app_feedback.dart';
 
@@ -438,7 +439,10 @@ class _FamilyDemoPageState extends State<FamilyDemoPage>
     if (widget.isFamily == true &&
         (!FamilyCloud.available || !cloud.hasFamilyAccount)) {
       return Scaffold(
-        appBar: AppBar(title: const Text('家人登入')),
+        appBar: AppBar(
+          title: const Text('家人登入'),
+          actions: const [PrivacyButton(role: PrivacyRole.family)],
+        ),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -520,6 +524,7 @@ class _FamilyDemoPageState extends State<FamilyDemoPage>
       appBar: AppBar(
         title: Text(unlocked || widget.isFamily == true ? '家人設定' : '安心BAN'),
         actions: [
+          const PrivacyButton(role: PrivacyRole.family),
           if (unlocked)
             IconButton(
               tooltip: '鎖定家人設定',

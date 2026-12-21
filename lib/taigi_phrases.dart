@@ -123,6 +123,8 @@ const _written = 'ài chhi̍h sàng-chhut';
 
 /// Card titles that never change.
 const _fixed = {
+  '要通知家人嗎？': 'Lí beh kā ūi-tì thoân hō͘ ka-jîn bô',
+  '已送出位置通知': 'Ūi-tì í-keng thoân chhut-khì ah',
   '設定住家地址': 'Chhiánn siat tēng chhù ê tē chí',
   '要設為住家嗎？': 'Chit ūi sī lí ê chhù bô',
   '已儲存住家地址': 'Í keng kì lo̍h chhù ê tē chí ah',

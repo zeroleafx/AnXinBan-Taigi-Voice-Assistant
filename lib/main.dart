@@ -6,7 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'accessibility_controls.dart';
 import 'app_theme.dart';
-import 'family_cloud.dart';
+import 'privacy_page.dart';
 import 'startup_page.dart';
 
 Future<void> main() async {
@@ -15,13 +15,8 @@ Future<void> main() async {
   unawaited(
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]),
   );
-  try {
-    await FamilyCloud.initialize();
-  } catch (_) {
-    /* Offline local mode remains available. */
-  }
   await AccessibilityControls.restore();
-  runApp(const AnXinBanApp());
+  runApp(const AnXinBanApp(home: PrivacyStart()));
 }
 
 const _taiwan = Locale.fromSubtags(

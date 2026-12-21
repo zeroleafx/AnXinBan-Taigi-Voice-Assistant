@@ -109,15 +109,15 @@ struct QuickTalkView: View {
         .accessibilityLabel("按一下說話")
         Link(destination: QuickTalkLink.help) {
           VStack(spacing: 2) {
-            Text("SOS").font(.subheadline.bold()).accessibilityHidden(true)
-            Text("求救").font(.title2.bold())
+            Image(systemName: "phone.fill").font(.subheadline.bold()).accessibilityHidden(true)
+            Text("求助").font(.title2.bold())
           }
           .foregroundStyle(fullColor ? Color(red: 0.56, green: 0.18, blue: 0.13) : Color.primary)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(helpSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
           .contentShape(Rectangle())
         }
-        .accessibilityLabel("求救")
+        .accessibilityLabel("求助")
         .frame(width: (size.size.width - 36) / 3)
       }
       .padding(12)
@@ -167,7 +167,7 @@ private struct ReminderTalkWidget: Widget {
       .containerBackground(.background, for: .widget)
     }
     .configurationDisplayName("安心BAN 提醒與說話")
-    .description("上方顯示家人設定的第一則提醒，下方可以說話或求救")
+    .description("上方顯示家人設定的第一則提醒，下方可以說話或求助")
     .supportedFamilies([.systemMedium])
     .contentMarginsDisabled()
   }
@@ -186,7 +186,7 @@ private struct ReminderTalkWidget: Widget {
 }
 
 /// The microphone and SOS as large pictures, without words. VoiceOver still
-/// reads 按一下說話 and 求救.
+/// reads 按一下說話 and 求助.
 private struct IconTalkWidget: Widget {
   /// Also in Runner/QuickTalkWidgetBridge.swift, to see whether it is placed.
   static let kind = "IconTalkWidget"
@@ -207,8 +207,8 @@ private struct IconTalkWidget: Widget {
       }
       .containerBackground(.background, for: .widget)
     }
-    .configurationDisplayName("安心BAN 麥克風與 SOS")
-    .description("大大的麥克風和 SOS，按一下就能說話或求救")
+    .configurationDisplayName("安心BAN 麥克風與求助")
+    .description("大按鈕，點一下就能說話或開啟求助選單")
     .supportedFamilies([.systemMedium])
     .contentMarginsDisabled()
   }
@@ -237,7 +237,7 @@ struct QuickTalkIconsView: View {
         }
         .accessibilityLabel("按一下說話")
         Link(destination: QuickTalkLink.help) {
-          Text("SOS")
+          Text("求助")
             .font(.system(size: 40, weight: .black))
             .lineLimit(1)
             .minimumScaleFactor(0.5)
@@ -249,7 +249,7 @@ struct QuickTalkIconsView: View {
               in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .contentShape(Rectangle())
         }
-        .accessibilityLabel("求救")
+        .accessibilityLabel("求助")
         .frame(width: (size.size.width - 36) / 3)
       }
       .padding(12)
