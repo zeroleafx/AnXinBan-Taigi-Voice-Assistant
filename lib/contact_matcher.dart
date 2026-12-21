@@ -44,9 +44,13 @@ List<ContactEntry> matchContacts(
   Iterable<ContactEntry> contacts, {
   int limit = 5,
   SoundTable? sounds,
+  bool includePhoneticAlternatives = false,
+  bool checkTitles = false,
+  Map<ContactEntry, int>? scores,
 }) {
   final query = normalizeTranscript(spoken);
   if (query.isEmpty) return const [];
+  final titled = checkTitles && _surnameTitle.hasMatch(query);
   final asked = {
     query: 0,
     for (final word in _sameAs[query] ?? const []) word: _otherWord,
@@ -93,17 +97,36 @@ List<ContactEntry> matchContacts(
         if (score > 0) best = max(best, score - penalty);
       }
     }
+    if (titled) {
+      final surname = normalizeTranscript(contact.name).startsWith(query[0]);
+      final labels = [
+        contact.name,
+        ?contact.nickname,
+        ...contact.aliases,
+      ].map(normalizeTranscript);
+      if (!labels.any((label) => label.contains(query))) {
+        if (!surname) continue;
+        best = written = 6000;
+      }
+    }
     if (best > 0) scored.add((best, written, contact));
   }
   if (scored.isEmpty) return const [];
   final top = scored.map((entry) => entry.$1).reduce(max);
   final topWritten = scored.map((entry) => entry.$2).reduce(max);
+  // Voice commands can offer the strongest sound-only alternatives even
+  // when Breeze's transcript exactly matches another contact.
+  final topPhonetic = includePhoneticAlternatives
+      ? scored.fold(0, (top, entry) => entry.$2 == 0 ? max(top, entry.$1) : top)
+      : 0;
   final winners = [
     for (final entry in scored)
       // Names that fit as written tie or do not. Names that fit by sound
       // also tie when their sounds are nearly as close, and they never push
       // out the names that fit best as written.
-      if (top - entry.$1 < _nearly || entry.$2 > 0 && entry.$2 == topWritten)
+      if (top - entry.$1 < _nearly ||
+          entry.$2 > 0 && entry.$2 == topWritten ||
+          topPhonetic > 0 && entry.$2 == 0 && topPhonetic - entry.$1 < _nearly)
         entry,
   ];
   winners.sort((a, b) {
@@ -118,6 +141,9 @@ List<ContactEntry> matchContacts(
   if (kept.isNotEmpty && !kept.any(fitsBest)) {
     final written = winners.where(fitsBest).firstOrNull;
     if (written != null) kept.last = written;
+  }
+  for (final (score, _, contact) in kept) {
+    scores?[contact] = score;
   }
   return [for (final (_, _, contact) in kept) contact];
 }
@@ -190,6 +216,22 @@ const _titles = [
   '先生', '小姐', '太太', '女士', '老師', '醫生', '哥哥', '姊姊', '姐姐', //
   '阿姨', '伯伯', '叔叔', '哥', '姊', '姐', '仔', '伯', '叔', '姨', '嬸',
 ];
+
+/// A surname plus a title can suggest a person, but a surname alone
+/// cannot establish identity. Exact labels and saved aliases take priority.
+final _surnameTitle = RegExp(r'^[一-鿿](先生|小姐|女士|太太|老師|醫生|醫師)$');
+bool needsTitleCheck(String query, List<ContactEntry> candidates) {
+  if (candidates.isEmpty || !_surnameTitle.hasMatch(query)) {
+    return false;
+  }
+  return !candidates.any(
+    (c) => [
+      c.name,
+      ?c.nickname,
+      ...c.aliases,
+    ].any((label) => normalizeTranscript(label).contains(query)),
+  );
+}
 
 /// Family words Breeze may write differently from how they are saved.
 const _sameAs = {

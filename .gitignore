@@ -51,3 +51,4 @@ app.*.map.json
 /ios/Breeze/Assets/model.tflite
 
 /android/build/
+supabase/.temp/

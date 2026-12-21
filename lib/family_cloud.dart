@@ -249,7 +249,13 @@ class FamilyCloud {
     ) as num).toInt();
   }
 
+  String? activeElderLink;
+  int? activeElderRevision;
+  static String linkKey(String user) => 'verified_link.$user';
+
   Future<bool> pull() async {
+    activeElderLink = null;
+    activeElderRevision = null;
     final elderId = user;
     if (elderId == null) return false;
     final matches = (await links())
@@ -257,12 +263,19 @@ class FamilyCloud {
         .toList();
     if (user != elderId) throw StateError('Elder session changed during sync');
     if (matches.isEmpty) {
+      await FamilyDemoStore().preferences.setString(linkKey(elderId), '');
       await FamilyDemoStore().preferences.setString('paired_elder_user', '');
       await FamilyDemoStore().write('applied', []);
       return false;
     }
     await FamilyDemoStore().preferences.setString('paired_elder_user', elderId);
-    final data = await elderSnapshot(matches.single['id'] as String);
+    activeElderLink = matches.single['id'] as String;
+    await FamilyDemoStore().preferences.setString(
+      linkKey(elderId),
+      activeElderLink!,
+    );
+    final data = await elderSnapshot(activeElderLink!);
+    activeElderRevision = data?['revision'] as int?;
     if (data == null) {
       await FamilyDemoStore().write('applied', []);
       return true;
@@ -297,6 +310,21 @@ class FamilyCloud {
       'link_id': linkId,
       'items': entries,
       'expected_revision': revision,
+    },
+  ) as num).toInt();
+
+  Future<int> publishAndResolve(
+    String link,
+    List<Map<String, String>> entries,
+    int revision,
+    List<String> ids,
+  ) async => (await client.rpc(
+    'publish_and_resolve_aliases',
+    params: {
+      'p_link': link,
+      'p_items': entries,
+      'p_revision': revision,
+      'p_requests': ids,
     },
   ) as num).toInt();
 

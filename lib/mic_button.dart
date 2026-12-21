@@ -171,3 +171,78 @@ class _MicLevelRingState extends State<_MicLevelRing> {
     );
   }
 }
+
+/// Recent microphone levels, with the newest sample in the center.
+/// Uses the existing 100 ms meter. Silence stays flat.
+class ReplyWaveform extends StatefulWidget {
+  const ReplyWaveform({super.key, required this.levels});
+  final Stream<double> levels;
+  @override
+  State<ReplyWaveform> createState() => _ReplyWaveformState();
+}
+
+class _ReplyWaveformState extends State<ReplyWaveform> {
+  final samples = List<double>.filled(13, 0);
+  late StreamSubscription<double> subscription;
+
+  void _listen() {
+    subscription = widget.levels.listen((db) {
+      if (!mounted) return;
+      setState(() {
+        for (var i = samples.length - 1; i > 0; i--) {
+          samples[i] = samples[i - 1];
+        }
+        samples[0] = db.isFinite ? ((db + 55) / 45).clamp(0.0, 1.0) : 0;
+      });
+    }, onError: (Object _) {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(ReplyWaveform oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.levels != widget.levels) {
+      unawaited(subscription.cancel());
+      samples.fillRange(0, samples.length, 0);
+      _listen();
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(subscription.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: SizedBox(
+      height: 44,
+      width: 200,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          for (var i = -12; i <= 12; i++)
+            AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 95),
+              width: 4,
+              height: 4 + 34 * samples[i.abs()] * (1 - i.abs() / 20),
+              decoration: BoxDecoration(
+                color: AppColors.leaf.withValues(
+                  alpha: 0.45 + 0.55 * samples[i.abs()],
+                ),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
