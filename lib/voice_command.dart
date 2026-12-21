@@ -125,6 +125,88 @@ final class DateCommand extends VoiceCommand {
   final bool lunar;
 }
 
+enum AccessCommand implements VoiceCommand {
+  volumeUp,
+  volumeDown,
+  brightnessUp,
+  brightnessDown,
+  brightnessReset,
+  textUp,
+  textDown,
+  textReset,
+  magnifier,
+}
+
+const homeLabels = {
+  '家',
+  '我家',
+  '家裡',
+  '家裏',
+  '住家',
+  '自宅',
+  '住處',
+  '厝',
+  '阮兜',
+  '我兜',
+  '厝裡',
+};
+
+final class SetHomeCommand extends VoiceCommand {
+  const SetHomeCommand();
+}
+
+VoiceCommand? _accessCommand(String request) {
+  // Strip conversational wording only for these whole-utterance commands.
+  final text = request
+      .replaceFirst(RegExp(r'^(可不可以|可以|能不能|能否|能)(幫我)?'), '')
+      .replaceFirst(RegExp(r'了$'), '');
+  if (RegExp(r'^(設定|修改|更改|重新設定)(住家地址|家裡地址|我家地址|家的地址|住址)$').hasMatch(text)) {
+    return const SetHomeCommand();
+  }
+  if (RegExp(r'^(我想要|我要|我想|我欲|欲|想要|帶我|載我|送我|導航到?|帶我導航)?(回家|回我家|轉厝|返厝)(導航)?$')
+      .hasMatch(text)) {
+    return const NavigateCommand('家');
+  }
+  if (RegExp(r'^(導航到?|帶我去|送我到)(我家|家|住家|厝|阮兜)$').hasMatch(text)) {
+    return const NavigateCommand('家');
+  }
+  if (RegExp(r'^(開啟|開|打開|啟動|使用|我要用)?(語音)?放大鏡$').hasMatch(text)) {
+    return AccessCommand.magnifier;
+  }
+  final value = text
+      .replaceFirst(RegExp(r'^(把|將|共|調整|幫我把)'), '')
+      .replaceFirst(RegExp(r'(一點點|一點|一寡|一屑仔|一些|一級|點)$'), '');
+  if (RegExp(r'^(恢復|重設)(螢幕)?亮度$|^(螢幕)?亮度恢復(預設)?$').hasMatch(value)) {
+    return AccessCommand.brightnessReset;
+  }
+  if (RegExp(r'^(恢復|重設)(字體|字型)(大小)?$|^字體恢復(預設)?$').hasMatch(value)) {
+    return AccessCommand.textReset;
+  }
+  if (RegExp(r'^((音量|聲音)(再|調|開)?(大|高|大聲|提高|放大|太小)|(再|較|調)?大聲|太小聲|調高音量)$')
+      .hasMatch(value)) {
+    return AccessCommand.volumeUp;
+  }
+  if (RegExp(r'^((音量|聲音)(再|調|關)?(小|低|小聲|降低|太大)|(再|較|調)?小聲|太大聲|調低音量)$')
+      .hasMatch(value)) {
+    return AccessCommand.volumeDown;
+  }
+  if (RegExp(r'^((螢幕|屏幕|畫面)?(亮度)?(再|調|較)?(亮|太暗)|(螢幕)?亮度調高|調高亮度)$')
+      .hasMatch(value)) {
+    return AccessCommand.brightnessUp;
+  }
+  if (RegExp(r'^((螢幕|屏幕|畫面)?(亮度)?(再|調|較)?(暗|太亮)|(螢幕)?亮度調低|調低亮度)$')
+      .hasMatch(value)) {
+    return AccessCommand.brightnessDown;
+  }
+  if (RegExp(r'^(字(體|型)?(再|調|放|較|變)?(大|太小)|放大字(體|型)?|大字)$').hasMatch(value)) {
+    return AccessCommand.textUp;
+  }
+  if (RegExp(r'^(字(體|型)?(再|調|縮|較|變)?(小|太大)|縮小字(體|型)?)$').hasMatch(value)) {
+    return AccessCommand.textDown;
+  }
+  return null;
+}
+
 final class UnknownCommand extends VoiceCommand {
   const UnknownCommand();
 }
@@ -140,6 +222,9 @@ VoiceCommand parseVoiceCommand(String transcript, {bool torchOn = false}) {
   final contact = _parseEmergencyContact(text);
   if (contact != null) return contact;
   if (_emergencyWords.hasMatch(text)) return const EmergencyCommand();
+  final bare = _bare(text);
+  final access = _accessCommand(bare);
+  if (access != null) return access;
   final place = _parsePlace(text);
   if (place == null) {
     // "帶我去消防隊" is a trip; "叫救護車" is a call.
@@ -156,7 +241,6 @@ VoiceCommand parseVoiceCommand(String transcript, {bool torchOn = false}) {
     return FlashlightCommand(on: _switchTo(text));
   }
 
-  final bare = _bare(text);
   if (_stopLocationSharing.hasMatch(bare)) {
     return const StopLocationSharingCommand();
   }
@@ -225,7 +309,14 @@ VoiceCommand? guessVoiceCommand(
   final spoken = _Spoken(transcript);
   final heard = spoken.text;
   final asWritten = parseVoiceCommand(heard, torchOn: torchOn);
+  // The broad video verb 放 can also start 放大鏡 or 放大字體.
+  if (asWritten is VideoSearchCommand && !heard.contains('播')) {
+    final short = _guessShortRequest(heard, sounds);
+    return short is AccessCommand ? short : null;
+  }
   if (!unplaced(asWritten)) return null;
+  final short = _guessShortRequest(heard, sounds);
+  if (short != null) return short;
   // An app's own name, however short.
   if (asWritten case OpenNamedAppCommand(:final name)) {
     for (final MapEntry(key: app, value: names) in _apps.entries) {
@@ -328,6 +419,77 @@ VoiceCommand? guessVoiceCommand(
     if (!unplaced(command)) return command;
   }
   return null;
+}
+
+// Only match complete requests here. Never rewrite a name, address, or SMS
+// to fit a short command. Keep the direction of adjustments unambiguous.
+const _shortRequests = [
+  '大聲一點',
+  '小聲一點',
+  '大聲一寡',
+  '小聲一寡',
+  '音量調大',
+  '音量調小',
+  '聲音太小',
+  '聲音太大',
+  '太大聲',
+  '太小聲',
+  '螢幕太暗',
+  '螢幕太亮',
+  '亮一點',
+  '暗一點',
+  '調高亮度',
+  '調低亮度',
+  '恢復亮度',
+  '字太小',
+  '字太大',
+  '字大一點',
+  '字小一點',
+  '放大字體',
+  '縮小字體',
+  '恢復字體',
+  '放大鏡',
+  '打開放大鏡',
+  '開啟放大鏡',
+  '帶我回家',
+  '我要回家',
+  '回家導航',
+  '帶我轉厝',
+  '現在幾點',
+  '今天幾號',
+  '今天星期幾',
+  '今天天氣',
+  '我在哪裡',
+  '這裡是哪裡',
+];
+
+VoiceCommand? _guessShortRequest(String heard, SoundTable sounds) {
+  final text = _bare(heard).replaceFirst(RegExp(r'了$'), '');
+  if (text.length < 3 ||
+      text.length > 8 ||
+      RegExp(r'不要|不用|不想|別|毋|莫|免|取消|停止').hasMatch(text)) {
+    return null;
+  }
+  // Allow a hesitation between words, but never skip an arbitrary syllable.
+  final compact = text.replaceFirst(RegExp(r'嗯+|呃+|那個'), '');
+  String? best;
+  int? cost;
+  var tied = false;
+  for (final phrase in _shortRequests) {
+    if (phrase.length != compact.length) continue;
+    final score = sounds.alike(compact, phrase);
+    if (score == null || (cost != null && score > cost)) continue;
+    if (score == cost) {
+      tied = true;
+    } else {
+      best = phrase;
+      cost = score;
+      tied = false;
+    }
+  }
+  if (best == null || tied) return null;
+  final match = parseVoiceCommand(best);
+  return match is UnknownCommand ? null : match;
 }
 
 /// A stretch of what was heard, and the known word it sounds like.
@@ -708,8 +870,9 @@ const _fillers = [
 ];
 const _nameEndings = [..._fillers, '嗎'];
 const _politeLead = [
+  '嗯', '呃', '那個', '好啊', '好啦', '好喔', '好',
   '請問', '請你', '請', '麻煩你', '麻煩', '拜託', //
-  '可不可以幫我', '可以幫我', '幫我', '幫忙', '你知道', '告訴我', '跟我說',
+  '可不可以幫我', '可以幫我', '可不可以', '可以', '幫我', '幫忙', '你知道', '告訴我', '跟我說',
 ];
 const _politeTail = [
   '好不好', '好嗎', '可以嗎', '可不可以', '謝謝你', '謝謝', '拜託', //

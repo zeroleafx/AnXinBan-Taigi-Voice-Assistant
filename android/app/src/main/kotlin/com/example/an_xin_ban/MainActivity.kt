@@ -15,6 +15,14 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+  private val controls = AccessibilityControls()
+
+  override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+    if (!controls.onPermission(this, code)) {
+      super.onRequestPermissionsResult(code, permissions, results)
+    }
+  }
+
   private var widgetChannel: MethodChannel? = null
 
   // The home-screen widget button that opened the app, until Flutter takes it.
@@ -58,6 +66,7 @@ class MainActivity : FlutterActivity() {
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
     TorchControl.register(this, flutterEngine)
+    controls.register(this, flutterEngine)
     AppLauncher.register(this, flutterEngine)
     widgetChannel = QuickTalkWidget.register(this, flutterEngine)
     val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "anxinban/breeze")

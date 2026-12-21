@@ -1,3 +1,4 @@
+import MediaPlayer
 import AVFoundation
 import Flutter
 import UIKit
@@ -120,6 +121,7 @@ import AuthenticationServices
       }
     }
     registerTorch(registrar.messenger())
+    DeviceControls.register(registrar.messenger())
     let channel = FlutterMethodChannel(name: "anxinban/breeze", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, reply in
       if call.method == "downloadEnvironment" {
@@ -243,3 +245,163 @@ import AuthenticationServices
 }
 
 private let speechQueue = DispatchQueue(label: "anxinban.breeze", qos: .userInitiated)
+
+private final class DeviceControls: NSObject {
+  private weak var screen: UIScreen?
+  private var original: CGFloat?
+  private var last: CGFloat?
+
+  static func register(_ messenger: FlutterBinaryMessenger) {
+    let controls = DeviceControls()
+    NotificationCenter.default.addObserver(controls, selector: #selector(restore),
+      name: UIApplication.didEnterBackgroundNotification, object: nil)
+    FlutterMethodChannel(name: "anxinban/controls", binaryMessenger: messenger)
+      .setMethodCallHandler { call, reply in controls.handle(call.method, reply) }
+  }
+
+  @objc private func restore() {
+    if let screen, let original, let last, abs(screen.brightness - last) < 0.01 {
+      screen.brightness = original
+    }
+    original = nil
+    last = nil
+  }
+
+  private func handle(_ action: String, _ reply: @escaping FlutterResult) {
+    guard let window = UIApplication.shared.connectedScenes
+      .compactMap({ $0 as? UIWindowScene }).filter({ $0.activationState == .foregroundActive })
+      .flatMap({ $0.windows }).first(where: { $0.isKeyWindow }),
+      let root = window.rootViewController, root.presentedViewController == nil,
+      let display = window.windowScene?.screen else { reply("error"); return }
+    switch action {
+    case "brightnessReset":
+      restore()
+      reply("ok")
+    case "brightnessUp", "brightnessDown":
+      let current = display.brightness
+      let next = action == "brightnessUp" ? min(1, current + 0.15) : min(current, max(0.1, current - 0.15))
+      guard next != current else { reply("limit"); return }
+      if last == nil || abs((last ?? current) - current) > 0.01 { original = current }
+      screen = display
+      display.brightness = next
+      last = display.brightness
+      reply("ok")
+    case "volumeUp", "volumeDown":
+      let panel = VolumePanel()
+      panel.title = action == "volumeUp" ? "向右滑動，調大音量" : "向左滑動，調小音量"
+      panel.sheetPresentationController?.detents = [.medium()]
+      root.present(panel, animated: true) { reply("slider") }
+    case "magnifier":
+      AVCaptureDevice.requestAccess(for: .video) { granted in
+        DispatchQueue.main.async {
+          guard granted else { reply("denied"); return }
+          guard root.view.window != nil, root.presentedViewController == nil,
+                let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+                let input = try? AVCaptureDeviceInput(device: camera)
+          else { reply("error"); return }
+          let magnifier = MagnifierPanel()
+          guard magnifier.session.canAddInput(input) else { reply("error"); return }
+          magnifier.session.addInput(input)
+          magnifier.camera = camera
+          magnifier.modalPresentationStyle = .fullScreen
+          root.present(magnifier, animated: true) { reply("ok") }
+        }
+      }
+    default: reply(FlutterMethodNotImplemented)
+    }
+  }
+}
+
+private func controlButton(_ title: String, action: @escaping () -> Void) -> UIButton {
+  var config = UIButton.Configuration.filled()
+  config.baseBackgroundColor = UIColor(red: 0.13, green: 0.42, blue: 0.28, alpha: 1)
+  config.cornerStyle = .large
+  let button = UIButton(configuration: config, primaryAction: UIAction(title: title) { _ in action() })
+  button.titleLabel?.font = .preferredFont(forTextStyle: .title2)
+  button.heightAnchor.constraint(greaterThanOrEqualToConstant: 60).isActive = true
+  return button
+}
+
+private final class VolumePanel: UIViewController {
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .systemBackground
+    let label = UILabel()
+    label.font = .preferredFont(forTextStyle: .title2)
+    label.text = title
+    label.numberOfLines = 0
+    label.textAlignment = .center
+    let slider = MPVolumeView()
+    slider.heightAnchor.constraint(equalToConstant: 44).isActive = true
+    let close = controlButton("完成") { [weak self] in self?.dismiss(animated: true) }
+    let stack = UIStackView(arrangedSubviews: [label, slider, close])
+    stack.axis = .vertical
+    stack.spacing = 24
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(stack)
+    NSLayoutConstraint.activate([
+      stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+      stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 28),
+      stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -28)
+    ])
+  }
+}
+
+private final class MagnifierPanel: UIViewController {
+  let session = AVCaptureSession()
+  var camera: AVCaptureDevice!
+  private let queue = DispatchQueue(label: "anxinban.magnifier")
+  private lazy var preview = AVCaptureVideoPreviewLayer(session: session)
+  private let bar = UIStackView()
+  private var factors = [UIButton]()
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .black
+    preview.videoGravity = .resizeAspectFill
+    view.layer.addSublayer(preview)
+    bar.distribution = .fillEqually
+    bar.spacing = 8
+    bar.translatesAutoresizingMaskIntoConstraints = false
+    for factor in [1, 2, 4] {
+      let button = controlButton("\(factor)×") { [weak self] in self?.zoom(factor) }
+      button.tag = factor
+      button.isEnabled = CGFloat(factor) <= camera.activeFormat.videoMaxZoomFactor
+      factors.append(button)
+      bar.addArrangedSubview(button)
+    }
+    bar.addArrangedSubview(controlButton("關閉") { [weak self] in self?.dismiss(animated: true) })
+    view.addSubview(bar)
+    NSLayoutConstraint.activate([
+      bar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+      bar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+      bar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12)
+    ])
+    zoom(camera.activeFormat.videoMaxZoomFactor >= 2 ? 2 : 1)
+  }
+
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    preview.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: max(0, bar.frame.minY - 12))
+  }
+
+  private func zoom(_ factor: Int) {
+    guard let camera, (try? camera.lockForConfiguration()) != nil else { return }
+    defer { camera.unlockForConfiguration() }
+    camera.videoZoomFactor = min(CGFloat(factor), camera.activeFormat.videoMaxZoomFactor)
+    for button in factors {
+      button.isSelected = button.tag == factor
+      button.configuration?.baseBackgroundColor = button.isSelected ? .systemBlue : .systemGreen
+    }
+  }
+
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    queue.async { [session] in session.startRunning() }
+  }
+
+  override func viewWillDisappear(_ animated: Bool) {
+    super.viewWillDisappear(animated)
+    queue.async { [session] in session.stopRunning() }
+  }
+}

@@ -5,6 +5,8 @@
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
 	<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>com.anxinban.app</string></array></dict></array>
+	<key>NSCameraUsageDescription</key>
+	<string>開啟放大鏡時，使用後置相機即時放大文字，不會儲存照片。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>安心BAN需要使用麥克風錄下您的台語語音，錄音只儲存在此裝置。</string>
 	<key>NSContactsUsageDescription</key>

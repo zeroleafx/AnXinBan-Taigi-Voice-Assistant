@@ -123,6 +123,23 @@ const _written = 'ài chhi̍h sàng-chhut';
 
 /// Card titles that never change.
 const _fixed = {
+  '設定住家地址': 'Chhiánn siat tēng chhù ê tē chí',
+  '要設為住家嗎？': 'Chit ūi sī lí ê chhù bô',
+  '已儲存住家地址': 'Í keng kì lo̍h chhù ê tē chí ah',
+  '住家地址儲存失敗': 'Chhù ê tē chí bōe kì lo̍h lâi',
+  '請家人在常用地址設定住家': 'Chhiánn ka jîn siat tēng chhù ê tē chí',
+  '還沒設定住家地址': 'Iáu bōe siat tēng chhù ê tē chí',
+  '已調整媒體音量': 'Im liōng í keng tiâu hó ah',
+  '已調整螢幕亮度': 'Pîn bō͘ í keng tiâu hó ah',
+  '已恢復螢幕亮度': 'Pîn bō͘ í keng ho̍k goân ah',
+  '文字已放大': 'Jī í keng pàng tōa ah',
+  '文字已縮小': 'Jī í keng sok sió ah',
+  '已恢復文字大小': 'Jī í keng ho̍k goân ah',
+  '已開啟放大鏡': 'Í keng phah khui hòng tāi kiàn ah',
+  '請滑動調整音量': 'Chhiánn ēng chhiú tiâu im liōng',
+  '已經調到極限了': 'Í keng tiâu kàu kēk hān ah',
+  '請允許使用相機': 'Chhiánn hún chún sú iōng siòng ki',
+  '目前無法使用這項功能': 'Chit má bē tàng ēng',
   // The question is short; the advice below is read in full.
   '對方要求你做什麼？': 'I kiò lí chò siánn Mài kóng bi̍t-bé',
   '先不要匯款': 'Mài hō͘ i chînn Tāi-seng mn̄g ka-jîn',
