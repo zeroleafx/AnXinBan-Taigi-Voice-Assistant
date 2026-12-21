@@ -302,18 +302,25 @@ void main() {
     }
 
     test('short requests tolerate filler and sound errors without changing payloads', () {
-      expect(guess('好 大生一點'),AccessCommand.volumeUp);
-      expect(guess('字嗯太小了'),AccessCommand.textUp);
-      expect(guess('螢幕太案'),AccessCommand.brightnessUp);
-      expect(guess('打開放大境'),AccessCommand.magnifier);
-      expectGuess('好 帶我回加',goesTo('家'));
-      expectGuess('好 現在幾典',isA<TimeCommand>());
-      expectGuess('好 開手店筒',torch(on:true));
-      expectGuess('嗯 打店話給阿明',calls('阿明'));
-      for (final input in ['不要大聲一點','不要大生一點','不要打開放大境','好像有點大聲']) {
-        expect(guess(input) ?? parseVoiceCommand(input),isNot(isA<AccessCommand>()),reason:input);
+      expect(guess('好 大生一點'), AccessCommand.volumeUp);
+      expect(guess('字嗯太小了'), AccessCommand.textUp);
+      expect(guess('螢幕太案'), AccessCommand.brightnessUp);
+      expect(guess('打開放大境'), AccessCommand.magnifier);
+      expect(guess('播放大聲一點'), isNull);
+      expect(guess('傳簡訊給阿明說大生一點'), isNull);
+      expect(guess('好 今天填氣'), isA<WeatherCommand>());
+      expectGuess('好 帶我回加', goesTo('家'));
+      expectGuess('好 現在幾典', isA<TimeCommand>());
+      expectGuess('好 開手店筒', torch(on: true));
+      expectGuess('嗯 打店話給阿明', calls('阿明'));
+      for (final input in ['不要大聲一點', '不要大生一點', '不要打開放大境', '好像有點大聲']) {
+        expect(
+          guess(input) ?? parseVoiceCommand(input),
+          isNot(isA<AccessCommand>()),
+          reason: input,
+        );
       }
-      expect(parseVoiceCommand('傳簡訊給阿明說好 大聲一點'),writes('阿明','好 大聲一點'));
+      expect(parseVoiceCommand('傳簡訊給阿明說好 大聲一點'), writes('阿明', '好 大聲一點'));
     });
 
     test('a word that sounds like a known one is read as that word', () {

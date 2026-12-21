@@ -309,6 +309,11 @@ VoiceCommand? guessVoiceCommand(
   final spoken = _Spoken(transcript);
   final heard = spoken.text;
   final asWritten = parseVoiceCommand(heard, torchOn: torchOn);
+  // The broad video verb 放 can also start 放大鏡 or 放大字體.
+  if (asWritten is VideoSearchCommand && !heard.contains('播')) {
+    final short = _guessShortRequest(heard, sounds);
+    return short is AccessCommand ? short : null;
+  }
   if (!unplaced(asWritten)) return null;
   final short = _guessShortRequest(heard, sounds);
   if (short != null) return short;
@@ -419,27 +424,61 @@ VoiceCommand? guessVoiceCommand(
 // Only match complete requests here. Never rewrite a name, address, or SMS
 // to fit a short command. Keep the direction of adjustments unambiguous.
 const _shortRequests = [
-  '大聲一點','小聲一點','大聲一寡','小聲一寡','音量調大','音量調小',
-  '聲音太小','聲音太大','太大聲','太小聲',
-  '螢幕太暗','螢幕太亮','亮一點','暗一點','調高亮度','調低亮度','恢復亮度',
-  '字太小','字太大','字大一點','字小一點','放大字體','縮小字體','恢復字體',
-  '放大鏡','打開放大鏡','開啟放大鏡','帶我回家','我要回家','回家導航','帶我轉厝',
-  '現在幾點','今天幾號','今天星期幾','今天天氣','我在哪裡','這裡是哪裡',
+  '大聲一點',
+  '小聲一點',
+  '大聲一寡',
+  '小聲一寡',
+  '音量調大',
+  '音量調小',
+  '聲音太小',
+  '聲音太大',
+  '太大聲',
+  '太小聲',
+  '螢幕太暗',
+  '螢幕太亮',
+  '亮一點',
+  '暗一點',
+  '調高亮度',
+  '調低亮度',
+  '恢復亮度',
+  '字太小',
+  '字太大',
+  '字大一點',
+  '字小一點',
+  '放大字體',
+  '縮小字體',
+  '恢復字體',
+  '放大鏡',
+  '打開放大鏡',
+  '開啟放大鏡',
+  '帶我回家',
+  '我要回家',
+  '回家導航',
+  '帶我轉厝',
+  '現在幾點',
+  '今天幾號',
+  '今天星期幾',
+  '今天天氣',
+  '我在哪裡',
+  '這裡是哪裡',
 ];
 
 VoiceCommand? _guessShortRequest(String heard, SoundTable sounds) {
   final text = _bare(heard).replaceFirst(RegExp(r'了$'), '');
-  if (text.length < 3 || text.length > 8 ||
-      RegExp(r'不要|不用|不想|別|毋|莫|免|取消|停止').hasMatch(text)) return null;
+  if (text.length < 3 ||
+      text.length > 8 ||
+      RegExp(r'不要|不用|不想|別|毋|莫|免|取消|停止').hasMatch(text)) {
+    return null;
+  }
   // Allow a hesitation between words, but never skip an arbitrary syllable.
   final compact = text.replaceFirst(RegExp(r'嗯+|呃+|那個'), '');
   String? best;
-  var cost = 6;
+  int? cost;
   var tied = false;
   for (final phrase in _shortRequests) {
     if (phrase.length != compact.length) continue;
     final score = sounds.alike(compact, phrase);
-    if (score == null || score > cost) continue;
+    if (score == null || (cost != null && score > cost)) continue;
     if (score == cost) {
       tied = true;
     } else {
