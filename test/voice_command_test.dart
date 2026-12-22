@@ -72,6 +72,100 @@ void main() {
     expectCommand('看簡訊', opens(PhoneApp.messages));
   });
 
+  test('hears what is wrong as a request to fix it', () {
+    for (final said in [
+      '聽不到聲音',
+      '我聽不到聲音了',
+      '我聽不清楚',
+      '聲音聽不清楚',
+      '我聽不太清楚啦',
+      '聽不到你的聲音',
+      '手機沒有聲音',
+      '手機怎麼沒聲音',
+      '我聽袂著聲',
+      '聽袂清楚',
+      '手機無聲',
+      '聲音傷細，較大聲一點',
+      '聽不到，大聲一點',
+    ]) {
+      expect(parseVoiceCommand(said), AccessCommand.volumeUp, reason: said);
+    }
+    for (final said in [
+      '字看不清楚',
+      '我字看不清楚啦',
+      '我看不清楚字',
+      '看不到字',
+      '手機的字看不清楚',
+      '螢幕上的字我看不清楚',
+      '字我看不到',
+      '字看袂清楚',
+      '我看無字',
+      '字傷細',
+      '字看不清楚，放大一點',
+    ]) {
+      expect(parseVoiceCommand(said), AccessCommand.textUp, reason: said);
+    }
+    for (final said in [
+      '看不清楚',
+      '我看不到了',
+      '電話聽不到聲音',
+      '他聽不到聲音',
+      '我聽不懂',
+      '我不是聽不到聲音',
+      '看不清楚字幕',
+    ]) {
+      expect(
+        parseVoiceCommand(said),
+        isNot(isA<AccessCommand>()),
+        reason: said,
+      );
+      expect(
+        guessVoiceCommand(said, shippedSounds),
+        isNot(isA<AccessCommand>()),
+        reason: said,
+      );
+    }
+    expectCommand('傳簡訊給阿明說我聽不到聲音', writes('阿明', '我聽不到聲音'));
+    expectCommand('打給阿明說我字看不清楚', isNot(isA<AccessCommand>()));
+  });
+
+  test('calls whoever someone wants to talk to on the phone', () {
+    for (final (said, name) in [
+      ('我要找陳怡君講電話', '陳怡君'),
+      ('我想找阿明講電話。', '阿明'),
+      ('我欲揣阿明講電話', '阿明'),
+      ('我想要跟女兒講電話', '女兒'),
+      ('我想和林老師通電話', '林老師'),
+      ('我要跟阿明講一下電話', '阿明'),
+      ('我要找阿明通話', '阿明'),
+      ('幫我找我女兒講電話好嗎', '女兒'),
+      ('請幫我找阿明說電話', '阿明'),
+      ('找陳和平講電話', '陳和平'),
+      ('我要找誰講電話', ''),
+    ]) {
+      expectCommand(said, calls(name));
+    }
+    // Not asking for a call, or part of something longer.
+    for (final said in [
+      '我不想跟阿明講電話',
+      '不要找阿明講電話',
+      '我跟阿明講電話',
+      '我剛剛找阿明講電話',
+      '我在跟阿明講電話',
+      '我要找阿明講電話的時候',
+      '我要找時間跟阿明講電話',
+      '我要找人講電話',
+      '我要找你講電話',
+      '我要找陳怡君',
+    ]) {
+      expectCommand(said, isNot(isA<CallContactCommand>()));
+    }
+    expectCommand('傳簡訊給阿明說我要找女兒講電話', writes('阿明', '我要找女兒講電話'));
+    expectCommand('用LINE跟女兒講電話', isNot(isA<CallContactCommand>()));
+    // 店話 sounds like 電話.
+    expect(guessVoiceCommand('我要找阿明講店話', shippedSounds), calls('阿明'));
+  });
+
   test('calls a contact by name', () {
     expectCommand('幫我打電話給阿明', calls('阿明'));
     expectCommand('幫我打電話予阿明', calls('阿明'));

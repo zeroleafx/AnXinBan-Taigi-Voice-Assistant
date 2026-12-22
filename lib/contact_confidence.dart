@@ -36,7 +36,7 @@ double contactConfidence(
     if (cost != null) {
       phonetic = max(phonetic ?? 0.0, 1 - cost / (10 * query.length));
     } else if (query.length >= 2 && label.length > query.length) {
-      final part = sounds.within(query, label, name: true);
+      final part = sounds.within(query, label, name: true, heardIsPart: true);
       if (part != null) {
         phonetic = max(phonetic ?? 0.0, .85 - part / (10 * query.length));
       }

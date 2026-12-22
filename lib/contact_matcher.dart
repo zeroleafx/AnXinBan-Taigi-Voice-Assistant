@@ -213,14 +213,19 @@ int _soundScore(String query, String name, SoundTable sounds) {
   // "美齡" for 陳美玲, or "美齡阿姨" for 美玲.
   final (part, of) = query.length < name.length ? (query, name) : (name, query);
   if (part.length >= 2) {
-    final cost = sounds.within(part, of, name: true);
+    final cost = sounds.within(
+      part,
+      of,
+      name: true,
+      heardIsPart: query.length < name.length,
+    );
     if (cost != null) return 7000 - _apart(cost, part);
   }
   // "銘哥" for 阿明.
   final core = _core(query);
   if (core == query) return 0;
   final cost =
-      sounds.within(core, name, name: true) ??
+      sounds.within(core, name, name: true, heardIsPart: true) ??
       sounds.alike(core, _core(name), name: true);
   return cost == null ? 0 : 5000 - _apart(cost, core);
 }

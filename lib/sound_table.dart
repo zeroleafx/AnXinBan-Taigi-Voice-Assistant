@@ -31,7 +31,7 @@ const _mostCost = 5;
 class SoundTable {
   /// Reads the lines of `assets/fuzzy/char_readings.txt`: T (Taiwanese) or M
   /// (Mandarin), a syllable without its tone, and every character read so.
-  SoundTable.parse(String lines) {
+  SoundTable.parse(String lines) : _sounds = {}, _adaptiveCost = null {
     final readings = <int, List<String>>{};
     final loose = <String, String>{};
     for (final line in lines.split('\n')) {
@@ -77,7 +77,51 @@ class SoundTable {
 
   /// Each character's readings, and the same readings with easily mistaken
   /// sounds folded together.
-  final _sounds = <int, ({List<String> same, List<String> close})>{};
+  final Map<int, ({List<String> same, List<String> close})> _sounds;
+  final int? Function(String key)? _adaptiveCost;
+
+  SoundTable._personalized(this._sounds, this._adaptiveCost);
+
+  /// A per-request view of the bundled table. The shared table is never
+  /// mutated, and only name matching can consult the learned costs.
+  SoundTable withAdaptiveCosts(int? Function(String key) cost) =>
+      SoundTable._personalized(_sounds, cost);
+
+  /// A directed phonetic confusion observed in an explicitly edited name.
+  /// One changed Han character, with the rest identical, avoids learning
+  /// arbitrary aliases or a change of intended contact as an ASR error.
+  String? correctionKey(String heard, String corrected) {
+    final a = heard.runes.toList(), b = corrected.runes.toList();
+    if (a.length != b.length ||
+        a.length < 2 ||
+        a.length > 12 ||
+        [...a, ...b].any((rune) => rune < 0x4e00 || rune > 0x9fff)) {
+      return null;
+    }
+    String? key;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] == b[i]) continue;
+      if (key != null || _between(a[i], b[i]) != _closeSound) return null;
+      key = _confusionKey(a[i], b[i]);
+    }
+    return key;
+  }
+
+  /// Generalize across characters with the same unambiguous pronunciation
+  /// pair. Polyphonic/dual-language matches use the actual character pair
+  /// instead of guessing which reading the elder used.
+  String _confusionKey(int heard, int word) {
+    final pairs = <String>{};
+    String folded(String reading) => reading[0] == 'T'
+        ? 'T${looseTaigi(reading.substring(1))}'
+        : 'M${looseMandarin(reading.substring(1))}';
+    for (final a in _sounds[heard]!.same) {
+      for (final b in _sounds[word]!.same) {
+        if (a != b && folded(a) == folded(b)) pairs.add('$a>$b');
+      }
+    }
+    return pairs.length == 1 ? 'sound:${pairs.single}' : 'han:$heard>$word';
+  }
 
   /// What it costs to take [heard] for [word], or null when they do not
   /// sound alike. 0 means they are written the same.
@@ -95,12 +139,17 @@ class SoundTable {
 
   /// The least [alike] cost between [part] and any stretch of [whole] that
   /// is as long, or null: "美齡" is within 陳美玲.
-  int? within(String part, String whole, {bool name = false}) {
+  int? within(
+    String part,
+    String whole, {
+    bool name = false,
+    bool heardIsPart = false,
+  }) {
     final a = whole.runes.toList();
     final b = part.runes.toList();
     int? least;
     for (var start = 0; start + b.length <= a.length; start++) {
-      final cost = _alike(a, start, b, name);
+      final cost = _alike(a, start, b, name, reverse: heardIsPart);
       if (cost != null && (least == null || cost < least)) least = cost;
     }
     return least;
@@ -153,7 +202,13 @@ class SoundTable {
   }
 
   /// Compares [b] with as many characters of [a] from [start] on.
-  int? _alike(List<int> a, int start, List<int> b, bool name) {
+  int? _alike(
+    List<int> a,
+    int start,
+    List<int> b,
+    bool name, {
+    bool reverse = false,
+  }) {
     if (b.isEmpty) return null;
     final mayDiffer = name ? b.length : max(1, b.length ~/ 2);
     // One character alone is too little to go on for a sound that is only
@@ -163,7 +218,18 @@ class SoundTable {
     var cost = 0;
     for (var i = 0; i < b.length; i++) {
       if (a[start + i] == b[i]) continue;
-      final step = _between(a[start + i], b[i]);
+      final heard = reverse ? b[i] : a[start + i];
+      final word = reverse ? a[start + i] : b[i];
+      var step = _between(heard, word);
+      // Never turn a close pronunciation into a homophone or extend it
+      // to single-character queries or unrelated sounds.
+      if (name &&
+          b.length >= 2 &&
+          step == _closeSound &&
+          _adaptiveCost != null) {
+        final learned = _adaptiveCost(_confusionKey(heard, word));
+        if (learned != null) step = learned.clamp(2, _closeSound);
+      }
       if (step == null || step > farthest) return null;
       cost += step;
       if (++differ > mayDiffer || cost > _mostCost) return null;

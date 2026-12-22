@@ -713,12 +713,16 @@ class AssistantController extends ChangeNotifier {
     Future<AssistantOutcome?> Function(ContactEntry contact)? unsure,
   }) async {
     final scores = correct ? (_attempt?.scores ?? <ContactEntry, int>{}) : null;
+    final learnedSounds = correct && learningEnabled
+        ? await feedback?.adaptiveSounds(sounds, _now())
+        : null;
+    final contactSounds = learningEnabled ? learnedSounds ?? sounds : sounds;
     Future<AssistantOutcome?> offer(
       List<ContactEntry> found, {
       ContactEntry? pinned,
     }) async {
       var checkTitle = false;
-      var checkEdit = false;
+      var checkRecovered = false;
       var offerAlias = false;
       if (correct) {
         final key = normalizeTranscript(name);
@@ -742,17 +746,27 @@ class AssistantController extends ChangeNotifier {
             pinned == null &&
             assigned.isEmpty &&
             needsTitleCheck(key, candidates);
-        checkEdit =
+        checkRecovered =
             pinned == null &&
             assigned.isEmpty &&
-            candidates.any((c) => isNameEditScore(scores?[c]));
+            candidates.any(
+              (c) =>
+                  isNameEditScore(scores?[c]) ||
+                  (!identical(contactSounds, sounds) &&
+                      matchContacts(
+                        key,
+                        [c],
+                        sounds: sounds,
+                        checkTitles: true,
+                      ).isEmpty),
+            );
         found = confidenceChoices(
           key,
           candidates,
           scores!,
           assigned: assigned,
           history: history,
-          sounds: sounds,
+          sounds: contactSounds,
         );
         if (found.isEmpty) {
           return AssistantOutcome(
@@ -770,7 +784,7 @@ class AssistantController extends ChangeNotifier {
       }
       if (found.length == 1) {
         if (checkTitle ||
-            checkEdit ||
+            checkRecovered ||
             (offerAlias && scores?[found.single] == 6000)) {
           return _identifyTitle(name, found.single);
         }
@@ -789,7 +803,7 @@ class AssistantController extends ChangeNotifier {
         ],
         choices: found,
         callTurn: correct ? CallTurn.select : null,
-        onChoice: checkEdit
+        onChoice: checkRecovered
             ? (contact) => _afterIdentification(name, contact)
             : offerAlias
             ? (contact) async => _askAlias(name, contact)
@@ -825,7 +839,7 @@ class AssistantController extends ChangeNotifier {
         ...access.contacts.where((contact) => !listed(contact)),
       ],
       limit: 3,
-      sounds: sounds,
+      sounds: contactSounds,
       includePhoneticAlternatives: true,
       checkTitles: correct,
       allowNameEdits: correct,
@@ -1058,7 +1072,15 @@ class AssistantController extends ChangeNotifier {
               return _askAlias(name, picked, failed: true);
             }
             if (_attempt?.name != name) {
-              _attempt = CallAttempt(name)..manual = true;
+              final original = _attempt?.name;
+              _attempt = CallAttempt(name)
+                ..manual = true
+                ..phoneticCorrection = original != null && learningEnabled
+                    ? sounds?.correctionKey(
+                        normalizeTranscript(original),
+                        normalizeTranscript(name),
+                      )
+                    : null;
             }
             _attempt?.remembered = true;
             return _call(picked);

@@ -27,7 +27,7 @@ into a phone action and `lib/phone_actions.dart` performs it:
 |---|---|
 | 幫我開 LINE、開 YouTube、上臉書、開地圖、看簡訊 | Opens the app (or says it is not installed) |
 | 打開相機、打開相簿、開 Instagram | Android: any installed app, by the name under its icon. iOS: a short list of apps with a known link |
-| 打電話予阿明、打給女兒、給阿明打電話 | Finds the name in Contacts; asks which one if several match; dials |
+| 打電話予阿明、打給女兒、給阿明打電話、我要找阿明講電話 | Finds the name in Contacts; asks which one if several match; dials |
 | 打 119、撥零九一二…、叫救護車、報警 | Dials the spoken number, 119 or 110 |
 | 救命、我跌倒了 | Calls the emergency contact and shows the help card (also behind the SOS button, which calls no one by itself): call the contact, call 119, send the location |
 | 把女兒設成緊急聯絡人、設定緊急聯絡人、取消緊急聯絡人 | Chooses who is called first in an emergency; saved on the phone |

@@ -799,6 +799,91 @@ void main() {
     },
   );
 
+  test(
+    'only a saved edited alias and a confirmed dial teach phonetics',
+    () async {
+      final history = CallFeedback.memory();
+      final controller = AssistantController(
+        phone,
+        aliases: CallAliases.memory(),
+        feedback: history,
+        editAlias: (name) async => name == '阿新' ? '阿星' : name,
+        now: () => DateTime.utc(2026, 12, 23),
+      )..sounds = shippedSounds;
+      addTearDown(controller.dispose);
+      phone.contacts = const [
+        ContactEntry(name: '阿星', numbers: ['0911']),
+      ];
+      phone.picked = phone.contacts.single;
+      Future<void> press(String label) => controller.press(
+        controller.outcome!.buttons.singleWhere(
+          (button) => button.label == label,
+        ),
+      );
+      await controller.handle('打給阿新');
+      await press('改選其他人');
+      await press('修改稱謂');
+      await press('記住稱謂');
+      expect(phone.dialed, isEmpty);
+      await press('取消');
+      expect(
+        (await history.history()).every((e) => e['phonetic'] == null),
+        true,
+      );
+      await controller.handle('打給阿新');
+      await press('改選其他人');
+      await press('修改稱謂');
+      await press('記住稱謂');
+      await press('確認');
+      final events = await history.history();
+      expect(events.where((e) => e['phonetic'] != null), hasLength(1));
+      expect(phone.dialed, ['0911']);
+    },
+  );
+
+  test(
+    'a new adaptive match still requires identity and respects opt-out',
+    () async {
+      final history = CallFeedback.memory();
+      final now = DateTime.utc(2026, 12, 23);
+      const target = ContactEntry(name: '王星凌', numbers: ['0918']);
+      phone.contacts = [target];
+      for (final pair in [
+        shippedSounds.correctionKey('阿新', '阿星'),
+        shippedSounds.correctionKey('小林', '小凌'),
+      ]) {
+        for (var i = 0; i < 5; i++) {
+          history.record(
+            CallAttempt('corrected')
+              ..remembered = true
+              ..phoneticCorrection = pair,
+            target,
+            true,
+            now,
+          );
+        }
+      }
+      final controller = AssistantController(
+        phone,
+        aliases: CallAliases.memory(),
+        feedback: history,
+        now: () => now,
+      )..sounds = shippedSounds;
+      addTearDown(controller.dispose);
+      await controller.handle('打給王新林');
+      expect(controller.outcome?.aliasPrompt?.identify, true);
+      expect(phone.dialed, isEmpty);
+      await controller.press(
+        controller.outcome!.buttons.singleWhere((b) => b.label == '取消'),
+      );
+      controller.suspendLearning();
+      await controller.handle('打給王新林');
+      expect(controller.outcome?.aliasPrompt, isNull);
+      expect(controller.outcome?.title, contains('找不到'));
+      expect(phone.dialed, isEmpty);
+    },
+  );
+
   group('surname and title', () {
     const zhang = ContactEntry(name: '張志豪', numbers: ['0911']);
     setUp(() {

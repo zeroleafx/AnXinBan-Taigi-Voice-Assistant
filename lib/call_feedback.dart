@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'contact_matcher.dart';
+import 'sound_table.dart';
 import 'voice_command.dart';
 
 class CallAttempt {
@@ -14,6 +15,9 @@ class CallAttempt {
   List<ContactEntry> shown = const [];
   bool manual = false;
   bool remembered = false;
+  // Set only when a user edits a plausible one-character transcription
+  // error and explicitly saves the correction. The raw pair stays in RAM.
+  String? phoneticCorrection;
 
   Map<String, dynamic> event(
     ContactEntry selected,
@@ -35,6 +39,8 @@ class CallAttempt {
       'confirmed': confirmed,
       'manual': manual,
       'remembered': remembered,
+      if (confirmed && remembered && phoneticCorrection != null)
+        'phonetic': id('phonetic:$phoneticCorrection'),
     };
   }
 }
@@ -75,6 +81,54 @@ class CallFeedback {
   static String Function(String) _identifier(String key) {
     final mac = Hmac(sha256, base64Decode(key));
     return (value) => base64UrlEncode(mac.convert(utf8.encode(value)).bytes);
+  }
+
+  /// Reuse the bounded, per-profile encrypted-storage history. Two distinct
+  /// saved corrections are required, and old evidence loses weight. The
+  /// profile's HMAC protects the confusion keys just like contact identifiers.
+  Future<SoundTable?> adaptiveSounds(SoundTable? base, DateTime now) async {
+    if (base == null) return null;
+    try {
+      await _pending.timeout(const Duration(milliseconds: 250));
+      final raw = await _read().timeout(const Duration(milliseconds: 250));
+      if (raw == null) return base;
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final id = _identifier(data['key'] as String);
+      final weights = <String, double>{};
+      final counts = <String, int>{};
+      for (final event in data['events'] as List) {
+        final pair = event['phonetic'];
+        if (pair is! String ||
+            event['confirmed'] != true ||
+            event['remembered'] != true) {
+          continue;
+        }
+        final time = DateTime.tryParse(event['time'] as String);
+        if (time == null || time.isAfter(now)) continue;
+        final age = now.difference(time).inSeconds;
+        final vote = pow(
+          0.5,
+          age / const Duration(days: 30).inSeconds,
+        ).toDouble();
+        weights[pair] = (weights[pair] ?? 0) + vote;
+        counts[pair] = (counts[pair] ?? 0) + 1;
+      }
+      final costs = {
+        for (final entry in weights.entries)
+          if (counts[entry.key]! >= 2 && entry.value >= 1.5)
+            entry.key: max(
+              2,
+              4 - (3 * entry.value / (entry.value + 3)).round(),
+            ),
+      };
+      if (costs.isEmpty) return base;
+      final cache = <String, int?>{};
+      return base.withAdaptiveCosts(
+        (key) => cache.putIfAbsent(key, () => costs[id('phonetic:$key')]),
+      );
+    } catch (_) {
+      return base;
+    }
   }
 
   /// A single confirmation cannot influence a decision. Older confirmations

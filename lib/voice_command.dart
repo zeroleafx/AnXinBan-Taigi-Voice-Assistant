@@ -155,6 +155,32 @@ final class SetHomeCommand extends VoiceCommand {
   const SetHomeCommand();
 }
 
+const _cannot = r'(?:不太|不|袂|未|無法度|沒辦法|沒法)';
+const _saidBy = r'(?:我|阮)?(?:都|攏|還是|猶原)?';
+
+/// "聽不到聲音", "手機沒聲音". "電話聽不到聲音" is left out: this turns up the
+/// media volume, not a call's.
+final _cannotHear = RegExp(
+  '^(?:'
+  '$_saidBy(?:手機|聲音)?$_saidBy聽(?:$_cannot(?:到|著|見|清楚|清)|沒有|沒|無)'
+  '(?:手機的?|你的?)?(?:聲音|聲|說話|講話)?'
+  '|(?:手機|這支手機)?(?:怎麼|哪會)?(?:都|攏)?(?:沒有|沒|無)(?:聲音|聲)'
+  '|(?:聲音|聲)傷(?:細|小)|傷細聲'
+  r')(?:(?:再|較|調)?大聲)?$',
+);
+
+/// "字看不清楚". The writing has to be named: "看不清楚" may be about a dark
+/// screen, and "我看不到了" about the eyes.
+final _cannotReadText = RegExp(
+  '^(?:'
+  '$_saidBy(?:手機的?|螢幕上?的?|上面的?|這個|這)?(?:字體|字型|字)$_saidBy'
+  '看(?:$_cannot(?:到|著|見|清楚|清)|無)'
+  '|$_saidBy看(?:$_cannot(?:到|著|見|清楚|清)|無)'
+  '(?:手機的?|螢幕上?的?|上面的?|這個|這些|這)?(?:字體|字型|字)'
+  '|(?:字體|字型|字)傷(?:細|小)'
+  r')(?:(?:再|較|調|放|變)?大)?$',
+);
+
 VoiceCommand? _accessCommand(String request) {
   // Strip conversational wording only for these whole-utterance commands.
   final text = request
@@ -182,6 +208,8 @@ VoiceCommand? _accessCommand(String request) {
   if (RegExp(r'^(恢復|重設)(字體|字型)(大小)?$|^字體恢復(預設)?$').hasMatch(value)) {
     return AccessCommand.textReset;
   }
+  if (_cannotHear.hasMatch(value)) return AccessCommand.volumeUp;
+  if (_cannotReadText.hasMatch(value)) return AccessCommand.textUp;
   if (RegExp(r'^((音量|聲音)(再|調|開)?(大|高|大聲|提高|放大|太小)|(再|較|調)?大聲|太小聲|調高音量)$')
       .hasMatch(value)) {
     return AccessCommand.volumeUp;
@@ -431,6 +459,8 @@ const _shortRequests = [
   '音量調大',
   '音量調小',
   '聲音太小',
+  '聽不到聲音',
+  '聽不清楚',
   '聲音太大',
   '太大聲',
   '太小聲',
@@ -442,6 +472,7 @@ const _shortRequests = [
   '調低亮度',
   '恢復亮度',
   '字太小',
+  '字看不清楚',
   '字太大',
   '字大一點',
   '字小一點',
@@ -631,6 +662,12 @@ VoiceCommand? _parseCall(String text) {
     if (match != null) {
       target = match.group(1)!;
       break;
+    }
+  }
+  if (target == null) {
+    final who = _talkTo.firstMatch(_bare(text))?.group(1);
+    if (who != null && !_people.contains(who)) {
+      target = _whoWords.contains(who) ? '' : who;
     }
   }
   final digits = _dialDigits.firstMatch(text);
@@ -834,6 +871,14 @@ final _callPatterns = [
   // 聯絡阿明
   RegExp(r'(?:聯絡|連絡)(.+)$'),
 ];
+
+/// "我要找阿明講電話", when that is all that is said. Without 要 or 想,
+/// "我跟阿明講電話" tells what happened, so 我 needs one of them.
+final _talkTo = RegExp(
+  r'^(?:我?(?:想要|想欲|想|要|欲))?(?:幫我)?(?:找|揣|跟|和|佮)'
+  r'(?!時間|機會|人(?:講|說|通))(.{1,12}?)'
+  r'(?:(?:講|說|通)(?:一下|一通|一個|個|通)?電話|通話)$',
+);
 final _dialDigits = RegExp(r'(?:打|撥)(?:一下)?([0-9零〇○洞一么幺二兩三四五六七八九]{3,})');
 
 /// Words before a person's name that are not part of it: "打給我女兒".
