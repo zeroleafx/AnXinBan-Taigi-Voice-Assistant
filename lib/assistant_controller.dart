@@ -718,6 +718,7 @@ class AssistantController extends ChangeNotifier {
       ContactEntry? pinned,
     }) async {
       var checkTitle = false;
+      var checkEdit = false;
       var offerAlias = false;
       if (correct) {
         final key = normalizeTranscript(name);
@@ -741,6 +742,10 @@ class AssistantController extends ChangeNotifier {
             pinned == null &&
             assigned.isEmpty &&
             needsTitleCheck(key, candidates);
+        checkEdit =
+            pinned == null &&
+            assigned.isEmpty &&
+            candidates.any((c) => isNameEditScore(scores?[c]));
         found = confidenceChoices(
           key,
           candidates,
@@ -764,7 +769,9 @@ class AssistantController extends ChangeNotifier {
         _attempt?.shown = List.of(found);
       }
       if (found.length == 1) {
-        if (checkTitle || (offerAlias && scores?[found.single] == 6000)) {
+        if (checkTitle ||
+            checkEdit ||
+            (offerAlias && scores?[found.single] == 6000)) {
           return _identifyTitle(name, found.single);
         }
         final asWritten = matchContacts(name, found).isNotEmpty;
@@ -782,7 +789,9 @@ class AssistantController extends ChangeNotifier {
         ],
         choices: found,
         callTurn: correct ? CallTurn.select : null,
-        onChoice: offerAlias
+        onChoice: checkEdit
+            ? (contact) => _afterIdentification(name, contact)
+            : offerAlias
             ? (contact) async => _askAlias(name, contact)
             : checkTitle
             ? (contact) => _afterIdentification(name, contact)
@@ -819,6 +828,7 @@ class AssistantController extends ChangeNotifier {
       sounds: sounds,
       includePhoneticAlternatives: true,
       checkTitles: correct,
+      allowNameEdits: correct,
       scores: scores,
     );
     if (correct && access.granted && !usesPairedFamily) {

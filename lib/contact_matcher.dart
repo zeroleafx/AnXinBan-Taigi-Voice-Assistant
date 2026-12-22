@@ -46,6 +46,7 @@ List<ContactEntry> matchContacts(
   SoundTable? sounds,
   bool includePhoneticAlternatives = false,
   bool checkTitles = false,
+  bool allowNameEdits = false,
   Map<ContactEntry, int>? scores,
 }) {
   final query = normalizeTranscript(spoken);
@@ -111,6 +112,28 @@ List<ContactEntry> matchContacts(
     }
     if (best > 0) scored.add((best, written, contact));
   }
+  // Only recover insertion/deletion errors after every ordinary match
+  // has failed. Weak guesses must never displace existing candidates.
+  final recovering =
+      scored.isEmpty && allowNameEdits && sounds != null && !titled;
+  if (recovering) {
+    final table = sounds;
+    for (final contact in contacts) {
+      if (contact.numbers.isEmpty) continue;
+      int? best;
+      for (final label in [
+        contact.name,
+        ?contact.nickname,
+        ...contact.aliases,
+      ]) {
+        final cost = table.nameEditCost(query, normalizeTranscript(label));
+        if (cost != null && (best == null || cost < best)) best = cost;
+      }
+      if (best != null) {
+        scored.add((_nameEditTop - (best - 5) * 100, 0, contact));
+      }
+    }
+  }
   if (scored.isEmpty) return const [];
   final top = scored.map((entry) => entry.$1).reduce(max);
   final topWritten = scored.map((entry) => entry.$2).reduce(max);
@@ -124,7 +147,8 @@ List<ContactEntry> matchContacts(
       // Names that fit as written tie or do not. Names that fit by sound
       // also tie when their sounds are nearly as close, and they never push
       // out the names that fit best as written.
-      if (top - entry.$1 < _nearly ||
+      if (recovering ||
+          top - entry.$1 < _nearly ||
           entry.$2 > 0 && entry.$2 == topWritten ||
           topPhonetic > 0 && entry.$2 == 0 && topPhonetic - entry.$1 < _nearly)
         entry,
@@ -160,6 +184,12 @@ int _apart(int cost, String word) => cost * 100 ~/ word.length;
 
 /// Scores this close together are a tie.
 const _nearly = 100;
+
+const _nameEditTop = 6500;
+
+/// Reserved score range for weak insertion/deletion recovery candidates.
+bool isNameEditScore(int? score) =>
+    score != null && score >= 6300 && score <= _nameEditTop;
 
 int _score(String query, String name) {
   if (name == query) return 10000;

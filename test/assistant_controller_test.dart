@@ -783,6 +783,22 @@ void main() {
     },
   );
 
+  test(
+    'a missing name syllable requires explicit identity and dial confirmation',
+    () async {
+      assistant.sounds = shippedSounds;
+      await assistant.handle('打給王明');
+      expect(shown().aliasPrompt?.identify, true);
+      expect(phone.dialed, isEmpty);
+      await tap('對，是這位');
+      await tap('只撥這次');
+      expect(await assistant.aliases!.labels(), isEmpty);
+      expect(phone.dialed, isEmpty);
+      await tap('確認');
+      expect(phone.dialed, ['0922']);
+    },
+  );
+
   group('surname and title', () {
     const zhang = ContactEntry(name: '張志豪', numbers: ['0911']);
     setUp(() {

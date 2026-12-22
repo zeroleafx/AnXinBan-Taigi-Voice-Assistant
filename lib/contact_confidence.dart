@@ -41,6 +41,17 @@ double contactConfidence(
         phonetic = max(phonetic ?? 0.0, .85 - part / (10 * query.length));
       }
     }
+    if (isNameEditScore(fuzzy)) {
+      // The matcher's edit-distance fallback has a separate, weak score
+      // range. Scale the cost by the longer name, including the gap.
+      final edit = sounds.nameEditCost(query, label);
+      if (edit != null) {
+        phonetic = max(
+          phonetic ?? 0,
+          1 - edit / (10 * max(query.length, label.length)),
+        );
+      }
+    }
   }
   final structural = fuzzy / 10000;
   // Reuse the original score as a floor for kinship and title matches.
@@ -120,6 +131,7 @@ List<ContactEntry> confidenceChoices(
   // Always preserve explicit corrections and competing homophones.
   final ambiguous =
       assigned.isNotEmpty ||
+      found.any((c) => isNameEditScore(scores[c])) ||
       found.any(
         (c) => (scores[c] ?? 0) >= 7500 && matchContacts(key, [c]).isEmpty,
       );

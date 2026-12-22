@@ -106,6 +106,52 @@ class SoundTable {
     return least;
   }
 
+  /// A conservative edit-distance fallback for contact names. Allow one
+  /// inserted/omitted character and require at least two matching sound
+  /// anchors. Other characters must be exact or homophones; near-sound
+  /// substitutions combined with a missing character are too ambiguous.
+  /// The original [alike] and [within] rules remain unchanged for commands.
+  int? nameEditCost(String heard, String word) {
+    final a = heard.runes.toList(), b = word.runes.toList();
+    final shortest = min(a.length, b.length);
+    if (shortest < 2 ||
+        max(a.length, b.length) > 12 ||
+        (a.length - b.length).abs() != 1 ||
+        [...a, ...b].any((rune) => rune < 0x4e00 || rune > 0x9fff)) {
+      return null;
+    }
+    const gap = 5;
+    const blocked = 1000;
+    // With a length difference of one, only one insertion/deletion is
+    // permitted. Use a two-row DP to find the cheapest alignment.
+    var previous = List.generate(
+      b.length + 1,
+      (j) => j <= 1 ? j * gap : blocked,
+    );
+    for (var i = 1; i <= a.length; i++) {
+      final row = List.filled(b.length + 1, blocked);
+      if (i == 1) row[0] = gap;
+      for (var j = max(1, i - 1); j <= min(b.length, i + 1); j++) {
+        final step = a[i - 1] == b[j - 1] ? 0 : _between(a[i - 1], b[j - 1]);
+        // A diagonal step preserves the edit count. A gap is allowed
+        // only when moving from equal-length prefixes to the offset
+        // dictated by the final length difference.
+        if (step != null && step <= _sameSound) {
+          row[j] = previous[j - 1] + step;
+        }
+        if (a.length > b.length && i == j + 1) {
+          row[j] = min(row[j], previous[j] + gap);
+        }
+        if (b.length > a.length && j == i + 1) {
+          row[j] = min(row[j], row[j - 1] + gap);
+        }
+      }
+      previous = row;
+    }
+    final cost = previous.last;
+    return cost <= gap + 2 ? cost : null;
+  }
+
   /// Compares [b] with as many characters of [a] from [start] on.
   int? _alike(List<int> a, int start, List<int> b, bool name) {
     if (b.isEmpty) return null;
