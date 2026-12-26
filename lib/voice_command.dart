@@ -125,6 +125,19 @@ final class DateCommand extends VoiceCommand {
   final bool lunar;
 }
 
+/// "我頭暈", "我胸口痛": offers help and calls no one by itself.
+final class UnwellCommand extends VoiceCommand {
+  const UnwellCommand({this.urgent = false});
+
+  /// 119 is offered first. This is not a diagnosis.
+  final bool urgent;
+}
+
+/// "我迷路了", "找不到路回家".
+final class LostCommand extends VoiceCommand {
+  const LostCommand();
+}
+
 enum AccessCommand implements VoiceCommand {
   volumeUp,
   volumeDown,
@@ -154,6 +167,51 @@ const homeLabels = {
 final class SetHomeCommand extends VoiceCommand {
   const SetHomeCommand();
 }
+
+/// Only when it is all that is said, so "傳簡訊給阿明說我頭暈" stays a message
+/// and "我昨天頭暈" and "我沒有不舒服" stay what they are.
+VoiceCommand? _parseTrouble(String text) {
+  if (_unwell.hasMatch(text)) {
+    return UnwellCommand(urgent: _urgentSigns.hasMatch(text));
+  }
+  return _lost.hasMatch(text) ? const LostCommand() : null;
+}
+
+const _very = r'(?:真的|真正|真|很|好|非常|有點|有一點|有夠|一直|足|誠|咧|在)*';
+const _ache = r'(?:不舒服|無爽快|艱苦|悶|緊|痛|疼)';
+const _urgentSign =
+    '(?:(?:胸口|胸部|胸坎|胸|心臟|心肝頭)$_very$_ache'
+    '|喘不過氣|喘不過來|喘袂過氣|喘袂過來|無法呼吸|不能呼吸|沒辦法呼吸|袂喘氣'
+    '|呼吸$_very(?:困難|不過來)|吸不到氣|中風|昏倒|暈倒|昏過去'
+    '|嘴巴?歪|(?:半邊|一邊|手腳|手|腳)(?:突然)?(?:沒力|無力|不能動|麻掉)'
+    '|(?:流|吐)(?:很多|足濟)?血)';
+final _urgentSigns = RegExp(_urgentSign);
+const _mildSign =
+    '(?:(?:人|身體|身軀|全身)?$_very(?:不舒服|無爽快|艱苦)'
+    '|頭$_very(?:暈|眩|痛|疼)|頭殼$_very(?:暈|眩|痛|疼)'
+    '|(?:肚子|腹肚|胃)$_very(?:痛|疼|不舒服)'
+    '|想欲?吐|想要吐|欲吐|發燒|沒力氣|全身無力)';
+const _kin = '(?:我的?|阮)?(?:先生|太太|老公|老婆|翁|某|爸爸|媽媽|阿爸|阿母|阿公|阿嬤|爺爺|奶奶)';
+const _justNow = r'(?:現在|這馬|突然|忽然|雄雄|覺得|感覺|好像|人)*';
+const _whatNow = r'(?:了|怎麼辦|按怎辦|欲按怎|救救我)*';
+final _unwell = RegExp(
+  '^(?:$_kin|我|阮)?的?$_justNow$_very'
+  '(?:$_urgentSign|$_mildSign)'
+  '(?:(?:而且|又|還|也|和|跟|我)?$_justNow$_very(?:$_urgentSign|$_mildSign))*'
+  '$_whatNow\$',
+);
+
+const _notKnow = r'(?:不知道|不曉得|不會|毋知影|毋知|袂曉)';
+const _homeward = r'(?:回家|回去|轉厝|轉去)';
+final _lost = RegExp(
+  '^(?:$_kin|我|阮)?$_justNow(?:'
+  '迷路|走丟|走失|拍毋見路'
+  '|(?:找不到|找無|揣無|不認得|袂認得)(?:$_homeward的)?路(?:可以)?$_homeward?'
+  '|(?:找不到|找無|揣無)(?:我家|家|厝)'
+  '|$_notKnow(?:路|(?:要|欲)?(?:怎麼|按怎|怎樣)?$_homeward)'
+  '|$_notKnow(?:我|阮)?(?:現在|這馬)?(?:人)?(?:在|佇)(?:哪裡|哪|佗位)'
+  ')$_whatNow(?:(?:請|幫我)*(?:帶我|𤆬我)$_homeward)?\$',
+);
 
 const _cannot = r'(?:不太|不|袂|未|無法度|沒辦法|沒法)';
 const _saidBy = r'(?:我|阮)?(?:都|攏|還是|猶原)?';
@@ -251,6 +309,8 @@ VoiceCommand parseVoiceCommand(String transcript, {bool torchOn = false}) {
   if (contact != null) return contact;
   if (_emergencyWords.hasMatch(text)) return const EmergencyCommand();
   final bare = _bare(text);
+  final trouble = _parseTrouble(bare);
+  if (trouble != null) return trouble;
   final access = _accessCommand(bare);
   if (access != null) return access;
   final place = _parsePlace(text);
@@ -766,6 +826,7 @@ final _soundWords = [
   // Missing a call for help is worse than asking once too often.
   '救命', '救我', '救人', '求救', '跌倒', '摔倒', '跋倒', '爬不起來', '站不起來', //
   '很緊急', '緊急狀況', '緊急情況', '緊急事件', _contactWord,
+  '不舒服', '胸口痛', '喘不過氣', '迷路',
   '救護車', '報警', '打給警察', '打予警察', '叫警察', '找警察', '警察局', '派出所',
   '手電筒', '手電仔', '閃光燈',
   '打電話', '電話', '位置', '導航',

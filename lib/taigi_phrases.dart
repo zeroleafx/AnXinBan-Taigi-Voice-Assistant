@@ -169,6 +169,9 @@ const _fixed = {
 
   // Help.
   '需要幫忙嗎？': 'Lí kám ū su-iàu lâng pang-bâng',
+  '要打 119 嗎？': 'Lí beh khà it-it-kiú kiò kiù-hō͘-chhia bô',
+  '要找人幫忙嗎？': 'Lí beh chhōe lâng pang-bâng bô',
+  '要讓家人知道你在哪裡嗎？': 'Lí beh kā ūi-tì thoân hō͘ ka-jîn bô',
   '已取消緊急聯絡人': 'Kín-kip liân-lo̍k-jîn í-keng chhú-siau ah',
 
   // Flashlight.

@@ -72,6 +72,77 @@ void main() {
     expectCommand('看簡訊', opens(PhoneApp.messages));
   });
 
+  test('feeling unwell offers help, 119 first when it is urgent', () {
+    Matcher unwell({required bool urgent}) =>
+        isA<UnwellCommand>().having((c) => c.urgent, 'urgent', urgent);
+    for (final said in [
+      '我不舒服',
+      '我人不舒服',
+      '我身體很不舒服',
+      '我頭暈',
+      '我頭很暈，怎麼辦',
+      '我覺得有點頭暈想吐',
+      '我肚子很痛',
+      '我頭殼真疼',
+      '我人真艱苦',
+      '阿嬤發燒了',
+      '我好像發燒了',
+    ]) {
+      expectCommand(said, unwell(urgent: false));
+    }
+    for (final said in [
+      '我胸口痛',
+      '我胸口很悶',
+      '我突然胸口好痛',
+      '我喘不過氣',
+      '我不舒服，胸口很痛',
+      '我頭暈而且喘不過氣',
+      '我先生昏倒了',
+      '我的手突然沒力',
+    ]) {
+      expectCommand(said, unwell(urgent: true));
+    }
+    for (final said in [
+      '我沒有不舒服',
+      '我昨天頭暈',
+      '我不會頭暈',
+      '頭痛藥在哪裡',
+      '我想聽心痛的歌',
+      '提醒我頭暈要吃藥',
+    ]) {
+      expectCommand(said, isNot(isA<UnwellCommand>()));
+    }
+    expectCommand('傳簡訊給阿明說我頭暈', writes('阿明', '我頭暈'));
+    expectCommand('我胸口痛，打給女兒', calls('女兒'));
+    expectCommand('我跌倒了頭很痛', isA<EmergencyCommand>());
+    // A long ramble must not stall the pattern.
+    final watch = Stopwatch()..start();
+    parseVoiceCommand('我${'真的很有一點現在突然頭暈' * 40}然後呢');
+    expect(watch.elapsedMilliseconds, lessThan(1000));
+  });
+
+  test('being lost is not a trip or a search', () {
+    for (final said in [
+      '我迷路了',
+      '我好像迷路了',
+      '找不到路回家',
+      '我找不到回家的路',
+      '我不知道怎麼回家',
+      '我不知道我在哪裡',
+      '我揣無路轉去',
+      '我毋知影按怎轉去',
+      '我迷路了，帶我回家',
+    ]) {
+      expectCommand(said, isA<LostCommand>());
+    }
+    expect(guessVoiceCommand('我謎路了', shippedSounds), isA<LostCommand>());
+    expectCommand('我在哪裡', isA<WhereAmICommand>());
+    expectCommand('帶我回家', goesTo('家'));
+    expectCommand('郵局在哪裡', goesTo('郵局'));
+    expectCommand('我沒有迷路', isNot(isA<LostCommand>()));
+    expectCommand('傳簡訊給阿明說我迷路了', writes('阿明', '我迷路了'));
+  });
+
   test('hears what is wrong as a request to fix it', () {
     for (final said in [
       '聽不到聲音',

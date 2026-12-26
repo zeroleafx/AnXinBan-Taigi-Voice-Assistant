@@ -30,6 +30,9 @@ into a phone action and `lib/phone_actions.dart` performs it:
 | 打電話予阿明、打給女兒、給阿明打電話、我要找阿明講電話 | Finds the name in Contacts; asks which one if several match; dials |
 | 打 119、撥零九一二…、叫救護車、報警 | Dials the spoken number, 119 or 110 |
 | 救命、我跌倒了 | Calls the emergency contact and shows the help card (also behind the SOS button, which calls no one by itself): call the contact, call 119, send the location |
+| 我不舒服、我頭暈、我胸口痛 | Offers to call the emergency contact or 119 (119 first for signs such as chest pain); calls no one by itself |
+| 我迷路了、找不到路回家 | Offers to send the location, call family, or (once a home is saved) navigate home |
+| 有人叫我匯款、對方跟我要驗證碼、這是不是詐騙 | Says not to pay or tell; offers to call family or the 165 anti-fraud line |
 | 把女兒設成緊急聯絡人、設定緊急聯絡人、取消緊急聯絡人 | Chooses who is called first in an emergency; saved on the phone |
 | 我在哪裡 | Shows the street address, with a button to open the map |
 | 把我的位置傳給女兒、分享我的位置、用 LINE 傳我的位置 | Opens a text message to that contact (or LINE's "share with" screen) with the address and a map link filled in |

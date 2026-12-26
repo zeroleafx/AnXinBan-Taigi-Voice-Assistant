@@ -391,6 +391,87 @@ void main() {
     });
   });
 
+  group('trouble', () {
+    test('feeling unwell offers calls and makes none', () async {
+      store.contact = daughter;
+      await assistant.initialize();
+      await assistant.handle('我頭暈');
+      expect(phone.dialed, isEmpty);
+      expect(shown().title, '要找人幫忙嗎？');
+      expect(buttons(), ['打給 女兒', '打 119', '把位置傳給 女兒']);
+      await tap('打給 女兒');
+      expect(phone.dialed, ['0911-111-111']);
+
+      await assistant.handle('我胸口痛');
+      expect(shown().title, '要打 119 嗎？');
+      expect(buttons().first, '打 119');
+      expect(phone.dialed, hasLength(1));
+      await tap('打 119');
+      expect(phone.dialed.last, '119');
+    });
+
+    test('without an emergency contact family is picked, then asked', () async {
+      phone.picked = daughter;
+      await assistant.handle('我不舒服');
+      await tap('打給家人');
+      expect(shown().title, '要打給 女兒 嗎？');
+      expect(phone.dialed, isEmpty);
+      await tap('確認');
+      expect(phone.dialed, ['0911-111-111']);
+
+      phone.picked = null;
+      await assistant.handle('我不舒服');
+      await tap('打給家人');
+      expect(shown().title, '要找人幫忙嗎？', reason: 'the card stays');
+    });
+
+    test('a paired phone offers the people the family listed', () async {
+      final paired = AssistantController(
+        phone,
+        usesPairedFamily: true,
+        onFamilySos: (_) async => true,
+      )..familyContacts = [daughter];
+      addTearDown(paired.dispose);
+      await paired.handle('我迷路了');
+      expect(paired.outcome!.buttons.map((b) => b.label), ['通知家人我的位置', '打給家人']);
+      await paired.press(paired.outcome!.buttons.last);
+      expect(paired.outcome!.choices, [daughter]);
+      await paired.choose(daughter);
+      expect(paired.outcome!.title, '要打給 女兒 嗎？');
+      expect(phone.dialed, isEmpty);
+
+      paired.familyPlaces = {'家': '彰化市中山路'};
+      await paired.handle('我迷路了');
+      await paired.press(
+        paired.outcome!.buttons.singleWhere((b) => b.label == '帶我回家'),
+      );
+      expect(paired.outcome!.title, '要開啟導航嗎？');
+      expect(paired.outcome!.detail, '彰化市中山路');
+    });
+
+    test('someone lost can go home only once a home is saved', () async {
+      SharedPreferences.setMockInitialValues({});
+      store.contact = daughter;
+      await assistant.initialize();
+      await assistant.handle('我迷路了');
+      expect(buttons(), ['把位置傳給 女兒', '打給 女兒']);
+      await tap('把位置傳給 女兒');
+      expect(phone.texts, isEmpty, reason: 'asks first');
+      await tap('確認');
+      expect(phone.texts.single.$2, startsWith('我需要幫忙。'));
+
+      SharedPreferences.setMockInitialValues({
+        'solo.home.destination': ['24.1,120.5', '我家的地址'],
+      });
+      await assistant.handle('我迷路了');
+      await tap('帶我回家');
+      expect(shown().detail, '我家的地址');
+      expect(phone.places, isEmpty);
+      await tap('確認');
+      expect(phone.places, ['24.1,120.5']);
+    });
+  });
+
   group('emergency contact', () {
     test('manual management replaces and removes the saved contact', () async {
       store.contact = daughter;
