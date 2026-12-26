@@ -1,10 +1,10 @@
 /// What the assistant says aloud, in Taiwanese.
 ///
-/// The voice (Meta MMS-TTS, Min Nan) reads Pe̍h-ōe-jī (POJ) only, so every
-/// reply is written here in POJ. Sentences are complete and plain rather than
-/// clipped: the model reads full, written-style sentences more clearly. It
-/// drops the nasal mark ⁿ, so words with a nasal vowel are swapped for a
-/// synonym where one exists ("佗一位" rather than "啥人").
+/// Every reply is written here in Pe̍h-ōe-jī (POJ), which taigi_sounds.dart
+/// turns into the sounds of the voice (Guā-hâng TTS). The voice works out tone
+/// changes and pauses from the writing, so the syllables of a word are joined
+/// with "-", a light syllable such as 矣 follows "--", and clauses and
+/// questions have their punctuation.
 ///
 /// Names, numbers and addresses on a card are not read out; the card shows
 /// them. Times and dates are.
@@ -14,8 +14,8 @@ import 'package:flutter/foundation.dart';
 
 import 'assistant_controller.dart';
 
-const locationSharingPrompt = 'Lí beh hun-hióng lí chit-má ê ūi-tì bô';
-const locationSharingStarted = 'Í-keng hun-hióng lí ê ūi-tì ah';
+const locationSharingPrompt = 'Lí beh hun-hióng lí chit-má ê ūi-tì bô?';
+const locationSharingStarted = 'Í-keng hun-hióng lí ê ūi-tì--ah';
 
 /// The words to say for [outcome], or null when there is nothing to say.
 String? taigiSpeech(AssistantOutcome outcome) {
@@ -108,72 +108,75 @@ Iterable<String> get fixedTaigiPhrases => {
 };
 
 const _micDenied = 'Ài khui lio̍k-im ê koân-hān';
-const _recordingFailed = 'Lio̍k-im bô seng-kong koh chhì chi̍t pái';
-const _noSound = 'Bô lio̍k tio̍h lí ê ōe koh kóng chi̍t pái';
-const _notHeard = 'Bô hoat-tō͘ piān-sek lí kóng ê ōe koh kóng chi̍t pái';
+const _recordingFailed = 'Lio̍k-im bô seng-kong, koh chhì chi̍t pái';
+const _noSound = 'Bô lio̍k tio̍h lí ê ōe, koh kóng chi̍t pái';
+const _notHeard = 'Bô hoat-tō͘ piān-sek lí kóng ê ōe, koh kóng chi̍t pái';
 
 const _noSuchApp = 'Chhiú-ki lāi-té chhōe bô chit ê thêng-sek';
 const _noSuchPerson = 'Thong-sìn-lo̍k lāi-té chhōe bô chit ê lâng ê miâ';
-const _contactSaved = 'Kín-kip liân-lo̍k-jîn í-keng siat-tēng hó ah';
+const _contactSaved = 'Kín-kip liân-lo̍k-jîn í-keng siat-tēng hó--ah';
 const _noContact = 'Lí iáu-bē siat-tēng kín-kip liân-lo̍k-jîn';
 const _contactShown = 'Che sī lí ê kín-kip liân-lo̍k-jîn';
-const _opened = 'Í-keng phah-khui ah';
+const _opened = 'Í-keng phah-khui--ah';
 const _dialing = 'Chún-pī khà tiān-ōe';
 const _written = 'ài chhi̍h sàng-chhut';
 
 /// Card titles that never change.
 const _fixed = {
-  '要通知家人嗎？': 'Lí beh kā ūi-tì thoân hō͘ ka-jîn bô',
-  '已送出位置通知': 'Ūi-tì í-keng thoân chhut-khì ah',
-  '設定住家地址': 'Chhiánn siat tēng chhù ê tē chí',
-  '要設為住家嗎？': 'Chit ūi sī lí ê chhù bô',
-  '已儲存住家地址': 'Í keng kì lo̍h chhù ê tē chí ah',
-  '住家地址儲存失敗': 'Chhù ê tē chí bōe kì lo̍h lâi',
-  '請家人在常用地址設定住家': 'Chhiánn ka jîn siat tēng chhù ê tē chí',
-  '還沒設定住家地址': 'Iáu bōe siat tēng chhù ê tē chí',
-  '已調整媒體音量': 'Im liōng í keng tiâu hó ah',
-  '已調整螢幕亮度': 'Pîn bō͘ í keng tiâu hó ah',
-  '已恢復螢幕亮度': 'Pîn bō͘ í keng ho̍k goân ah',
-  '文字已放大': 'Jī í keng pàng tōa ah',
-  '文字已縮小': 'Jī í keng sok sió ah',
-  '已恢復文字大小': 'Jī í keng ho̍k goân ah',
-  '已開啟放大鏡': 'Í keng phah khui hòng tāi kiàn ah',
-  '請滑動調整音量': 'Chhiánn ēng chhiú tiâu im liōng',
-  '已經調到極限了': 'Í keng tiâu kàu kēk hān ah',
-  '請允許使用相機': 'Chhiánn hún chún sú iōng siòng ki',
-  '目前無法使用這項功能': 'Chit má bē tàng ēng',
+  '要通知家人嗎？': 'Lí beh kā ūi-tì thoân hō͘ ka-jîn bô?',
+  '已送出位置通知': 'Ūi-tì í-keng thoân chhut-khì--ah',
+  '設定住家地址': 'Chhiánn siat-tēng chhù ê tē-chí',
+  '要設為住家嗎？': 'Chit ūi sī lí ê chhù bô?',
+  '已儲存住家地址': 'Í-keng kì-lo̍h chhù ê tē-chí--ah',
+  '住家地址儲存失敗': 'Chhù ê tē-chí bōe kì lo̍h lâi',
+  '請家人在常用地址設定住家': 'Chhiánn ka-jîn siat-tēng chhù ê tē-chí',
+  '還沒設定住家地址': 'Iáu-bōe siat-tēng chhù ê tē-chí',
+  '已調整媒體音量': 'Im-liōng í-keng tiâu hó--ah',
+  '已調整螢幕亮度': 'Pîn-bō͘ í-keng tiâu hó--ah',
+  '已恢復螢幕亮度': 'Pîn-bō͘ í-keng ho̍k-goân--ah',
+  '文字已放大': 'Jī í-keng pàng-tōa--ah',
+  '文字已縮小': 'Jī í-keng sok-sió--ah',
+  '已恢復文字大小': 'Jī í-keng ho̍k-goân--ah',
+  '已開啟放大鏡': 'Í-keng phah-khui hòng-tāi-kiàⁿ--ah',
+  '請滑動調整音量': 'Chhiánn ēng chhiú tiâu im-liōng',
+  '已經調到極限了': 'Í-keng tiâu kàu ke̍k-hān--ah',
+  '請允許使用相機': 'Chhiánn ún-chún sú-iōng siòng-ki',
+  '目前無法使用這項功能': 'Chit-má bē-tàng ēng',
   // The question is short; the advice below is read in full.
-  '對方要求你做什麼？': 'I kiò lí chò siánn Mài kóng bi̍t-bé',
-  '先不要匯款': 'Mài hō͘ i chînn Tāi-seng mn̄g ka-jîn',
-  '先不要給驗證碼或密碼': 'Mài kā bi̍t-bé kóng hō͘ i thiann Mài kóng giām-chèng bé',
-  '先不要點連結或裝程式': 'Mài tiám i sàng lâi ê liân-kiat Mā mài an-chong thêng-sek',
-  '目前無法判斷': 'Guá iáu m̄ chai Tāi-seng mn̄g ka-jîn',
+  '對方要求你做什麼？': 'I kiò lí chò siáⁿ? Mài kóng bi̍t-bé.',
+  '先不要匯款': 'Mài hō͘ i chîⁿ, tāi-seng mn̄g ka-jîn',
+  '先不要給驗證碼或密碼': 'Mài kā bi̍t-bé kóng hō͘ i thiaⁿ, mài kóng giām-chèng-bé',
+  '先不要點連結或裝程式': 'Mài tiám i sàng lâi ê liân-kiat, mā mài an-chong thêng-sek',
+  '目前無法判斷': 'Guá iáu m̄ chai, tāi-seng mn̄g ka-jîn',
   // Questions before something is opened or sent.
-  '要撥打電話嗎？': 'Lí beh khà chit thong tiān-ōe bô',
-  '要開啟導航嗎？': 'Lí beh iōng tē-tô͘ chhōa lō͘ bô',
-  '要開啟地圖嗎？': 'Lí beh phah-khui tē-tô͘ bô',
-  '要開啟網頁查天氣嗎？': 'Lí beh khui bāng-ia̍h cha khì-hāu bô',
+  '要撥打電話嗎？': 'Lí beh khà chit thong tiān-ōe bô?',
+  '要開啟導航嗎？': 'Lí beh iōng tē-tô͘ chhōa lō͘ bô?',
+  '要開啟地圖嗎？': 'Lí beh phah-khui tē-tô͘ bô?',
+  '要開啟網頁查天氣嗎？': 'Lí beh khui bāng-ia̍h cha khì-hāu bô?',
   '要分享目前位置嗎？': locationSharingPrompt,
-  '要停止位置共享嗎？': 'Lí beh thêng-chí hun-hióng ūi-tì bô',
-  '要取消緊急聯絡人嗎？': 'Lí beh chhú-siau kín-kip liân-lo̍k-jîn bô',
+  '要停止位置共享嗎？': 'Lí beh thêng-chí hun-hióng ūi-tì bô?',
+  '要取消緊急聯絡人嗎？': 'Lí beh chhú-siau kín-kip liân-lo̍k-jîn bô?',
   '已開啟': _opened,
-  '已取消': 'Í-keng chhú-siau ah',
+  '已取消': 'Í-keng chhú-siau--ah',
 
   // Who is it for, or where to?
-  '要打給誰？': 'Lí beh khà tiān-ōe hō͘ tó chi̍t ūi',
-  '要打給哪一位？': 'Ū kúi ūi ê miâ sio-kāng lí beh khà hō͘ tó chi̍t ūi',
-  '要傳給誰？': 'Lí beh thoân hō͘ tó chi̍t ūi',
-  '要傳給哪一位？': 'Ū kúi ūi ê miâ sio-kāng lí beh thoân hō͘ tó chi̍t ūi',
-  '要設定哪一位？': 'Ū kúi ūi ê miâ sio-kāng lí beh siat-tēng tó chi̍t ūi',
-  '要去哪一個地點？': 'Ū kúi ê só͘-chāi ê miâ sio-kāng lí beh khì tó chi̍t ê',
+  '要打給誰？': 'Lí beh khà tiān-ōe hō͘ tó chi̍t ūi?',
+  '要打給哪一位？': 'Ū kúi ūi ê miâ sio-kāng, lí beh khà hō͘ tó chi̍t ūi?',
+  '要傳給誰？': 'Lí beh thoân hō͘ tó chi̍t ūi?',
+  '要傳給哪一位？': 'Ū kúi ūi ê miâ sio-kāng, lí beh thoân hō͘ tó chi̍t ūi?',
+  '要設定哪一位？': 'Ū kúi ūi ê miâ sio-kāng, lí beh siat-tēng tó chi̍t ūi?',
+  '要去哪一個地點？': 'Ū kúi ê só͘-chāi ê miâ sio-kāng, lí beh khì tó chi̍t ê?',
 
   // Help.
-  '需要幫忙嗎？': 'Lí kám ū su-iàu lâng pang-bâng',
-  '已取消緊急聯絡人': 'Kín-kip liân-lo̍k-jîn í-keng chhú-siau ah',
+  '需要幫忙嗎？': 'Lí kám ū su-iàu lâng pang-bâng?',
+  '要打 119 嗎？': 'Lí beh khà it-it-kiú kiò kiù-hō͘-chhia bô?',
+  '要找人幫忙嗎？': 'Lí beh chhōe lâng pang-bâng bô?',
+  '要讓家人知道你在哪裡嗎？': 'Lí beh kā ūi-tì thoân hō͘ ka-jîn bô?',
+  '已取消緊急聯絡人': 'Kín-kip liân-lo̍k-jîn í-keng chhú-siau--ah',
 
   // Flashlight.
-  '手電筒開了': 'Chhiú-tiān-tâng í-keng phah-khui ah',
-  '手電筒關了': 'Chhiú-tiān-tâng í-keng khìm-tiāu ah',
+  '手電筒開了': 'Chhiú-tiān-tâng í-keng phah-khui--ah',
+  '手電筒關了': 'Chhiú-tiān-tâng í-keng khìm-tiāu--ah',
   '這支手機開不了手電筒': 'Chit ki chhiú-ki bô hoat-tō͘ khui chhiú-tiān-tâng',
   '手電筒關不掉': 'Chhiú-tiān-tâng khìm bē tiāu',
 
@@ -197,27 +200,27 @@ const _fixed = {
 
   // Not understood, or failed.
   '這句我還不會': 'Chit kù ōe góa iáu bô hoat-tō͘ chhú-lí',
-  '這件事沒有做成': 'Tāi-chì bô chò seng-kong koh chhì chi̍t pái',
+  '這件事沒有做成': 'Tāi-chì bô chò seng-kong, koh chhì chi̍t pái',
 };
 
 /// Card titles with a name or a number in them; the name is not read out.
 final _patterns = [
-  (RegExp(r'^要開啟 .+ 嗎？$'), 'Lí beh phah-khui chit ê thêng-sek bô'),
-  (RegExp(r'^要打給 .+ 嗎？$'), 'Lí beh khà tiān-ōe hō͘ i bô'),
-  (RegExp(r'^要傳簡訊給 .+ 嗎？$'), 'Lí beh thoân kán-sìn hō͘ i bô'),
-  (RegExp(r'^要把位置傳給 .+ 嗎？$'), 'Lí beh kā ūi-tì thoân hō͘ i bô'),
+  (RegExp(r'^要開啟 .+ 嗎？$'), 'Lí beh phah-khui chit ê thêng-sek bô?'),
+  (RegExp(r'^要打給 .+ 嗎？$'), 'Lí beh khà tiān-ōe hō͘ i bô?'),
+  (RegExp(r'^要傳簡訊給 .+ 嗎？$'), 'Lí beh thoân kán-sìn hō͘ i bô?'),
+  (RegExp(r'^要把位置傳給 .+ 嗎？$'), 'Lí beh kā ūi-tì thoân hō͘ i bô?'),
   (
     RegExp(r'^要把 .+ 設成緊急聯絡人嗎？$'),
-    'Lí beh kā i siat-tēng chò kín-kip liân-lo̍k-jîn bô',
+    'Lí beh kā i siat-tēng chò kín-kip liân-lo̍k-jîn bô?',
   ),
   (RegExp(r'^已打開'), _opened),
   (RegExp(r'^手機裡找不到'), _noSuchApp),
   (RegExp(r'^(撥打|打給) '), _dialing),
   (RegExp(r'^正在打給 '), 'Tng-teh khà tiān-ōe hō͘ kín-kip liân-lo̍k-jîn'),
-  (RegExp(r'^帶你去'), 'Tē-tô͘ í-keng phah-khui ah'),
-  (RegExp(r'^傳簡訊給 '), 'Kán-sìn í-keng siá hó ah $_written'),
-  (RegExp(r'^把位置傳給 '), 'Ūi-tì í-keng siá hó ah $_written'),
-  (RegExp(r'^在 YouTube 找'), 'Í-keng chhōe hó ah'),
+  (RegExp(r'^帶你去'), 'Tē-tô͘ í-keng phah-khui--ah'),
+  (RegExp(r'^傳簡訊給 '), 'Kán-sìn í-keng siá hó--ah, $_written'),
+  (RegExp(r'^把位置傳給 '), 'Ūi-tì í-keng siá hó--ah, $_written'),
+  (RegExp(r'^在 YouTube 找'), 'Í-keng chhōe hó--ah'),
 ];
 
 // "現在是下午 3:25", as written by the assistant's clock.

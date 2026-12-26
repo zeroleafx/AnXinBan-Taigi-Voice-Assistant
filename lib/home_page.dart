@@ -145,15 +145,50 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await prefs.setString(key, token);
     }
     final enabled = row?['enabled'] as bool? ?? true;
-    if ((_assistant.learningPermitted &&
-            _assistant.learningEnabled != enabled) ||
-        await prefs.getInt(_enabledKey) != (enabled ? 1 : 0)) {
+    if (await prefs.getInt(_enabledKey) != (enabled ? 1 : 0)) {
       await prefs.setInt(_enabledKey, enabled ? 1 : 0);
-      if (enabled) {
-        _assistant.learningEnabled = true;
-      } else {
-        _assistant.suspendLearning();
-      }
+    }
+    if (enabled) {
+      _assistant.learningEnabled = true;
+    } else {
+      _assistant.suspendLearning();
+    }
+    try {
+      await _syncPhoneticCorrections(link, cloud);
+    } catch (_) {
+      // Optional learning delivery can retry on the next sync.
+    }
+  }
+
+  Future<void> _syncPhoneticCorrections(String link, FamilyCloud cloud) async {
+    final feedback = _assistant.feedback;
+    if (feedback == null ||
+        (_assistant.learningEnabled && _assistant.sounds == null)) {
+      return;
+    }
+    bool active() =>
+        mounted && cloud.user == _learningProfile && _pairedLink == link;
+    final rows = await cloud.client
+        .from('family_phonetic_corrections')
+        .select('id, heard, corrected, approved_at')
+        .eq('link_id', link)
+        .order('id')
+        .limit(100)
+        .timeout(const Duration(seconds: 6));
+    if (!active() || rows.isEmpty) return;
+    final through = await feedback.importFamilyCorrections(
+      rows,
+      _assistant.sounds,
+      DateTime.now().toUtc(),
+      enabled: () => active() && _assistant.learningEnabled,
+    );
+    if (through > 0 && active()) {
+      await cloud.client
+          .rpc(
+            'ack_phonetic_corrections',
+            params: {'p_link': link, 'p_through': through},
+          )
+          .timeout(const Duration(seconds: 6));
     }
   }
 
@@ -654,8 +689,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _tapMic();
   }
 
-  ModelNetwork get _network => _model.status?.network ?? ModelNetwork.none;
-
   Future<void> _readReminder(String description) async {
     if (!(_voice?.enabled ?? false)) return;
     final words = await reminderPronunciation(description);
@@ -674,8 +707,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       final enabled = await DemoPreferences().getInt(_voicePreference) == 1;
       if (!mounted || !enabled) return;
-      final result = await voice.prepare(ModelNetwork.none);
-      if (mounted && result == VoiceSetup.ready) voice.setEnabled(true);
+      final ready = await voice.prepare();
+      if (mounted && ready) voice.setEnabled(true);
     } catch (_) {
       // The user can still turn on voice from the home screen.
     } finally {
@@ -704,49 +737,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     setState(() => _preparingVoice = true);
     try {
-      var result = await voice.prepare(_network);
+      final ready = await voice.prepare();
       if (!mounted) return;
-      if (result == VoiceSetup.needsDownload) {
-        final network = _network;
-        final download = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            scrollable: true,
-            icon: const Icon(Icons.record_voice_over_rounded, size: 36),
-            title: const Text('要下載台語朗讀模型嗎？'),
-            content: Text(switch (network) {
-              ModelNetwork.none => '${voice.downloadSize}，目前沒有網路連線。',
-              ModelNetwork.metered => '${voice.downloadSize}，目前使用行動數據。',
-              ModelNetwork.unmetered => '${voice.downloadSize}，只需要下載一次。',
-            }),
-            actions: [
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('稍後'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: network == ModelNetwork.none
-                          ? null
-                          : () => Navigator.pop(context, true),
-                      child: const Text('確定'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-        if (!mounted || download != true) return;
-        result = await voice.prepare(network, allowDownload: true);
-        if (!mounted) return;
-      }
-      if (result == VoiceSetup.ready) {
+      if (ready) {
         voice.setEnabled(true);
         await _saveVoicePreference(true);
       } else {
@@ -1291,7 +1284,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
       );
     }
-    if (_voiceDownloadPanel() case final progress?) return progress;
     if (_model.blocksSpeech) return _modelPanel();
     final canRetry =
         recording.speechError != null &&
@@ -1466,25 +1458,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ],
         );
     }
-  }
-
-  /// Shows progress while the Taiwanese voice model downloads.
-  Widget? _voiceDownloadPanel() {
-    final voice = _voice;
-    if (voice == null) return null;
-    final size = voice.downloadSize;
-    if (voice.downloadPercent case final percent?) {
-      final checking = percent >= 100;
-      return ResultCard(
-        key: const ValueKey('voice-downloading'),
-        tone: OutcomeTone.info,
-        icon: Icons.record_voice_over_rounded,
-        title: checking ? '台語語音準備中' : '台語語音下載中 $percent%',
-        detail: checking ? '快好了' : '$size，只要下載一次',
-        children: [_DownloadBar(value: checking ? null : percent / 100)],
-      );
-    }
-    return null;
   }
 
   Widget _aliasPanel(AssistantOutcome result) {

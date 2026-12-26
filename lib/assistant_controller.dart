@@ -229,9 +229,7 @@ class AssistantController extends ChangeNotifier {
         if (advice == ScamAdvice.ask) {
           _scamPromptExpires = now.add(const Duration(minutes: 2));
         }
-        return Future.value(
-          _info(Icons.shield_outlined, advice.title, detail: advice.detail),
-        );
+        return Future.value(_scamCard(advice));
       }
       _heard = heard;
       final table = sounds;
@@ -650,6 +648,10 @@ class AssistantController extends ChangeNotifier {
         final dialed =
             !guessed && contact != null && await actions.dial(contact.number);
         return _help(dialed: dialed);
+      case UnwellCommand(:final urgent):
+        return _unwell(urgent: urgent);
+      case LostCommand():
+        return _lost();
       case SetEmergencyContactCommand() || ClearEmergencyContactCommand()
           when usesPairedFamily:
         return _info(Icons.people_alt_outlined, '求助位置會傳給已配對的家人');
@@ -713,11 +715,16 @@ class AssistantController extends ChangeNotifier {
     Future<AssistantOutcome?> Function(ContactEntry contact)? unsure,
   }) async {
     final scores = correct ? (_attempt?.scores ?? <ContactEntry, int>{}) : null;
+    final learnedSounds = correct && learningEnabled
+        ? await feedback?.adaptiveSounds(sounds, _now())
+        : null;
+    final contactSounds = learningEnabled ? learnedSounds ?? sounds : sounds;
     Future<AssistantOutcome?> offer(
       List<ContactEntry> found, {
       ContactEntry? pinned,
     }) async {
       var checkTitle = false;
+      var checkRecovered = false;
       var offerAlias = false;
       if (correct) {
         final key = normalizeTranscript(name);
@@ -741,13 +748,27 @@ class AssistantController extends ChangeNotifier {
             pinned == null &&
             assigned.isEmpty &&
             needsTitleCheck(key, candidates);
+        checkRecovered =
+            pinned == null &&
+            assigned.isEmpty &&
+            candidates.any(
+              (c) =>
+                  isNameEditScore(scores?[c]) ||
+                  (!identical(contactSounds, sounds) &&
+                      matchContacts(
+                        key,
+                        [c],
+                        sounds: sounds,
+                        checkTitles: true,
+                      ).isEmpty),
+            );
         found = confidenceChoices(
           key,
           candidates,
           scores!,
           assigned: assigned,
           history: history,
-          sounds: sounds,
+          sounds: contactSounds,
         );
         if (found.isEmpty) {
           return AssistantOutcome(
@@ -764,7 +785,9 @@ class AssistantController extends ChangeNotifier {
         _attempt?.shown = List.of(found);
       }
       if (found.length == 1) {
-        if (checkTitle || (offerAlias && scores?[found.single] == 6000)) {
+        if (checkTitle ||
+            checkRecovered ||
+            (offerAlias && scores?[found.single] == 6000)) {
           return _identifyTitle(name, found.single);
         }
         final asWritten = matchContacts(name, found).isNotEmpty;
@@ -782,7 +805,9 @@ class AssistantController extends ChangeNotifier {
         ],
         choices: found,
         callTurn: correct ? CallTurn.select : null,
-        onChoice: offerAlias
+        onChoice: checkRecovered
+            ? (contact) => _afterIdentification(name, contact)
+            : offerAlias
             ? (contact) async => _askAlias(name, contact)
             : checkTitle
             ? (contact) => _afterIdentification(name, contact)
@@ -816,9 +841,10 @@ class AssistantController extends ChangeNotifier {
         ...access.contacts.where((contact) => !listed(contact)),
       ],
       limit: 3,
-      sounds: sounds,
+      sounds: contactSounds,
       includePhoneticAlternatives: true,
       checkTitles: correct,
+      allowNameEdits: correct,
       scores: scores,
     );
     if (correct && access.granted && !usesPairedFamily) {
@@ -1048,7 +1074,15 @@ class AssistantController extends ChangeNotifier {
               return _askAlias(name, picked, failed: true);
             }
             if (_attempt?.name != name) {
-              _attempt = CallAttempt(name)..manual = true;
+              final original = _attempt?.name;
+              _attempt = CallAttempt(name)
+                ..manual = true
+                ..phoneticCorrection = original != null && learningEnabled
+                    ? sounds?.correctionKey(
+                        normalizeTranscript(original),
+                        normalizeTranscript(name),
+                      )
+                    : null;
             }
             _attempt?.remembered = true;
             return _call(picked);
@@ -1166,35 +1200,9 @@ class AssistantController extends ChangeNotifier {
       detail: '家人可能無法即時看到。緊急時請直接撥 119。',
       heard: _heard,
       buttons: [
-        if (contact != null)
-          OutcomeButton(
-            icon: Icons.call_rounded,
-            label: '打給 ${contact.name}',
-            kind: ButtonKind.urgent,
-            onPressed: () => _dial(contact.number),
-          ),
-        OutcomeButton(
-          icon: Icons.local_hospital_rounded,
-          label: '打 119',
-          kind: ButtonKind.urgent,
-          onPressed: () => _dial('119'),
-        ),
-        OutcomeButton(
-          icon: Icons.share_location_rounded,
-          label: onFamilySos != null
-              ? '通知家人我的位置'
-              : contact == null
-              ? '用 LINE 傳我的位置'
-              : '把位置傳給 ${contact.name}',
-          kind: ButtonKind.quiet,
-          onPressed: onFamilySos == null
-              ? () => _sendLocation(to: contact, urgent: true)
-              : () async => _confirm(
-                  '要通知家人嗎？',
-                  '只傳送一次目前位置給配對家人，不會啟動持續定位或派遣救援。',
-                  _sendFamilySos,
-                ),
-        ),
+        if (contact != null) _callFamilyButton(ButtonKind.urgent),
+        _call119Button,
+        _sendMyLocationButton(ButtonKind.quiet),
         if (!usesPairedFamily)
           OutcomeButton(
             icon: Icons.contact_emergency_rounded,
@@ -1205,6 +1213,133 @@ class AssistantController extends ChangeNotifier {
       ],
     );
   }
+
+  OutcomeButton get _call119Button => OutcomeButton(
+    icon: Icons.local_hospital_rounded,
+    label: '打 119',
+    kind: ButtonKind.urgent,
+    onPressed: () => _dial('119'),
+  );
+
+  OutcomeButton _sendMyLocationButton(ButtonKind kind) {
+    final contact = usesPairedFamily ? null : emergencyContact;
+    return OutcomeButton(
+      icon: Icons.share_location_rounded,
+      label: onFamilySos != null
+          ? '通知家人我的位置'
+          : contact == null
+          ? '用 LINE 傳我的位置'
+          : '把位置傳給 ${contact.name}',
+      kind: kind,
+      onPressed: onFamilySos == null
+          ? () => _sendLocation(to: contact, urgent: true)
+          : () async => _confirm(
+              '要通知家人嗎？',
+              '只傳送一次目前位置給配對家人，不會啟動持續定位或派遣救援。',
+              _sendFamilySos,
+            ),
+    );
+  }
+
+  /// Calls the emergency contact. Without one, asks who to call: from the
+  /// family's list when paired, or else from the phone book.
+  OutcomeButton _callFamilyButton(ButtonKind kind) {
+    final contact = usesPairedFamily ? null : emergencyContact;
+    return OutcomeButton(
+      icon: Icons.call_rounded,
+      label: contact == null ? '打給家人' : '打給 ${contact.name}',
+      kind: kind,
+      onPressed: () async {
+        if (contact != null) return _dial(contact.number);
+        if (familyContacts.isNotEmpty) {
+          return AssistantOutcome(
+            tone: OutcomeTone.info,
+            icon: Icons.people_alt_rounded,
+            title: '要打給誰？',
+            heard: _heard,
+            choices: List.of(familyContacts),
+            onChoice: _call,
+          );
+        }
+        final picked = await actions.pickContact();
+        return picked == null ? null : _call(picked);
+      },
+    );
+  }
+
+  /// For "我頭暈": who to call. It says nothing about what is wrong.
+  AssistantOutcome _unwell({required bool urgent}) => AssistantOutcome(
+    tone: OutcomeTone.problem,
+    icon: Icons.local_hospital_rounded,
+    title: urgent ? '要打 119 嗎？' : '要找人幫忙嗎？',
+    detail: urgent ? '這種情況不要等，請先打 119。' : '很不舒服，或是突然發生，請直接打 119。',
+    heard: _heard,
+    buttons: [
+      if (urgent) _call119Button,
+      _callFamilyButton(urgent ? ButtonKind.primary : ButtonKind.urgent),
+      if (!urgent) _call119Button,
+      _sendMyLocationButton(ButtonKind.quiet),
+    ],
+  );
+
+  Future<AssistantOutcome> _lost() async => AssistantOutcome(
+    tone: OutcomeTone.problem,
+    icon: Icons.wrong_location_rounded,
+    title: '要讓家人知道你在哪裡嗎？',
+    detail: '先待在安全的地方，不要急著走。',
+    heard: _heard,
+    buttons: [
+      _sendMyLocationButton(ButtonKind.primary),
+      _callFamilyButton(ButtonKind.primary),
+      // Without a saved home this would offer to save the place someone is
+      // lost at as their home.
+      if (await _knowsHome())
+        OutcomeButton(
+          icon: Icons.home_outlined,
+          label: '帶我回家',
+          kind: ButtonKind.quiet,
+          onPressed: () => _run(const NavigateCommand('家')),
+        ),
+    ],
+  );
+
+  Future<bool> _knowsHome() async {
+    if (usesPairedFamily) {
+      return homeAddresses.any((address) => address.isNotEmpty) ||
+          familyPlaces.entries.any(
+            (place) =>
+                homeLabels.contains(place.key) && place.value.trim().isNotEmpty,
+          );
+    }
+    try {
+      final saved = (await SharedPreferences.getInstance()).getStringList(
+        _homeKey,
+      );
+      return saved != null &&
+          saved.length == 2 &&
+          saved.first.trim().isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  AssistantOutcome _scamCard(ScamAdvice advice) => AssistantOutcome(
+    tone: OutcomeTone.info,
+    icon: Icons.shield_outlined,
+    title: advice.title,
+    detail: advice.detail,
+    buttons: [
+      if (advice != ScamAdvice.ask) ...[
+        _callFamilyButton(ButtonKind.primary),
+        OutcomeButton(
+          icon: Icons.support_agent_rounded,
+          label: '打 165 反詐騙專線',
+          kind: ButtonKind.quiet,
+          onPressed: () => _dial('165'),
+        ),
+      ],
+    ],
+  );
 
   /// Keeps the card when the call starts, so its other buttons stay at hand.
   Future<AssistantOutcome?> _dial(String number) async =>

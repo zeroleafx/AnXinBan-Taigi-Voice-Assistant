@@ -391,6 +391,87 @@ void main() {
     });
   });
 
+  group('trouble', () {
+    test('feeling unwell offers calls and makes none', () async {
+      store.contact = daughter;
+      await assistant.initialize();
+      await assistant.handle('我頭暈');
+      expect(phone.dialed, isEmpty);
+      expect(shown().title, '要找人幫忙嗎？');
+      expect(buttons(), ['打給 女兒', '打 119', '把位置傳給 女兒']);
+      await tap('打給 女兒');
+      expect(phone.dialed, ['0911-111-111']);
+
+      await assistant.handle('我胸口痛');
+      expect(shown().title, '要打 119 嗎？');
+      expect(buttons().first, '打 119');
+      expect(phone.dialed, hasLength(1));
+      await tap('打 119');
+      expect(phone.dialed.last, '119');
+    });
+
+    test('without an emergency contact family is picked, then asked', () async {
+      phone.picked = daughter;
+      await assistant.handle('我不舒服');
+      await tap('打給家人');
+      expect(shown().title, '要打給 女兒 嗎？');
+      expect(phone.dialed, isEmpty);
+      await tap('確認');
+      expect(phone.dialed, ['0911-111-111']);
+
+      phone.picked = null;
+      await assistant.handle('我不舒服');
+      await tap('打給家人');
+      expect(shown().title, '要找人幫忙嗎？', reason: 'the card stays');
+    });
+
+    test('a paired phone offers the people the family listed', () async {
+      final paired = AssistantController(
+        phone,
+        usesPairedFamily: true,
+        onFamilySos: (_) async => true,
+      )..familyContacts = [daughter];
+      addTearDown(paired.dispose);
+      await paired.handle('我迷路了');
+      expect(paired.outcome!.buttons.map((b) => b.label), ['通知家人我的位置', '打給家人']);
+      await paired.press(paired.outcome!.buttons.last);
+      expect(paired.outcome!.choices, [daughter]);
+      await paired.choose(daughter);
+      expect(paired.outcome!.title, '要打給 女兒 嗎？');
+      expect(phone.dialed, isEmpty);
+
+      paired.familyPlaces = {'家': '彰化市中山路'};
+      await paired.handle('我迷路了');
+      await paired.press(
+        paired.outcome!.buttons.singleWhere((b) => b.label == '帶我回家'),
+      );
+      expect(paired.outcome!.title, '要開啟導航嗎？');
+      expect(paired.outcome!.detail, '彰化市中山路');
+    });
+
+    test('someone lost can go home only once a home is saved', () async {
+      SharedPreferences.setMockInitialValues({});
+      store.contact = daughter;
+      await assistant.initialize();
+      await assistant.handle('我迷路了');
+      expect(buttons(), ['把位置傳給 女兒', '打給 女兒']);
+      await tap('把位置傳給 女兒');
+      expect(phone.texts, isEmpty, reason: 'asks first');
+      await tap('確認');
+      expect(phone.texts.single.$2, startsWith('我需要幫忙。'));
+
+      SharedPreferences.setMockInitialValues({
+        'solo.home.destination': ['24.1,120.5', '我家的地址'],
+      });
+      await assistant.handle('我迷路了');
+      await tap('帶我回家');
+      expect(shown().detail, '我家的地址');
+      expect(phone.places, isEmpty);
+      await tap('確認');
+      expect(phone.places, ['24.1,120.5']);
+    });
+  });
+
   group('emergency contact', () {
     test('manual management replaces and removes the saved contact', () async {
       store.contact = daughter;
@@ -780,6 +861,107 @@ void main() {
       await tap('確認');
       expect(await assistant.answerAlias(confirmation, '對'), false);
       expect(phone.dialed, ['0933']);
+    },
+  );
+
+  test(
+    'a missing name syllable requires explicit identity and dial confirmation',
+    () async {
+      assistant.sounds = shippedSounds;
+      await assistant.handle('打給王明');
+      expect(shown().aliasPrompt?.identify, true);
+      expect(phone.dialed, isEmpty);
+      await tap('對，是這位');
+      await tap('只撥這次');
+      expect(await assistant.aliases!.labels(), isEmpty);
+      expect(phone.dialed, isEmpty);
+      await tap('確認');
+      expect(phone.dialed, ['0922']);
+    },
+  );
+
+  test(
+    'only a saved edited alias and a confirmed dial teach phonetics',
+    () async {
+      final history = CallFeedback.memory();
+      final controller = AssistantController(
+        phone,
+        aliases: CallAliases.memory(),
+        feedback: history,
+        editAlias: (name) async => name == '阿新' ? '阿星' : name,
+        now: () => DateTime.utc(2026, 12, 23),
+      )..sounds = shippedSounds;
+      addTearDown(controller.dispose);
+      phone.contacts = const [
+        ContactEntry(name: '阿星', numbers: ['0911']),
+      ];
+      phone.picked = phone.contacts.single;
+      Future<void> press(String label) => controller.press(
+        controller.outcome!.buttons.singleWhere(
+          (button) => button.label == label,
+        ),
+      );
+      await controller.handle('打給阿新');
+      await press('改選其他人');
+      await press('修改稱謂');
+      await press('記住稱謂');
+      expect(phone.dialed, isEmpty);
+      await press('取消');
+      expect(
+        (await history.history()).every((e) => e['phonetic'] == null),
+        true,
+      );
+      await controller.handle('打給阿新');
+      await press('改選其他人');
+      await press('修改稱謂');
+      await press('記住稱謂');
+      await press('確認');
+      final events = await history.history();
+      expect(events.where((e) => e['phonetic'] != null), hasLength(1));
+      expect(phone.dialed, ['0911']);
+    },
+  );
+
+  test(
+    'a new adaptive match still requires identity and respects opt-out',
+    () async {
+      final history = CallFeedback.memory();
+      final now = DateTime.utc(2026, 12, 23);
+      const target = ContactEntry(name: '王星凌', numbers: ['0918']);
+      phone.contacts = [target];
+      for (final pair in [
+        shippedSounds.correctionKey('阿新', '阿星'),
+        shippedSounds.correctionKey('小林', '小凌'),
+      ]) {
+        for (var i = 0; i < 5; i++) {
+          history.record(
+            CallAttempt('corrected')
+              ..remembered = true
+              ..phoneticCorrection = pair,
+            target,
+            true,
+            now,
+          );
+        }
+      }
+      final controller = AssistantController(
+        phone,
+        aliases: CallAliases.memory(),
+        feedback: history,
+        now: () => now,
+      )..sounds = shippedSounds;
+      addTearDown(controller.dispose);
+      await controller.handle('打給王新林');
+      expect(controller.outcome?.aliasPrompt?.identify, true);
+      expect(phone.dialed, isEmpty);
+      await controller.press(
+        controller.outcome!.buttons.singleWhere((b) => b.label == '取消'),
+      );
+      controller.suspendLearning();
+      await controller.handle('打給王新林');
+      expect(controller.outcome?.aliasPrompt, isNull);
+      expect(controller.outcome?.title, contains('找不到'));
+      expect(phone.dialed, isEmpty);
     },
   );
 

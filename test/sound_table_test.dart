@@ -76,6 +76,17 @@ void main() {
     expect(sounds.within('陳美玲小姐', '美玲'), isNull);
   });
 
+  test('name edit distance recovers one missing or extra character', () {
+    expect(sounds.nameEditCost('王明', '王小明'), 5);
+    expect(sounds.nameEditCost('王小明', '王明'), 5);
+    expect(sounds.nameEditCost('王銘', '王小明'), 6);
+    expect(sounds.nameEditCost('王', '王明'), isNull);
+    expect(sounds.nameEditCost('王明', '王大志明'), isNull);
+    expect(sounds.nameEditCost('王華', '王小明'), isNull);
+    expect(sounds.nameEditCost('119', '1100'), isNull);
+    expect(sounds.nameEditCost('王明', '王明'), isNull);
+  });
+
   group('Taiwanese sounds fold together', () {
     void close(String a, String b) =>
         expect(looseTaigi(a), looseTaigi(b), reason: '$a, $b');

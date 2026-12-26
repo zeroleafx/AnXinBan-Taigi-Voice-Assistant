@@ -144,4 +144,31 @@ void main() {
       expect(heard('不存在的人'), isEmpty);
     });
   });
+
+  test('edit recovery is opt-in and never displaces an ordinary match', () {
+    final contacts = [person('王小明'), person('王志銘')];
+    expect(matchContacts('王明', contacts, sounds: shippedSounds), isEmpty);
+    expect(
+      names(
+        matchContacts(
+          '王明',
+          contacts,
+          sounds: shippedSounds,
+          allowNameEdits: true,
+        ),
+      ),
+      ['王小明', '王志銘'],
+    );
+    expect(
+      names(
+        matchContacts(
+          '王明',
+          [...contacts, person('王明')],
+          sounds: shippedSounds,
+          allowNameEdits: true,
+        ),
+      ),
+      ['王明'],
+    );
+  });
 }

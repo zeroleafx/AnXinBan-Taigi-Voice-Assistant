@@ -27,9 +27,12 @@ into a phone action and `lib/phone_actions.dart` performs it:
 |---|---|
 | 幫我開 LINE、開 YouTube、上臉書、開地圖、看簡訊 | Opens the app (or says it is not installed) |
 | 打開相機、打開相簿、開 Instagram | Android: any installed app, by the name under its icon. iOS: a short list of apps with a known link |
-| 打電話予阿明、打給女兒、給阿明打電話 | Finds the name in Contacts; asks which one if several match; dials |
+| 打電話予阿明、打給女兒、給阿明打電話、我要找阿明講電話 | Finds the name in Contacts; asks which one if several match; dials |
 | 打 119、撥零九一二…、叫救護車、報警 | Dials the spoken number, 119 or 110 |
 | 救命、我跌倒了 | Calls the emergency contact and shows the help card (also behind the SOS button, which calls no one by itself): call the contact, call 119, send the location |
+| 我不舒服、我頭暈、我胸口痛 | Offers to call the emergency contact or 119 (119 first for signs such as chest pain); calls no one by itself |
+| 我迷路了、找不到路回家 | Offers to send the location, call family, or (once a home is saved) navigate home |
+| 有人叫我匯款、對方跟我要驗證碼、這是不是詐騙 | Says not to pay or tell; offers to call family or the 165 anti-fraud line |
 | 把女兒設成緊急聯絡人、設定緊急聯絡人、取消緊急聯絡人 | Chooses who is called first in an emergency; saved on the phone |
 | 我在哪裡 | Shows the street address, with a button to open the map |
 | 把我的位置傳給女兒、分享我的位置、用 LINE 傳我的位置 | Opens a text message to that contact (or LINE's "share with" screen) with the address and a map link filled in |
@@ -105,22 +108,22 @@ python3 tool/build_char_readings.py
 ## Spoken replies in Taiwanese
 
 On Android and iOS, enabling 「開啟語音模式」 reads new cards aloud in Taiwanese, including
-「沒有聽清楚」 and the other recording cards. The voice is Meta MMS-TTS Min Nan
-([facebook/mms-tts-nan](https://huggingface.co/facebook/mms-tts-nan),
-**CC-BY-NC-4.0: not for commercial use**), run on the phone with
+「沒有聽清楚」 and the other recording cards. The voice is
+[Guā-hâng TTS (外行)](https://huggingface.co/Ryanjelly/gua-hang-taigi-tts)
+(**CC BY-SA 4.0**), run on the phone with
 [sherpa-onnx](https://pub.dev/packages/sherpa_onnx) on a background isolate.
 
-- It reads Pe̍h-ōe-jī only, so every reply is written in POJ in
-  `lib/taigi_phrases.dart`, as complete sentences and avoiding nasal vowels,
-  whose ⁿ the model drops. Times and dates are read; names, numbers and
-  addresses stay on the card. A test fails if a card has no Taiwanese words.
-- If the 114 MB ONNX model is missing, the app asks before downloading it on
-  Wi-Fi or mobile data. The voice can read the SOS card before the speech
-  recognition model is installed.
-- 「關閉語音模式」 stops playback and keeps the downloaded model for next time.
-  The model is stored beside the recognition model, outside iCloud and Android
-  backups. Playback also stops when recording starts.
-- To debug, filter the run log for `TaigiVoice`: download progress, `ready`,
+- The voice (66 MB) comes with the app, so it needs no download or connection.
+  It is copied once to a folder outside iCloud and Android backups.
+- Every reply is written in Pe̍h-ōe-jī (POJ) in `lib/taigi_phrases.dart`, with
+  "-" inside words, "--" before light syllables, and punctuation: the voice
+  works out tone changes and pauses from them. `lib/taigi_sounds.dart` turns
+  POJ into the sounds the voice reads. Times and dates are read; names, numbers
+  and addresses stay on the card. A test fails if a card has no Taiwanese words
+  or the voice cannot read them.
+- 「關閉語音模式」 stops playback. Playback also stops when recording starts.
+- `tool/build_gua_hang.py` rebuilds the voice file from the original model.
+- To debug, filter the run log for `TaigiVoice`: `ready`,
   `saying "…"`, or `no Taiwanese for "<card title>"`.
 
 ## Speech model download (Android)
@@ -192,17 +195,4 @@ With no URL configured, web remains recording only.
 }
 ~~~
 
-**Spoken replies — MMS-TTS Min Nan.** Android and iOS use Meta’s [MMS-TTS Min Nan checkpoint](https://huggingface.co/facebook/mms-tts-nan) ([CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)), distributed for on-device inference through [willwade’s ONNX conversion at the revision used by the app](https://huggingface.co/willwade/mms-tts-multilingual-models-onnx/tree/4f49fc254f11ddb0e35fbf25b6e48b04463a6779/nan). For the MMS research, see [*Scaling Speech Technology to 1,000+ Languages* (2023)](https://arxiv.org/abs/2305.13516).
-
-~~~bibtex
-@article{pratap2023mms,
-  title = {Scaling Speech Technology to 1,000+ Languages},
-  author = {Vineel Pratap and Andros Tjandra and Bowen Shi and Paden Tomasello and
-            Arun Babu and Sayani Kundu and Ali Elkahky and Zhaoheng Ni and
-            Apoorv Vyas and Maryam Fazel-Zarandi and Alexei Baevski and Yossi Adi and
-            Xiaohui Zhang and Wei-Ning Hsu and Alexis Conneau and Michael Auli},
-  journal = {arXiv},
-  year = {2023},
-  url = {https://arxiv.org/abs/2305.13516}
-}
-~~~
+**Spoken replies — Guā-hâng TTS (外行).** Android and iOS use [Guā-hâng TTS](https://huggingface.co/Ryanjelly/gua-hang-taigi-tts/tree/c436620d4d06566b3d2cbef76ea152906dc3f34c) by Ryanjelly ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), trained on Suí-siann 台灣媠聲 by 意傳科技 (CC BY-SA 4.0), with the [Vocos](https://github.com/gemelo-ai/vocos) vocoder (MIT). The app’s copy is converted to one ONNX file with 16-bit weights and stays under CC BY-SA 4.0; see `assets/taigi/NOTICE.txt`.

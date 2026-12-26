@@ -8,7 +8,7 @@ import 'package:an_xin_ban/voice_command.dart';
 
 import 'support/sounds.dart';
 
-enum Method { exact, fuzzy, personalized, confidence }
+enum Method { exact, fuzzy, personalized, confidence, editRecovery }
 
 typedef Scenario = (String, String, int?);
 const names = [
@@ -99,7 +99,8 @@ Future<List<ContactEntry>> runCase(
     limit: 3,
     sounds: shippedSounds,
     includePhoneticAlternatives: true,
-    checkTitles: method == Method.confidence,
+    checkTitles: method == Method.confidence || method == Method.editRecovery,
+    allowNameEdits: method == Method.editRecovery,
     scores: scores,
   );
   if (method == Method.fuzzy || found.isEmpty) return found;
@@ -124,6 +125,58 @@ Future<List<ContactEntry>> runCase(
 }
 
 void main() {
+  test('name edit recovery compared with original confidence matcher', () {
+    // Synthetic omitted-character cases and equally plausible unknown names.
+    // These are a targeted stress test, not a distribution of real ASR errors.
+    const edits = <Scenario>[
+      ('omission', '王明', 0),
+      ('omission', '陳明', 1),
+      ('omission', '李英', 13),
+      ('omission', '陳君', 15),
+      ('omission', '黃婷', 16),
+      ('omission', '林玲', 2),
+      ('unknown', '林豪', null),
+      ('unknown', '張豪', null),
+      ('unknown', '李華', null),
+      ('unknown', '周強', null),
+      ('unknown', '田梅', null),
+      ('unknown', '許勝', null),
+    ];
+    for (final enabled in [false, true]) {
+      var top1 = 0, top3 = 0, unknownOffered = 0;
+      for (final (_, query, target) in edits) {
+        final scores = <ContactEntry, int>{};
+        final candidates = matchContacts(
+          query,
+          book,
+          limit: 3,
+          sounds: shippedSounds,
+          includePhoneticAlternatives: true,
+          checkTitles: true,
+          allowNameEdits: enabled,
+          scores: scores,
+        );
+        final shown = confidenceChoices(
+          query,
+          candidates,
+          scores,
+          sounds: shippedSounds,
+        );
+        if (target == null) {
+          if (shown.isNotEmpty) unknownOffered++;
+        } else {
+          if (shown.firstOrNull == book[target]) top1++;
+          if (shown.contains(book[target])) top3++;
+        }
+      }
+      stdout.writeln(
+        'nameEdit=$enabled top1=$top1/6 top3=$top3/6 unknownOffered=$unknownOffered/6',
+      );
+      expect(top3, greaterThanOrEqualTo(top1));
+      if (enabled) expect(top3, greaterThan(0));
+    }
+  });
+
   test('contact benchmark on fixed synthetic transcripts', () async {
     final feedback = CallFeedback.memory();
     for (final e in prior.entries) {
@@ -162,8 +215,20 @@ void main() {
           offered++;
         }
         if (shown.length == 1 && shown.single != target) wrong++;
+        final needsEditConfirmation =
+            m == Method.editRecovery &&
+            shown.isNotEmpty &&
+            matchContacts(
+              q,
+              book,
+              limit: 3,
+              sounds: shippedSounds,
+              includePhoneticAlternatives: true,
+              checkTitles: true,
+            ).isEmpty;
         if (shown.length != 1 ||
-            (m == Method.confidence &&
+            needsEditConfirmation ||
+            ((m == Method.confidence || m == Method.editRecovery) &&
                 needsTitleCheck(normalizeTranscript(q), shown))) {
           clarify++;
         }

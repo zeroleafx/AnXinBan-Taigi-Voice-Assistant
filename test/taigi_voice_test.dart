@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:an_xin_ban/assistant_controller.dart';
-import 'package:an_xin_ban/speech_model.dart';
 import 'package:an_xin_ban/taigi_voice.dart';
 
 import 'support/fake_phone.dart';
@@ -15,8 +14,8 @@ void main() {
   late FakePlayer player;
   late TaigiVoice voice;
 
-  const torchOn = 'Chhiú-tiān-tâng í-keng phah-khui ah';
-  const torchOff = 'Chhiú-tiān-tâng í-keng khìm-tiāu ah';
+  const torchOn = 'Chhiú-tiān-tâng í-keng phah-khui--ah';
+  const torchOff = 'Chhiú-tiān-tâng í-keng khìm-tiāu--ah';
 
   setUp(() {
     assistant = AssistantController(FakePhone());
@@ -86,26 +85,10 @@ void main() {
     expect(player.events.last, 'stop');
   });
 
-  test('prepare passes the network on and reports where it got to', () async {
-    synthesizer.installed = false;
-    expect(await voice.prepare(ModelNetwork.none), VoiceSetup.needsDownload);
-    expect(
-      await voice.prepare(ModelNetwork.unmetered),
-      VoiceSetup.needsDownload,
-    );
-    expect(await voice.prepare(ModelNetwork.metered), VoiceSetup.needsDownload);
-    expect(synthesizer.downloadAttempts, 0);
-    expect(
-      await voice.prepare(ModelNetwork.metered, allowDownload: true),
-      VoiceSetup.ready,
-    );
-    expect(synthesizer.prepared, [
-      ModelNetwork.none,
-      ModelNetwork.unmetered,
-      ModelNetwork.metered,
-      ModelNetwork.metered,
-    ]);
-    expect(voice.downloadSize, '114 MB');
+  test('prepare reports whether the voice is ready', () async {
+    expect(await voice.prepare(), isTrue);
+    synthesizer.works = false;
+    expect(await voice.prepare(), isFalse);
   });
 
   test('dispose releases the player and the voice', () {

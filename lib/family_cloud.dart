@@ -317,14 +317,18 @@ class FamilyCloud {
     String link,
     List<Map<String, String>> entries,
     int revision,
-    List<String> ids,
-  ) async => (await client.rpc(
-    'publish_and_resolve_aliases',
+    List<String> ids, {
+    Map<String, dynamic> corrections = const {},
+  }) async => (await client.rpc(
+    corrections.isEmpty
+        ? 'publish_and_resolve_aliases'
+        : 'publish_and_learn_aliases',
     params: {
       'p_link': link,
       'p_items': entries,
       'p_revision': revision,
       'p_requests': ids,
+      if (corrections.isNotEmpty) 'p_corrections': corrections,
     },
   ) as num).toInt();
 

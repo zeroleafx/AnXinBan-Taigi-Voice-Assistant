@@ -3,17 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:an_xin_ban/assistant_controller.dart';
 import 'package:an_xin_ban/contact_matcher.dart';
 import 'package:an_xin_ban/taigi_phrases.dart';
+import 'package:an_xin_ban/taigi_sounds.dart';
 
 import 'support/fake_phone.dart';
 import 'support/sounds.dart';
-
-/// Every symbol in facebook/mms-tts-nan's vocab.json. The model skips
-/// anything else; ⁿ (a nasal vowel) is skipped too, so it is checked apart.
-const _modelLetters = " '-abceghijklmnopstu|àáâèéêìíîòóôùúûāēīńōūǹ̂̄̍͘ḿ";
-
-Set<String> _unknownLetters(String words) =>
-    {for (final rune in words.toLowerCase().runes) String.fromCharCode(rune)}
-        .difference({..._modelLetters.split(''), 'ⁿ'});
 
 AssistantOutcome _card(
   String title, {
@@ -27,11 +20,9 @@ AssistantOutcome _card(
 );
 
 void main() {
-  test('every fixed sentence uses only letters the voice can read', () {
+  test('the voice can read every fixed sentence', () {
     for (final words in fixedTaigiPhrases) {
-      expect(_unknownLetters(words), isEmpty, reason: words);
-      // A nasal vowel would be read without its nasal.
-      expect(words, isNot(contains('ⁿ')), reason: words);
+      expect(taigiSounds(words), isNotEmpty, reason: words);
     }
   });
 
@@ -67,7 +58,7 @@ void main() {
     for (final title in ['現在是晚上 12:59', '今天 12 月 31 日', '農曆十二月三十']) {
       final words = taigiSpeech(_card(title, detail: '星期日'));
       expect(words, isNotNull, reason: title);
-      expect(_unknownLetters(words!), isEmpty, reason: words);
+      expect(taigiSounds(words!), hasLength(1), reason: words);
     }
   });
 
@@ -80,10 +71,10 @@ void main() {
   });
 
   test('names stay on the card and are not read out', () {
-    expect(taigiSpeech(_card('要打給 阿明 嗎？')), 'Lí beh khà tiān-ōe hō͘ i bô');
+    expect(taigiSpeech(_card('要打給 阿明 嗎？')), 'Lí beh khà tiān-ōe hō͘ i bô?');
     expect(
       taigiSpeech(_card('要開啟 LINE 嗎？')),
-      'Lí beh phah-khui chit ê thêng-sek bô',
+      'Lí beh phah-khui chit ê thêng-sek bô?',
     );
     expect(
       taigiSpeech(_card('找不到「阿花」', detail: '通訊錄裡沒有這個名字')),
@@ -106,7 +97,7 @@ void main() {
     );
     expect(
       taigiSpeech(_card('緊急聯絡人', detail: '女兒 0911', tone: OutcomeTone.done)),
-      'Kín-kip liân-lo̍k-jîn í-keng siat-tēng hó ah',
+      'Kín-kip liân-lo̍k-jîn í-keng siat-tēng hó--ah',
     );
   });
 
@@ -117,15 +108,15 @@ void main() {
     );
     expect(
       taigiRecordingSpeech(micDenied: false, error: '錄音未能儲存，請重新錄音。'),
-      'Lio̍k-im bô seng-kong koh chhì chi̍t pái',
+      'Lio̍k-im bô seng-kong, koh chhì chi̍t pái',
     );
     expect(
       taigiRecordingSpeech(micDenied: false, speechError: '沒有聽到聲音，請再講一次。'),
-      'Bô lio̍k tio̍h lí ê ōe koh kóng chi̍t pái',
+      'Bô lio̍k tio̍h lí ê ōe, koh kóng chi̍t pái',
     );
     expect(
       taigiRecordingSpeech(micDenied: false, speechError: '這段沒有聽清楚，可以再試一次。'),
-      'Bô hoat-tō͘ piān-sek lí kóng ê ōe koh kóng chi̍t pái',
+      'Bô hoat-tō͘ piān-sek lí kóng ê ōe, koh kóng chi̍t pái',
     );
     expect(taigiRecordingSpeech(micDenied: false), isNull);
   });
@@ -156,20 +147,20 @@ void main() {
     }
 
     test('everyday requests', () async {
-      expect(await say('開手電筒'), 'Chhiú-tiān-tâng í-keng phah-khui ah');
-      expect(await say('手電筒關掉'), 'Chhiú-tiān-tâng í-keng khìm-tiāu ah');
+      expect(await say('開手電筒'), 'Chhiú-tiān-tâng í-keng phah-khui--ah');
+      expect(await say('手電筒關掉'), 'Chhiú-tiān-tâng í-keng khìm-tiāu--ah');
       expect(await say('現在幾點'), 'Hiān-chāi sī ē-po͘ saⁿ tiám gō͘ hun');
       expect(
         await say('今天禮拜幾'),
         'Kin-á-ji̍t sī cha̍p-it-goe̍h cha̍p hō pài-jī',
       );
       expect(await say('今天農曆幾號'), startsWith('Kin-á-ji̍t sī lông-le̍k '));
-      expect(await say('打給阿明'), 'Lí beh khà tiān-ōe hō͘ i bô');
+      expect(await say('打給阿明'), 'Lí beh khà tiān-ōe hō͘ i bô?');
       expect(
         await say('打給阿花'),
         'Thong-sìn-lo̍k lāi-té chhōe bô chit ê lâng ê miâ',
       );
-      expect(await say('開LINE'), 'Lí beh phah-khui chit ê thêng-sek bô');
+      expect(await say('開LINE'), 'Lí beh phah-khui chit ê thêng-sek bô?');
       expect(await say('嗯嗯嗯'), 'Chit kù ōe góa iáu bô hoat-tō͘ chhú-lí');
     });
 
@@ -226,15 +217,18 @@ void main() {
 
     test('the help card', () async {
       await assistant.showEmergency();
-      expect(taigiSpeech(assistant.outcome!), 'Lí kám ū su-iàu lâng pang-bâng');
+      expect(
+        taigiSpeech(assistant.outcome!),
+        'Lí kám ū su-iàu lâng pang-bâng?',
+      );
     });
 
     test('cards for what was made out by sound have words too', () async {
       assistant.sounds = shippedSounds;
-      expect(await say('打給阿銘'), 'Lí beh khà tiān-ōe hō͘ i bô');
+      expect(await say('打給阿銘'), 'Lí beh khà tiān-ōe hō͘ i bô?');
       expect(
         await say('把阿銘設成緊急聯絡人'),
-        'Lí beh kā i siat-tēng chò kín-kip liân-lo̍k-jîn bô',
+        'Lí beh kā i siat-tēng chò kín-kip liân-lo̍k-jîn bô?',
       );
       for (final heard in ['我跌到了', '快叫九護車', '開來', '開手店筒', '取消緊急連落人']) {
         expect(await say(heard), isNotNull, reason: heard);
@@ -260,13 +254,13 @@ void main() {
       assistant.familyPlaces = {'阿明家': '地址一', '阿銘家': '地址二'};
       expect(
         await say('帶我去阿名家'),
-        'Ū kúi ê só͘-chāi ê miâ sio-kāng lí beh khì tó chi̍t ê',
+        'Ū kúi ê só͘-chāi ê miâ sio-kāng, lí beh khì tó chi̍t ê?',
       );
       expect(assistant.outcome!.title, '要去哪一個地點？');
       await assistant.press(assistant.outcome!.buttons.first);
       expect(
         taigiSpeech(assistant.outcome!),
-        'Lí beh iōng tē-tô͘ chhōa lō͘ bô',
+        'Lí beh iōng tē-tô͘ chhōa lō͘ bô?',
       );
     });
   });

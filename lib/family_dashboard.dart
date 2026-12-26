@@ -9,6 +9,7 @@ import 'welcome_page.dart';
 import 'app_feedback.dart';
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -646,7 +647,10 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
 
   Future<void> changeLearning(bool? enabled) async {
     if (enabled == null &&
-        !await confirm('清除$name的排序紀錄？', '長輩下次同步時會清除本機撥號偏好。已發布的聯絡人與綽號會保留。')) {
+        !await confirm(
+          '清除$name的排序紀錄？',
+          '長輩下次同步時會清除本機撥號偏好與發音學習。已發布的聯絡人與綽號會保留。',
+        )) {
       return;
     }
     if (!mounted || !await unlock()) return;
@@ -722,7 +726,7 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
             ),
             title: const Text('自動學習撥號偏好', style: heading),
             subtitle: Text(
-              learning! ? '常選的聯絡人會優先顯示' : '已暫停記錄與個人化排序',
+              learning! ? '改善聯絡人排序與發音比對' : '已暫停記錄與個人化比對',
               style: note,
             ),
             value: learning!,
@@ -874,6 +878,7 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
       context: context,
       builder: (_) => FamilyEntryDialog(
         kind: kind,
+        heardPhrase: phrase,
         original: phrase == null
             ? (index == null ? null : entries[index])
             : {
@@ -915,15 +920,28 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
         row['label']!,
         ...row['aliases']!.split(RegExp('[,，]')).map((a) => a.trim()),
       }..remove('');
+      final keepPrevious =
+          previous != null &&
+          previous['value'] == value['value'] &&
+          names(value).containsAll(names(previous));
       final ids = <String>{
-        if (previous != null &&
-            previous['value'] == value['value'] &&
-            names(value).containsAll(names(previous)))
-          ...?previous['_requests']?.split(','),
+        if (keepPrevious) ...?previous['_requests']?.split(','),
         if (suggestion != null) suggestion['id'] as String,
       };
+      final corrected = value.remove('_correction');
+      final corrections = <String, dynamic>{
+        if (keepPrevious && previous['_phonetics'] != null)
+          ...jsonDecode(previous['_phonetics']!) as Map<String, dynamic>,
+        if (suggestion != null && corrected != null)
+          suggestion['id'] as String: corrected,
+      };
+      corrections.removeWhere(
+        (id, word) => !ids.contains(id) || !names(value).contains(word),
+      );
       value.remove('_requests');
+      value.remove('_phonetics');
       if (ids.isNotEmpty) value['_requests'] = ids.join(',');
+      if (corrections.isNotEmpty) value['_phonetics'] = jsonEncode(corrections);
     }
     final next = [...entries];
     if (index == null) {
@@ -952,15 +970,26 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
   Future<void> publish() async {
     if (!await unlock()) return;
     final ids = <String>{};
+    final corrections = <String, dynamic>{};
     final clean = entries.map((row) {
       final copy = Map<String, String>.of(row);
+      final phonetics = copy.remove('_phonetics');
+      if (phonetics != null) {
+        corrections.addAll(jsonDecode(phonetics) as Map<String, dynamic>);
+      }
       final pending = copy.remove('_requests');
       if (pending != null) ids.addAll(pending.split(','));
       return copy;
     }).toList();
     revision = ids.isEmpty
         ? await cloud.publishElder(linkId, clean, revision)
-        : await cloud.publishAndResolve(linkId, clean, revision, ids.toList());
+        : await cloud.publishAndResolve(
+            linkId,
+            clean,
+            revision,
+            ids.toList(),
+            corrections: corrections,
+          );
     await drafts.save(owner, linkId, clean, revision);
     if (mounted) {
       setState(() {

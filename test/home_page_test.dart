@@ -522,13 +522,13 @@ void main() {
     await meter.close();
   });
 
-  group('the Taiwanese voice download', () {
+  group('the Taiwanese voice', () {
     late FakeSynthesizer synthesizer;
     late FakePlayer player;
     late TaigiVoice voice;
 
     setUp(() {
-      synthesizer = FakeSynthesizer()..installed = false;
+      synthesizer = FakeSynthesizer();
       player = FakePlayer();
       voice = TaigiVoice(assistant, synthesizer, player);
     });
@@ -553,34 +553,27 @@ void main() {
       await settle(tester);
     }
 
-    for (final network in [ModelNetwork.metered, ModelNetwork.unmetered]) {
-      testWidgets('asks before downloading the voice on ${network.name}', (
-        tester,
-      ) async {
-        synthesizer.downloadGate = Completer<void>();
-        await openOn(tester, network);
-        expect(find.byTooltip('開啟語音模式'), findsOneWidget);
-        expect(synthesizer.prepared, isEmpty);
-        expect(voice.enabled, isFalse);
+    testWidgets('turns on without a download or a connection', (tester) async {
+      await openOn(tester, ModelNetwork.none);
+      expect(synthesizer.prepared, 0);
+      expect(voice.enabled, isFalse);
 
-        await press(tester, find.byTooltip('開啟語音模式'));
-        expect(find.text('要下載台語朗讀模型嗎？'), findsOneWidget);
-        expect(find.textContaining('114 MB'), findsOneWidget);
-        expect(synthesizer.downloadAttempts, 0);
+      await press(tester, find.byTooltip('開啟語音模式'));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byTooltip('關閉語音模式'), findsOneWidget);
+      expect(voice.enabled, isTrue);
+    });
 
-        await press(tester, find.text('確定'));
-        expect(find.text('台語語音下載中 42%'), findsOneWidget);
-        expect(synthesizer.downloadAttempts, 1);
+    testWidgets('says so when the voice cannot be loaded', (tester) async {
+      synthesizer.works = false;
+      await openOn(tester, ModelNetwork.none);
+      await press(tester, find.byTooltip('開啟語音模式'));
+      expect(find.text('台語朗讀準備失敗，請再試一次。'), findsOneWidget);
+      expect(voice.enabled, isFalse);
+      await tester.pump(const Duration(seconds: 10));
+    });
 
-        synthesizer.downloadGate!.complete();
-        await settle(tester);
-        expect(find.text('台語語音下載中 42%'), findsNothing);
-        expect(find.byTooltip('關閉語音模式'), findsOneWidget);
-        expect(voice.enabled, isTrue);
-      });
-    }
-
-    testWidgets('voice setup appears on home after deferring the recognizer', (
+    testWidgets('voice can be turned on after deferring the recognizer', (
       tester,
     ) async {
       await openOn(tester, ModelNetwork.metered, speechModel: false);
@@ -588,16 +581,7 @@ void main() {
       expect(find.byTooltip('開啟語音模式'), findsNothing);
       await press(tester, find.text('稍後下載，先使用錄音'));
       await press(tester, find.byTooltip('開啟語音模式'));
-      expect(find.text('要下載台語朗讀模型嗎？'), findsOneWidget);
-      await press(tester, find.text('稍後'));
-      expect(find.text('先下載語音模型'), findsOneWidget);
-      expect(synthesizer.downloadAttempts, 0);
-
-      await model!.refresh();
-      await settle(tester);
-      expect(find.text('要下載台語朗讀模型嗎？'), findsNothing);
-      await press(tester, find.byTooltip('開啟語音模式'));
-      expect(find.text('要下載台語朗讀模型嗎？'), findsOneWidget);
+      expect(voice.enabled, isTrue);
     });
 
     testWidgets('alias reply waits for speech and requires dial confirmation', (
@@ -612,7 +596,6 @@ void main() {
       );
       voice = TaigiVoice(assistant, synthesizer, player);
       phone.picked = daughter;
-      synthesizer.installed = true;
       await openOn(tester, ModelNetwork.unmetered);
       voice.setEnabled(true);
       await assistant.handle('打給大漢的');
@@ -659,7 +642,6 @@ void main() {
         phone.contacts = const [
           ContactEntry(name: '張志豪', numbers: ['0911']),
         ];
-        synthesizer.installed = true;
         await openOn(tester, ModelNetwork.unmetered);
         voice.setEnabled(true);
         await say(tester, '打給張先生');
@@ -695,7 +677,6 @@ void main() {
           aliases: CallAliases.memory(),
         );
         voice = TaigiVoice(assistant, synthesizer, player);
-        synthesizer.installed = true;
         await openOn(tester, ModelNetwork.unmetered);
         voice.setEnabled(true);
         await say(tester, '打給阿明');
@@ -728,7 +709,6 @@ void main() {
     testWidgets(
       'mic starts a new command instead of answering a pending call',
       (tester) async {
-        synthesizer.installed = true;
         await openOn(tester, ModelNetwork.unmetered);
         voice.setEnabled(true);
         await say(tester, '打給王小明');
@@ -747,7 +727,6 @@ void main() {
     testWidgets(
       'mic starts a fresh command from a contact list in voice mode',
       (tester) async {
-        synthesizer.installed = true;
         await openOn(tester, ModelNetwork.unmetered);
         voice.setEnabled(true);
         await say(tester, '打給阿明');
@@ -764,14 +743,13 @@ void main() {
     testWidgets('listens for the scam answer only after the question is read', (
       tester,
     ) async {
-      synthesizer.installed = true;
       player.hold = true;
       await openOn(tester, ModelNetwork.unmetered);
       voice.setEnabled(true);
       await say(tester, '這是不是騙人的');
       await settle(tester);
       expect(find.text('對方要求你做什麼？'), findsOneWidget);
-      expect(player.played.last, 'I kiò lí chò siánn Mài kóng bi̍t-bé');
+      expect(player.played.last, 'I kiò lí chò siáⁿ? Mài kóng bi̍t-bé.');
       expect(recording.isRecording, isFalse, reason: 'not while it is read');
       player.finishPlaying();
       await settle(tester);
@@ -785,7 +763,6 @@ void main() {
     testWidgets('does not listen for the scam answer once the app was left', (
       tester,
     ) async {
-      synthesizer.installed = true;
       player.hold = true;
       await openOn(tester, ModelNetwork.unmetered);
       voice.setEnabled(true);
@@ -806,14 +783,13 @@ void main() {
     testWidgets('a recording that was not understood is read aloud', (
       tester,
     ) async {
-      synthesizer.installed = true;
       await openOn(tester, ModelNetwork.unmetered);
       await press(tester, find.byTooltip('開啟語音模式'));
       expect(find.byTooltip('關閉語音模式'), findsOneWidget);
       await say(tester, '');
       await settle(tester);
       expect(find.text('沒有聽清楚'), findsOneWidget);
-      expect(player.played, ['Bô lio̍k tio̍h lí ê ōe koh kóng chi̍t pái']);
+      expect(player.played, ['Bô lio̍k tio̍h lí ê ōe, koh kóng chi̍t pái']);
 
       // Starting the next recording silences the voice.
       await tester.tap(find.bySemanticsLabel('開始錄音'));
@@ -823,10 +799,7 @@ void main() {
       await settle(tester);
     });
 
-    testWidgets('turning voice off stops playback and keeps the local model', (
-      tester,
-    ) async {
-      synthesizer.installed = true;
+    testWidgets('turning voice off stops playback', (tester) async {
       await openOn(tester, ModelNetwork.none);
       await press(tester, find.byTooltip('開啟語音模式'));
       expect(find.byTooltip('關閉語音模式'), findsOneWidget);
@@ -843,14 +816,12 @@ void main() {
       await press(tester, find.byTooltip('開啟語音模式'));
       expect(find.byTooltip('關閉語音模式'), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
-      expect(synthesizer.downloadAttempts, 0);
     });
 
     for (final enabled in [false, true]) {
       testWidgets('SOS keeps voice enabled=$enabled without a toggle', (
         tester,
       ) async {
-        synthesizer.installed = true;
         await openOn(tester, ModelNetwork.unmetered);
         if (enabled) await press(tester, find.byTooltip('開啟語音模式'));
         await press(tester, find.text('求助'));
@@ -862,17 +833,6 @@ void main() {
         expect(find.byTooltip(enabled ? '關閉語音模式' : '開啟語音模式'), findsOneWidget);
       });
     }
-
-    testWidgets('an offline download cannot be confirmed', (tester) async {
-      await openOn(tester, ModelNetwork.none);
-      await press(tester, find.byTooltip('開啟語音模式'));
-      expect(find.textContaining('目前沒有網路連線'), findsOneWidget);
-      final confirm = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, '確定'),
-      );
-      expect(confirm.onPressed, isNull);
-      expect(synthesizer.downloadAttempts, 0);
-    });
   });
   group('the home-screen widget', () {
     late FakeHomeScreenWidget launcher;

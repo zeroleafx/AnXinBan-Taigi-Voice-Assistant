@@ -1,3 +1,8 @@
 reminder_readings.json is an adapted Taiwanese pronunciation dictionary distributed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
 Sources: Taiwanese-Chinese Online Dictionary (http://ip194097.ntcu.edu.tw/ungian/soannteng/chil/Taihoa.asp) and iTaigi Chinese-Taiwanese Comparison Dictionary (https://itaigi.tw/), via ChhoeTaigi (https://github.com/ChhoeTaigi/ChhoeTaigiDatabase) and Taibun (https://github.com/andreihar/taibun).
-Changes: selected Han-character entries and converted readings to lowercase POJ.
+Changes: selected Han-character entries and converted readings to lowercase POJ, and corrected one misspelled reading.
+
+gua_hang.onnx is an adapted copy of Guā-hâng TTS (外行) by Ryanjelly, distributed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+Source: https://huggingface.co/Ryanjelly/gua-hang-taigi-tts, revision c436620d4d06566b3d2cbef76ea152906dc3f34c, trained on Suí-siann 台灣媠聲 0.2.1 by Ì-tsuân 意傳科技 (CC BY-SA 4.0).
+It includes the Vocos vocoder charactr/vocos-mel-24khz (MIT, Copyright (c) 2023 Charactr Inc.); the model code follows Matcha-TTS (MIT).
+Changes: joined the acoustic model (c2) and the vocoder into one ONNX file and stored the weights as 16-bit floats. gua_hang_tokens.txt was made for this app.
