@@ -45,12 +45,12 @@ void main() {
     await assistant.handle('這是不是騙人的');
     expect(
       taigiSpeech(assistant.outcome!),
-      'I kiò lí chò siánn Mài kóng bi̍t-bé',
+      'I kiò lí chò siáⁿ? Mài kóng bi̍t-bé.',
     );
     await assistant.handle('伊叫我匯款敢是詐騙');
     expect(
       taigiSpeech(assistant.outcome!),
-      'Mài hō͘ i chînn Tāi-seng mn̄g ka-jîn',
+      'Mài hō͘ i chîⁿ, tāi-seng mn̄g ka-jîn',
     );
   });
 

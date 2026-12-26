@@ -3,35 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'assistant_controller.dart';
-import 'speech_model.dart';
 import 'taigi_phrases.dart';
-
-/// Where [TaigiSynthesizer.prepare] got to.
-enum VoiceSetup {
-  /// The voice is loaded and speaks.
-  ready,
-
-  /// The voice files are missing and need download consent.
-  needsDownload,
-
-  /// Not ready yet: no connection, or the download stopped and continues on
-  /// the next call.
-  waiting,
-}
 
 /// Turns POJ text into speech audio.
 abstract interface class TaigiSynthesizer {
-  /// Loads the local voice, downloading missing files only with consent.
-  /// [onPercent] gets 0..100 while downloading; 100 while the download is
-  /// checked and the voice loaded. Safe to call again; it never throws.
-  Future<VoiceSetup> prepare(
-    ModelNetwork network, {
-    bool allowDownload = false,
-    void Function(int percent)? onPercent,
-  });
-
-  /// The size of the download, for the question.
-  int get downloadBytes;
+  /// Loads the voice; true when it is ready to speak. Safe to call again; it
+  /// never throws.
+  Future<bool> prepare();
 
   /// WAV bytes for [words], or null while the voice is not ready.
   Future<Uint8List?> synthesize(String words);
@@ -46,10 +24,9 @@ abstract interface class VoicePlayer {
   void dispose();
 }
 
-/// Reads each new assistant card aloud in Taiwanese, and tracks getting the
-/// voice onto the phone so the screen can show it.
+/// Reads each new assistant card aloud in Taiwanese.
 ///
-/// Until the voice is on the phone, cards are shown without being read.
+/// Until the voice is loaded, cards are shown without being read.
 class TaigiVoice extends ChangeNotifier {
   TaigiVoice(this.assistant, this.synthesizer, this.player) {
     _shown = assistant.outcome;
@@ -70,10 +47,6 @@ class TaigiVoice extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 0..100 while the voice downloads; null otherwise. 100 means the file is
-  /// being checked and the voice loaded.
-  int? downloadPercent;
-
   AssistantOutcome? _shown;
 
   /// Completes once the card on screen has been read to the end, or at once
@@ -88,29 +61,7 @@ class TaigiVoice extends ChangeNotifier {
   bool _disposed = false;
 
   /// See [TaigiSynthesizer.prepare].
-  Future<VoiceSetup> prepare(
-    ModelNetwork network, {
-    bool allowDownload = false,
-  }) async {
-    final result = await synthesizer.prepare(
-      network,
-      allowDownload: allowDownload,
-      onPercent: _progress,
-    );
-    if (_disposed) return result;
-    downloadPercent = null;
-    notifyListeners();
-    return result;
-  }
-
-  void _progress(int percent) {
-    if (_disposed || percent == downloadPercent) return;
-    downloadPercent = percent;
-    notifyListeners();
-  }
-
-  /// For example "114 MB".
-  String get downloadSize => '${(synthesizer.downloadBytes / 1e6).round()} MB';
+  Future<bool> prepare() => synthesizer.prepare();
 
   /// Says [words] now, in place of whatever is being said.
   void say(String words) {
