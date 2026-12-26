@@ -97,6 +97,78 @@ void main() {
     },
   );
 
+  test(
+    'family approvals train once without fabricating ranking feedback',
+    () async {
+      final feedback = CallFeedback.memory();
+      Map<String, dynamic> approval(int id, String heard, String corrected) => {
+        'id': id,
+        'heard': heard,
+        'corrected': corrected,
+        'approved_at': now.toIso8601String(),
+      };
+      final first = approval(10, '阿新', '阿星');
+      final second = approval(11, '老薪', '老興');
+      Future<int> ingest(
+        List<Map<String, dynamic>> rows, {
+        bool enabled = true,
+      }) => feedback.importFamilyCorrections(
+        rows,
+        base,
+        now,
+        enabled: () => enabled,
+      );
+      expect(await ingest([first]), 10);
+      expect(await ingest([first]), 10);
+      expect(
+        (await feedback.adaptiveSounds(
+          base,
+          now,
+        ))!.alike('老薪', '老興', name: true),
+        4,
+      );
+      expect(await ingest([second, first]), 11);
+      expect(
+        (await feedback.adaptiveSounds(
+          base,
+          now,
+        ))!.alike('老薪', '老興', name: true),
+        3,
+      );
+      final events = await feedback.history();
+      expect(events.length, 2);
+      expect(
+        events.every(
+          (e) => e['family_approved'] == true && e['selected'] == null,
+        ),
+        true,
+      );
+      expect(jsonEncode(events), isNot(contains('阿新')));
+      expect(
+        await feedback.evidence('阿新', [
+          contact,
+          const ContactEntry(name: '阿明', numbers: ['0912']),
+        ], now),
+        isEmpty,
+      );
+      await feedback.clear();
+      await ingest([first, second]);
+      expect(await feedback.history(), isEmpty);
+      await ingest([approval(12, '阿新', '阿星')], enabled: false);
+      await ingest([approval(12, '阿新', '阿星')]);
+      await ingest([approval(13, '阿爸', '阿星')]);
+      expect(await feedback.history(), isEmpty);
+      await ingest([approval(14, '阿新', '阿星'), approval(15, '老薪', '老興')]);
+      expect(
+        (await feedback.adaptiveSounds(
+          base,
+          now,
+        ))!.alike('老薪', '老興', name: true),
+        3,
+      );
+    },
+  );
+
   test('held-out name recovery with the bundled dictionary', () async {
     final feedback = CallFeedback.memory();
     final knownPairs = [

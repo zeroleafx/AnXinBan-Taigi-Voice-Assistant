@@ -145,15 +145,50 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await prefs.setString(key, token);
     }
     final enabled = row?['enabled'] as bool? ?? true;
-    if ((_assistant.learningPermitted &&
-            _assistant.learningEnabled != enabled) ||
-        await prefs.getInt(_enabledKey) != (enabled ? 1 : 0)) {
+    if (await prefs.getInt(_enabledKey) != (enabled ? 1 : 0)) {
       await prefs.setInt(_enabledKey, enabled ? 1 : 0);
-      if (enabled) {
-        _assistant.learningEnabled = true;
-      } else {
-        _assistant.suspendLearning();
-      }
+    }
+    if (enabled) {
+      _assistant.learningEnabled = true;
+    } else {
+      _assistant.suspendLearning();
+    }
+    try {
+      await _syncPhoneticCorrections(link, cloud);
+    } catch (_) {
+      // Optional learning delivery can retry on the next sync.
+    }
+  }
+
+  Future<void> _syncPhoneticCorrections(String link, FamilyCloud cloud) async {
+    final feedback = _assistant.feedback;
+    if (feedback == null ||
+        (_assistant.learningEnabled && _assistant.sounds == null)) {
+      return;
+    }
+    bool active() =>
+        mounted && cloud.user == _learningProfile && _pairedLink == link;
+    final rows = await cloud.client
+        .from('family_phonetic_corrections')
+        .select('id, heard, corrected, approved_at')
+        .eq('link_id', link)
+        .order('id')
+        .limit(100)
+        .timeout(const Duration(seconds: 6));
+    if (!active() || rows.isEmpty) return;
+    final through = await feedback.importFamilyCorrections(
+      rows,
+      _assistant.sounds,
+      DateTime.now().toUtc(),
+      enabled: () => active() && _assistant.learningEnabled,
+    );
+    if (through > 0 && active()) {
+      await cloud.client
+          .rpc(
+            'ack_phonetic_corrections',
+            params: {'p_link': link, 'p_through': through},
+          )
+          .timeout(const Duration(seconds: 6));
     }
   }
 

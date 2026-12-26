@@ -932,14 +932,21 @@ class FamilyPinDialogState extends State<FamilyPinDialog> {
 }
 
 class FamilyEntryDialog extends StatefulWidget {
-  const FamilyEntryDialog({super.key, required this.kind, this.original});
+  const FamilyEntryDialog({
+    super.key,
+    required this.kind,
+    this.original,
+    this.heardPhrase,
+  });
   final String kind;
   final Map<String, String>? original;
+  final String? heardPhrase;
   @override
   State<FamilyEntryDialog> createState() => FamilyEntryDialogState();
 }
 
 class FamilyEntryDialogState extends State<FamilyEntryDialog> {
+  final correction = TextEditingController();
   late final label = TextEditingController(text: widget.original?['label']);
   late final aliases = TextEditingController(text: widget.original?['aliases']);
   late final value = TextEditingController(text: widget.original?['value']);
@@ -1026,6 +1033,7 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
     location.dispose();
     label.dispose();
     aliases.dispose();
+    correction.dispose();
     value.dispose();
     super.dispose();
   }
@@ -1127,6 +1135,14 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
                     hint: widget.kind == 'contact' ? '例如：女兒,阿美' : '例如：家,厝',
                   ),
                 ),
+              if (widget.heardPhrase != null) ...[
+                Text('辨識到：${widget.heardPhrase}'),
+                TextField(
+                  controller: correction,
+                  maxLength: 12,
+                  decoration: fieldStyle('正確稱謂（選填）', hint: '只有聽錯時才填'),
+                ),
+              ],
               if (tab == '地點')
                 TextField(
                   controller: location,
@@ -1250,9 +1266,25 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
                       });
                       return;
                     }
+                    final corrected = correction.text.trim();
+                    final hasCorrection =
+                        widget.heardPhrase != null &&
+                        corrected.isNotEmpty &&
+                        corrected != widget.heardPhrase;
+                    final savedAliases = hasCorrection
+                        ? {
+                            ...aliases.text
+                                .split(RegExp('[,，]'))
+                                .map((a) => a.trim())
+                                .where(
+                                  (a) =>
+                                      a.isNotEmpty && a != widget.heardPhrase,
+                                ),
+                            corrected,
+                          }.join('，')
+                        : aliases.text.trim();
                     if (label.text.trim().isEmpty ||
-                        (widget.kind == 'contact' &&
-                            aliases.text.trim().isEmpty) ||
+                        (widget.kind == 'contact' && savedAliases.isEmpty) ||
                         label.text.trim().length > 100 ||
                         value.text.trim().length > 1000 ||
                         value.text.trim().isEmpty ||
@@ -1275,8 +1307,9 @@ class FamilyEntryDialogState extends State<FamilyEntryDialog> {
                     }
                     Navigator.pop(context, {
                       'kind': widget.kind,
+                      if (hasCorrection) '_correction': corrected,
                       'label': label.text.trim(),
-                      'aliases': aliases.text.trim(),
+                      'aliases': savedAliases,
                       'value': value.text.trim(),
                       if (widget.kind == 'reminder' &&
                           location.text.trim().isNotEmpty)
