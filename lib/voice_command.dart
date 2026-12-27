@@ -591,6 +591,8 @@ typedef _Fix = ({int start, int end, List<int> word, int cost});
 
 /// Off wins over on, so "不要開" switches off. Null when neither is said.
 bool? _switchTo(String text) {
+  // "開關" is the switch itself, not a wish to turn it off.
+  text = text.replaceAll('開關', '');
   if (_switchOffWords.any(text.contains)) return false;
   if (_switchOnWords.any(text.contains)) return true;
   return null;
@@ -784,6 +786,8 @@ String? _parsePlace(String text) {
   if (_people.contains(place) || _unspecifiedDestinations.contains(place)) {
     return null;
   }
+  // "音量鍵在哪" and "愛按佗位" look for something on the phone.
+  if (_onThePhone.hasMatch(place)) return null;
   return place;
 }
 
@@ -999,6 +1003,10 @@ const _unspecifiedDestinations = {
 };
 final _howToGet = RegExp(
   r'(.+?)(?:要)?(?:怎麼走|怎麼去|怎樣走|怎樣去|按怎行|按怎去|在哪裡|在哪|佇佗位|佗位)$',
+);
+final _onThePhone = RegExp(
+  r'(?:按|撳|開關|按鈕|按鍵|鍵|圖案|設定|音量|亮度|字體|手電筒|藍牙|飛航模式|截圖|'
+  r'相簿|相片|照片|檔案|app|line|wifi)$',
 );
 const _placeLead = ['去', '到', '我要', '我想', '請問', '請', '幫我'];
 const _notPlaces = [

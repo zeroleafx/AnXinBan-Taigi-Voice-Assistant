@@ -224,9 +224,15 @@ class PhoneKnowledgeBase {
       return false;
     }
     return RegExp(
-      r'怎麼|怎樣|如何|是什麼|是啥物|什麼是|找不到|找無|揣無|揣袂著|毋知影|不知影|忘記|袂記得|跑去哪|去哪找|要去哪|去哪裡|不見了|藏在哪|放在哪|看無|在哪裡|佇佗位|按怎|安怎|按呢|何如|啥物方法|什麼方法|教我|不會|袂曉|不曉得|連不上|無法連|不能上網|無法上網|沒有網路|無網路|網路壞|為什麼|哪會|怎麼辦|(?:不小心|無細膩).{0,8}(?:飛航|飛機模式|網路|數據)|(?:開到|打開了|開了|關掉|關閉|關了)(?:飛航模式|飛航|飛機模式|網路|行動數據|行動網路|wifi)|(?:飛航模式|飛機模式)(?:開著|開了|打開了)|(?:網路|行動數據|行動網路|wifi)(?:關掉|關閉|關了|沒開|無開)|傳不出去|傳袂出去|傳送失敗|沒辦法傳|無法傳|不能傳|傳袂出',
+      r'怎麼|怎樣|如何|是什麼|是啥物|什麼是|找不到|找無|揣無|揣袂著|毋知影|不知影|忘記|袂記得|跑去哪|去哪(?:找|開|關|調)|要去哪|去哪裡|不見了|藏在哪|放在哪|看無|在哪|佗位|按哪|按怎|安怎|按呢|何如|啥物方法|什麼方法|教我|不會|袂曉|不曉得|連不上|無法連|不能上網|無法上網|沒有網路|無網路|網路壞|為什麼|哪會|怎麼辦|(?:不小心|無細膩).{0,8}(?:飛航|飛機模式|網路|數據)|(?:開到|打開了|開了|關掉|關閉|關了)(?:飛航模式|飛航|飛機模式|網路|行動數據|行動網路|wifi)|(?:飛航模式|飛機模式)(?:開著|開了|打開了)|(?:網路|行動數據|行動網路|wifi)(?:關掉|關閉|關了|沒開|無開)|傳不出去|傳袂出去|傳送失敗|沒辦法傳|無法傳|不能傳|傳袂出',
     ).hasMatch(text);
   }
+
+  /// Whether [input] asks for something in any way, also in words that are too
+  /// general for [isQuestion]. Only decides if related tutorials are offered.
+  static bool asksSomething(String input) =>
+      isQuestion(input) ||
+      RegExp(r'怎|哪|佗|啥|什麼|能不能|可不可以|會使').hasMatch(normalize(input));
 
   /// Raw sparse evidence for the experimental BGE reranking fallback.
   Map<String, int> semanticScores(String input) =>

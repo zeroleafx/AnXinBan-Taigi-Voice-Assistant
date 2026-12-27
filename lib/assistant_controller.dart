@@ -343,6 +343,7 @@ class AssistantController extends ChangeNotifier {
           'BGE bypassed',
         );
       }
+      OutcomeButton? relatedGuides;
       if (guideRoute) {
         final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
         final platform = guidePlatform ?? GuidePlatform.current;
@@ -360,6 +361,8 @@ class AssistantController extends ChangeNotifier {
             guides.length != 1 &&
             neuralGuides != null &&
             gate == 'eligible' &&
+            // "郵局在哪" asks the way there, not how the phone works.
+            (parsed is! NavigateCommand || guides.isNotEmpty) &&
             (unresolved || explicitQuestion || guides.length > 1);
         // Do not replace an existing learned/direct intent recommendation
         // with a tutorial just because speech did not match the fixed parser.
@@ -388,17 +391,18 @@ class AssistantController extends ChangeNotifier {
               : "resolved_command"}',
         );
         if (useBge) {
-          final ids = await neuralGuides!.search(
+          final matches = await neuralGuides!.search(
             heard,
             kb.semanticScores(heard),
           );
-          final ranked = <PhoneGuide>[
+          List<PhoneGuide> usable(List<String> ids) => [
             for (final id in ids.toSet())
               if (id != 'verification_safety')
                 ...kb.guides.where(
                   (g) => g.id == id && g.forPlatform(platform).isNotEmpty,
                 ),
           ];
+          final ranked = usable(matches.shown);
           if (ranked.isNotEmpty) {
             // Always require a tap for neural suggestions, even one result.
             return _guideMenu(
@@ -408,6 +412,20 @@ class AssistantController extends ChangeNotifier {
               ].take(3).toList(),
               platform,
               teach: adaptiveEligible ? heard : null,
+            );
+          }
+          // Not sure enough to suggest one, but the right tutorial is often
+          // among the closest: let the person ask to see them.
+          final related = usable(matches.related).take(3).toList();
+          if (related.isNotEmpty && PhoneKnowledgeBase.asksSomething(heard)) {
+            relatedGuides = OutcomeButton(
+              icon: Icons.menu_book_rounded,
+              label: '看看相關教學',
+              onPressed: () async => _guideMenu(
+                related,
+                platform,
+                teach: adaptiveEligible ? heard : null,
+              ),
             );
           }
         }
@@ -445,7 +463,10 @@ class AssistantController extends ChangeNotifier {
               candidates.length < 2 &&
               !candidates.any((c) => c.intent == guessIntent))
             IntentCandidate(guessIntent, 0, false),
-        ]);
+        ], relatedGuides);
+      }
+      if (unresolved && relatedGuides != null) {
+        return _intentChoices(heard, const [], relatedGuides, teach: false);
       }
       if (guess != null) {
         // Fuzzy adjustments must not silently change settings.
@@ -806,7 +827,9 @@ class AssistantController extends ChangeNotifier {
   AssistantOutcome _intentChoices(
     String heard,
     List<IntentCandidate> candidates,
-  ) {
+    OutcomeButton? relatedGuides, {
+    bool teach = true,
+  }) {
     final offered = candidates.map((c) => c.intent).toList();
     if (candidates.isNotEmpty && candidates.first.exact) {
       final intent = candidates.first.intent;
@@ -845,12 +868,14 @@ class AssistantController extends ChangeNotifier {
             label: intent.label,
             onPressed: () async => _reviewIntent(heard, intent, offered),
           ),
-        OutcomeButton(
-          icon: Icons.list_alt_rounded,
-          label: '選擇其他操作',
-          kind: ButtonKind.quiet,
-          onPressed: () async => _intentMenu(heard, offered),
-        ),
+        ?relatedGuides,
+        if (teach)
+          OutcomeButton(
+            icon: Icons.list_alt_rounded,
+            label: '選擇其他操作',
+            kind: ButtonKind.quiet,
+            onPressed: () async => _intentMenu(heard, offered),
+          ),
         _cancelIntent,
       ],
     );

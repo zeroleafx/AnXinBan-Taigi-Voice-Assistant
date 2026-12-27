@@ -17,8 +17,15 @@ void logGuideRetrieval(String message) {
 }
 
 /// The assistant uses this only as a guide suggestion, never as an action.
+/// Guide ids for a sentence. [shown] are likely enough to offer at once.
+/// [related] are the closest ones whatever the confidence, best first, for
+/// someone who asks to see them.
+typedef GuideMatches = ({List<String> shown, List<String> related});
+
+const noGuideMatches = (shown: <String>[], related: <String>[]);
+
 abstract class NeuralGuideRetriever {
-  Future<List<String>> search(String transcript, Map<String, int> sparse);
+  Future<GuideMatches> search(String transcript, Map<String, int> sparse);
 }
 
 class BgeGuideRetriever implements NeuralGuideRetriever {
@@ -66,7 +73,7 @@ class BgeGuideRetriever implements NeuralGuideRetriever {
   }
 
   @override
-  Future<List<String>> search(
+  Future<GuideMatches> search(
     String transcript,
     Map<String, int> sparse,
   ) async {
@@ -78,12 +85,12 @@ class BgeGuideRetriever implements NeuralGuideRetriever {
       final embedding = await _embed(query.ids, query.mask);
       if (embedding == null) {
         logGuideRetrieval('BGE unavailable: empty native response');
-        return [];
+        return noGuideMatches;
       }
       final decision = assets.policy.evaluate(embedding, sparse);
       if (decision == null) {
         logGuideRetrieval('BGE rejected: invalid embedding');
-        return [];
+        return noGuideMatches;
       }
       final result = decision.shown;
       if (kDebugMode) {
@@ -103,12 +110,12 @@ class BgeGuideRetriever implements NeuralGuideRetriever {
       logGuideRetrieval(
         'BGE result=${result.join(",")} elapsed_ms=${timer.elapsedMilliseconds}',
       );
-      return result;
+      return (shown: result, related: [for (final r in decision.ranked) r.id]);
     } catch (error) {
       // No transcript or user-specific information in logs.
       final code = error is PlatformException ? error.code : error.runtimeType;
       logGuideRetrieval('BGE unavailable: $code');
-      return [];
+      return noGuideMatches;
     }
   }
 }

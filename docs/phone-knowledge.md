@@ -137,7 +137,9 @@ independently scored by a second eight-feature logistic model trained on
 high-ranked false matches (hard negatives); only individually accepted
 alternatives are shown, at most two. No additional encoder inference, model
 weights update or user-data upload occurs. A rejected first result still
-falls back to the existing recovery UI. The candidate threshold is selected
+falls back to the existing recovery UI. If the sentence asks something, that
+screen has a **看看相關教學** button, which lists the three closest guides on
+request whatever their confidence. The candidate threshold is selected
 using query-grouped development OOF predictions at build time.
 
 ### Rebuilding the index when adding guides

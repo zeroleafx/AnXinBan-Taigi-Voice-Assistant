@@ -99,6 +99,7 @@ const _intentLabels = {
   '下一步': 'Ē chi̍t pō͘',
   '完成': 'Oân-sêng',
   '查看其他教學': 'Khòaⁿ pa̍t ê kà-sī',
+  '看看相關教學': 'Khòaⁿ siong-koan ê kà-sī',
   '螢幕與文字': 'Pîn-bō͘ kap jī',
   '時間與天氣': 'Sî-kan kap khì-hāu',
   '調高音量': 'Kā im-liōng tiâu khah tōa',

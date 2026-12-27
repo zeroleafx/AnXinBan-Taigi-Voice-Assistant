@@ -16,14 +16,15 @@ import 'support/fake_phone.dart';
 class _FakeNeural implements NeuralGuideRetriever {
   int calls = 0;
   List<String> results = ['wifi_connect'];
+  List<String> related = [];
 
   @override
-  Future<List<String>> search(
+  Future<GuideMatches> search(
     String transcript,
     Map<String, int> sparse,
   ) async {
     calls++;
-    return results;
+    return (shown: results, related: related);
   }
 }
 
@@ -220,6 +221,102 @@ void main() {
     expect(neural.calls, 0);
     expect(assistant.outcome!.title, '要調高亮度嗎？');
   });
+  test('a question BGE is unsure about offers the closest tutorials', () async {
+    final kb = PhoneKnowledgeBase.parse(
+      File('assets/phone_knowledge/guides.json').readAsStringSync(),
+    );
+    final neural = _FakeNeural()
+      ..results = []
+      ..related = [
+        'verification_safety',
+        'find_photos',
+        'screenshot',
+        'volume',
+        'text_size',
+      ];
+    final assistant = AssistantController(
+      FakePhone(),
+      phoneKnowledge: kb,
+      guidePlatform: GuidePlatform.ios,
+      intentLearning: IntentLearning.memory(),
+      neuralGuides: neural,
+    );
+    addTearDown(assistant.dispose);
+    List<String> labels() => [
+      for (final b in assistant.outcome!.buttons) b.label,
+    ];
+    Future<void> tap(String label) => assistant.press(
+      assistant.outcome!.buttons.singleWhere((b) => b.label == label),
+    );
+    String title(String id) => kb.guides.firstWhere((g) => g.id == id).title;
+
+    await assistant.handle('手機正在顯示的畫面能不能存成一張照片');
+    final unsure = assistant.outcome!;
+    expect(unsure.title, '這句我還不會');
+    expect(labels(), ['看看相關教學', '選擇其他操作', '取消']);
+    await tap('看看相關教學');
+    expect(labels(), [
+      title('find_photos'),
+      title('screenshot'),
+      title('volume'),
+      '選擇其他操作',
+      '取消',
+    ]);
+    assistant.backIntent(assistant.outcome!);
+    expect(assistant.outcome, same(unsure));
+
+    // "LINE" keeps this one from being taught, not from being looked up.
+    await assistant.handle('從相簿選一張圖片送到LINE聊天視窗怎麼做');
+    expect(labels(), ['看看相關教學', '取消']);
+
+    // Small talk is not a question about the phone.
+    await assistant.handle('我昨天跟孫子去公園散步');
+    expect(labels(), ['選擇其他操作', '取消']);
+  });
+
+  test('asking where something is does not run a command', () async {
+    final kb = PhoneKnowledgeBase.parse(
+      File('assets/phone_knowledge/guides.json').readAsStringSync(),
+    );
+    final phone = FakePhone();
+    final neural = _FakeNeural();
+    final assistant =
+        AssistantController(
+            phone,
+            phoneKnowledge: kb,
+            guidePlatform: GuidePlatform.ios,
+            neuralGuides: neural,
+          )
+          ..sounds = SoundTable.parse(
+            File('assets/fuzzy/char_readings.txt').readAsStringSync(),
+          );
+    addTearDown(assistant.dispose);
+    for (final MapEntry(key: heard, value: id) in {
+      '手電同的開關在哪': 'flashlight',
+      '欲用手機照路，手電筒按佗位開': 'flashlight',
+      '手電筒去哪開': 'flashlight',
+      '音量鍵在哪': 'volume',
+      '相簿在哪': 'find_photos',
+    }.entries) {
+      await assistant.handle(heard);
+      expect(
+        assistant.outcome!.title,
+        kb.guides.firstWhere((g) => g.id == id).title,
+        reason: heard,
+      );
+      expect(assistant.torchOn, isFalse, reason: heard);
+    }
+    // Places still get directions, without a tutorial in between.
+    final calls = neural.calls;
+    for (final heard in ['郵局在哪', '台大醫院佇佗位', '照相館在哪裡']) {
+      await assistant.handle(heard);
+      expect(assistant.outcome!.title, '要開啟導航嗎？', reason: heard);
+    }
+    expect(neural.calls, calls);
+    await assistant.handle('開手電筒');
+    expect(assistant.torchOn, isTrue);
+  });
+
   test('a wrong tutorial suggestion can be corrected and stays so', () async {
     final kb = PhoneKnowledgeBase.parse(
       File('assets/phone_knowledge/guides.json').readAsStringSync(),

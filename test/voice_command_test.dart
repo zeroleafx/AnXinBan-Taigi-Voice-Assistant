@@ -152,6 +152,10 @@ void main() {
     }
     expect(guessVoiceCommand('我謎路了', shippedSounds), isA<LostCommand>());
     expectCommand('我在哪裡', isA<WhereAmICommand>());
+    // Things on the phone are not places to go to.
+    for (final text in ['欲轉去首頁愛按佗位', '設定在哪', '音量鍵在哪', '相簿在哪裡']) {
+      expectCommand(text, isA<UnknownCommand>());
+    }
     expectCommand('帶我回家', goesTo('家'));
     expectCommand('郵局在哪裡', goesTo('郵局'));
     expectCommand('我沒有迷路', isNot(isA<LostCommand>()));
