@@ -23,6 +23,18 @@ IconData guideSymbolIcon(GuideSymbol symbol) => switch (symbol) {
   GuideSymbol.search => Icons.search_rounded,
   GuideSymbol.people => Icons.people_outline_rounded,
   GuideSymbol.slider => Icons.tune_rounded,
+  GuideSymbol.home => Icons.home_rounded,
+  GuideSymbol.apps => Icons.apps_rounded,
+  GuideSymbol.folder => Icons.folder_rounded,
+  GuideSymbol.download => Icons.download_rounded,
+  GuideSymbol.qr => Icons.qr_code_rounded,
+  GuideSymbol.copy => Icons.copy_rounded,
+  GuideSymbol.paste => Icons.content_paste_rounded,
+  GuideSymbol.camera => Icons.camera_alt_rounded,
+  GuideSymbol.store => Icons.storefront_rounded,
+  GuideSymbol.touch => Icons.touch_app_rounded,
+  GuideSymbol.screen => Icons.smartphone_rounded,
+  GuideSymbol.person => Icons.person_outline_rounded,
 };
 
 // An opt-in exercise. All interaction is purely local widget state: no
@@ -43,6 +55,8 @@ class GuidePractice extends StatefulWidget {
                 GuideSymbol.swipeDown,
                 GuideSymbol.swipeUp,
                 GuideSymbol.lock,
+                GuideSymbol.touch,
+                GuideSymbol.screen,
               }.contains(c.symbol) &&
               seen.add(c.symbol),
         )
@@ -85,24 +99,20 @@ class _GuidePracticeState extends State<GuidePractice> {
     GuideSymbol.flashlight: '手電筒',
     GuideSymbol.message: '訊息',
     GuideSymbol.search: '搜尋',
+    GuideSymbol.home: '主畫面',
+    GuideSymbol.apps: 'App 列表',
+    GuideSymbol.folder: '檔案',
+    GuideSymbol.download: '下載',
+    GuideSymbol.qr: 'QR Code',
+    GuideSymbol.copy: '複製',
+    GuideSymbol.paste: '貼上',
+    GuideSymbol.camera: '相機',
+    GuideSymbol.store: 'App 商店',
+    GuideSymbol.person: '帳號',
   };
 
   List<GuideSymbol> _options(GuideSymbol target) {
-    final group = const [
-      GuideSymbol.airplane,
-      GuideSymbol.wifi,
-      GuideSymbol.cellular,
-      GuideSymbol.bluetooth,
-      GuideSymbol.settings,
-      GuideSymbol.volume,
-      GuideSymbol.brightness,
-      GuideSymbol.photo,
-      GuideSymbol.send,
-      GuideSymbol.flashlight,
-      GuideSymbol.message,
-      GuideSymbol.textSize,
-      GuideSymbol.search,
-    ];
+    final group = _labels.keys.toList(growable: false);
     final start = group.indexOf(target);
     final choices = [
       target,

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'sound_table.dart';
+import 'semantic_guide_index.dart';
 import 'voice_command.dart';
 
 enum GuidePlatform {
@@ -41,6 +42,18 @@ enum GuideSymbol {
   search,
   people,
   slider,
+  home,
+  apps,
+  folder,
+  download,
+  qr,
+  copy,
+  paste,
+  camera,
+  store,
+  touch,
+  screen,
+  person,
 }
 
 enum GuideSwitchState { on, off }
@@ -91,7 +104,8 @@ class PhoneGuide {
 
 /// Read-only bundled knowledge base. No conversation or settings are saved.
 class PhoneKnowledgeBase {
-  PhoneKnowledgeBase(this.guides);
+  PhoneKnowledgeBase(this.guides, [this._semantic]);
+  final SemanticGuideIndex? _semantic;
   final List<PhoneGuide> guides;
   static Future<PhoneKnowledgeBase>? _loaded;
   static Future<PhoneKnowledgeBase> load() => _loaded ??= _read();
@@ -149,26 +163,63 @@ class PhoneKnowledgeBase {
         ),
       );
     }
-    return PhoneKnowledgeBase(List.unmodifiable(guides));
+    return PhoneKnowledgeBase(
+      List.unmodifiable(guides),
+      SemanticGuideIndex.fromJson(data),
+    );
   }
 
   static String normalize(String text) =>
       normalizeTranscript(text)
           .replaceAll(RegExp(r'[^a-z0-9\u3400-\u9fff]'), '');
 
+  // Limited to explicit education, never a request to reveal or forward a code.
+  static const _safeCodeQuestions = {
+    '驗證碼是什麼',
+    '什麼是驗證碼',
+    '驗證碼是啥物',
+    '驗證碼按怎用',
+    '驗證碼怎麼用',
+    '驗證碼有什麼用',
+    '驗證碼可以給別人嗎',
+    '密碼跟驗證碼有什麼不同',
+  };
+
+  /// Only safe utterances may be attempted as implicit semantic help.
+  static bool allowsSemanticFallback(String input) {
+    final text = normalize(input);
+    if (text.length < 3 ||
+        text.length > 80 ||
+        RegExp(
+          r'救命|救我|求救|報警|救護|匯款|轉帳|銀行|信用卡|付款|驗證碼|密碼|打給|打予|撥打|傳簡訊|傳訊息|發訊息|(?:傳|用)line.{0,20}(?:說|講|寫|告訴)|影片|視頻|電影|youtube|歌曲|音樂|唱歌',
+        ).hasMatch(text)) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Implicit help may disambiguate the broad "want to see" video pattern.
+  static bool isImplicitHelp(String input) {
+    if (!allowsSemanticFallback(input)) return false;
+    final text = normalize(input);
+    return RegExp(r'^(?:我|阮|咱)?(?:想欲|想要|想|欲|要)(?:看|找|揣|翻|查看|知影)')
+        .hasMatch(text);
+  }
+
   /// Route explicit questions and common connection failures, not direct
   /// commands such as "開手電筒" or "調高音量".
   static bool isQuestion(String input) {
     final text = normalize(input);
     if (text.length < 3 || text.length > 80) return false;
+    if (_safeCodeQuestions.contains(text)) return true;
     // Do not reinterpret quoted messages, financial or emergency requests.
     if (RegExp(
-      r'^(?:幫我|請)?(?:打給|打予|撥打|(?:傳簡訊|傳訊息|發訊息|傳line)(?:給|予|乎|互|跟|和|佮))|救命|救我|求救|報警|救護車|胸痛|匯款|轉帳|驗證碼|銀行密碼',
+      r'^(?:幫我|請)?(?:打給|打予|撥打|(?:傳簡訊|傳訊息|發訊息|傳line)(?:給|予|乎|互|跟|和|佮))|救命|救我|求救|報警|救護車|胸痛|匯款|轉帳|銀行|信用卡|付款|驗證碼',
     ).hasMatch(text)) {
       return false;
     }
     return RegExp(
-      r'怎麼|怎樣|如何|按怎|安怎|按呢|何如|啥物方法|什麼方法|教我|不會|袂曉|不曉得|連不上|無法連|不能上網|無法上網|沒有網路|無網路|網路壞|為什麼|哪會|怎麼辦|(?:不小心|無細膩).{0,8}(?:飛航|飛機模式|網路|數據)|(?:開到|打開了|開了|關掉|關閉|關了)(?:飛航模式|飛航|飛機模式|網路|行動數據|行動網路|wifi)|(?:飛航模式|飛機模式)(?:開著|開了|打開了)|(?:網路|行動數據|行動網路|wifi)(?:關掉|關閉|關了|沒開|無開)|傳不出去|傳袂出去|傳送失敗|沒辦法傳|無法傳|不能傳|傳袂出',
+      r'怎麼|怎樣|如何|是什麼|是啥物|什麼是|找不到|找無|揣無|揣袂著|毋知影|不知影|忘記|袂記得|跑去哪|去哪找|要去哪|去哪裡|不見了|藏在哪|放在哪|看無|在哪裡|佇佗位|按怎|安怎|按呢|何如|啥物方法|什麼方法|教我|不會|袂曉|不曉得|連不上|無法連|不能上網|無法上網|沒有網路|無網路|網路壞|為什麼|哪會|怎麼辦|(?:不小心|無細膩).{0,8}(?:飛航|飛機模式|網路|數據)|(?:開到|打開了|開了|關掉|關閉|關了)(?:飛航模式|飛航|飛機模式|網路|行動數據|行動網路|wifi)|(?:飛航模式|飛機模式)(?:開著|開了|打開了)|(?:網路|行動數據|行動網路|wifi)(?:關掉|關閉|關了|沒開|無開)|傳不出去|傳袂出去|傳送失敗|沒辦法傳|無法傳|不能傳|傳袂出',
     ).hasMatch(text);
   }
 
@@ -179,12 +230,35 @@ class PhoneKnowledgeBase {
     String input,
     GuidePlatform platform, {
     SoundTable? sounds,
+    bool includeSemantic = true,
   }) {
-    if (!isQuestion(input)) return [];
+    final explicit = isQuestion(input);
+    if (!explicit && !(includeSemantic && allowsSemanticFallback(input))) {
+      return [];
+    }
     final text = normalize(input);
+    final semantics = includeSemantic
+        ? (_semantic?.rank(
+                text,
+                // A plain problem statement needs a matching troubleshooting
+                // profile, not a question-word or exact sentence whitelist.
+                requireConcept: explicit || isImplicitHelp(input)
+                    ? null
+                    : 'fault',
+              ) ??
+              const <String, int>{})
+        : const <String, int>{};
+    if (!explicit && semantics.isEmpty) return [];
+    // Credentials-related education is opt-in and exact; never infer a route
+    // from an utterance containing actual credentials or an outside request.
+    final codeEducation = _safeCodeQuestions.contains(text);
+
     final matches = <({PhoneGuide guide, int score})>[];
     for (final guide in guides) {
       if (guide.forPlatform(platform).isEmpty) continue;
+      if (guide.id == 'verification_safety' && !codeEducation) continue;
+      if (codeEducation && guide.id != 'verification_safety') continue;
+      if (!explicit && !semantics.containsKey(guide.id)) continue;
       var score = 0;
       if (guide.questions.any((q) => normalize(q) == text)) score = 100;
       for (final keyword in guide.keywords) {
@@ -208,6 +282,9 @@ class PhoneKnowledgeBase {
           }
         }
       }
+      // Exact examples always win. Otherwise combine the independent routes
+      // without adding arbitrary bonuses for multiple synonymous hits.
+      score = max(score, semantics[guide.id] ?? 0);
       if (score >= 15) matches.add((guide: guide, score: score));
     }
     matches.sort((a, b) => b.score.compareTo(a.score));

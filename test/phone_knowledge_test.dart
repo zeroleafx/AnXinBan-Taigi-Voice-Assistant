@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:an_xin_ban/assistant_controller.dart';
 import 'package:an_xin_ban/guide_network.dart';
+import 'package:an_xin_ban/intent_learning.dart';
 import 'package:an_xin_ban/phone_knowledge.dart';
 import 'package:an_xin_ban/sound_table.dart';
 import 'package:an_xin_ban/taigi_phrases.dart';
@@ -20,7 +21,7 @@ void main() {
   });
 
   test('bundled guides have unique ids and both mobile platforms', () {
-    expect(kb.guides, hasLength(11));
+    expect(kb.guides, hasLength(24));
     for (final guide in kb.guides) {
       expect(guide.sources, isNotEmpty);
       for (final platform in [GuidePlatform.ios, GuidePlatform.android]) {
@@ -62,6 +63,54 @@ void main() {
       expect(kb.search('Wi-Fi怎麼連', GuidePlatform.other), isEmpty);
     },
   );
+
+  test('semantic paraphrases, implicit help and lexical ablation', () {
+    for (final platform in [GuidePlatform.ios, GuidePlatform.android]) {
+      for (final entry in {
+        '我袂曉接上家裡的網路': 'wifi_connect',
+        '我欲看彼張囝仔傳來的相片': 'line_received_photo',
+        '想要找前天的相片': 'find_photos',
+        '我想欲揣下載的pdf': 'find_files',
+        '我要怎樣換回剛才的軟體': 'switch_apps',
+        '請教我對準黑白方塊': 'scan_qr',
+        '相機問我是否同意怎麼辦': 'app_permissions',
+      }.entries) {
+        expect(
+          kb.search(entry.key, platform).map((g) => g.id),
+          contains(entry.value),
+          reason: entry.key,
+        );
+      }
+      expect(
+        kb.search('我欲看彼張囝仔傳來的相片', platform, includeSemantic: false),
+        isEmpty,
+      );
+      expect(kb.search('驗證碼是什麼', platform).single.id, 'verification_safety');
+      for (final input in [
+        '驗證碼123456怎麼給別人',
+        '有人叫我給驗證碼',
+        '銀行帳號在哪裡',
+        '打給阿明說wifi怎麼連',
+        '開手電筒',
+      ]) {
+        expect(kb.search(input, platform), isEmpty, reason: input);
+      }
+    }
+  });
+
+  test('implicit photo question opens a guide, not an app', () async {
+    final phone = FakePhone();
+    final assistant = AssistantController(
+      phone,
+      phoneKnowledge: kb,
+      guidePlatform: GuidePlatform.ios,
+    );
+    addTearDown(assistant.dispose);
+    await assistant.handle('我欲看彼張囝仔傳來的相片');
+    expect(assistant.outcome!.title, '找家人傳來的照片');
+    expect(phone.opened, isEmpty);
+    expect(phone.dialed, isEmpty);
+  });
 
   test('phonetic fallback and cautious rejection', () {
     final sounds = SoundTable.parse('M tong 筒桶\n');
@@ -157,6 +206,64 @@ void main() {
       );
     }
   });
+
+  test('declarative network complaints use semantic fallback, not a question whitelist', () {
+    for (final platform in [GuidePlatform.ios, GuidePlatform.android]) {
+      for (final input in [
+        '我家裡的網路接不到',
+        '家裡網路接不上',
+        'Wi-Fi連不到',
+        '網路連袂到',
+        'wifi斷線',
+      ]) {
+        expect(PhoneKnowledgeBase.isQuestion(input), isFalse, reason: input);
+        expect(
+          kb.search(input, platform).single.id,
+          'wifi_troubleshoot',
+          reason: input,
+        );
+        expect(
+          kb.search(input, platform, includeSemantic: false),
+          isEmpty,
+          reason: input,
+        );
+      }
+      for (final input in [
+        '我家裡有網路',
+        '我家裡的網路連接好了',
+        '我下載了新的App',
+        '我想看電影',
+        '打給阿明說我家裡的網路接不到',
+        '用LINE跟女兒說家裡網路接不到',
+        '我家裡的瓦斯接不到',
+      ]) {
+        expect(kb.search(input, platform), isEmpty, reason: input);
+      }
+    }
+  });
+
+  test(
+    'screenshot transcript opens network diagnosis before intent learning',
+    () async {
+      final phone = FakePhone()..offline = true;
+      final assistant =
+          AssistantController(
+              phone,
+              phoneKnowledge: kb,
+              guidePlatform: GuidePlatform.ios,
+              intentLearning: IntentLearning.memory(),
+            )
+            ..sounds = SoundTable.parse(
+              File('assets/fuzzy/char_readings.txt').readAsStringSync(),
+            );
+      addTearDown(assistant.dispose);
+      await assistant.handle('我家裡的網路接不到');
+      expect(assistant.outcome!.title, '檢查網路');
+      expect(assistant.outcome!.buttons.map((b) => b.label), contains('有小飛機'));
+      expect(phone.opened, isEmpty);
+      expect(phone.dialed, isEmpty);
+    },
+  );
 
   test('offline app launch offers recovery without sending anything', () async {
     final phone = FakePhone()..offline = true;

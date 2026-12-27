@@ -281,6 +281,7 @@ class AssistantController extends ChangeNotifier {
           command is DialNumberCommand ||
           command is CallContactCommand ||
           command is SendMessageCommand ||
+          command is WhereAmICommand ||
           command is ShareLocationCommand ||
           command is StopLocationSharingCommand ||
           command is SetEmergencyContactCommand ||
@@ -289,9 +290,16 @@ class AssistantController extends ChangeNotifier {
         '手機操作教學',
         '手機教學',
       }.contains(PhoneKnowledgeBase.normalize(heard));
+      final explicitQuestion = PhoneKnowledgeBase.isQuestion(heard);
       if (!protected(parsed) &&
           !protected(guess) &&
-          (browse || PhoneKnowledgeBase.isQuestion(heard))) {
+          (browse ||
+              explicitQuestion ||
+              (parsed is UnknownCommand &&
+                  PhoneKnowledgeBase.allowsSemanticFallback(heard)) ||
+              (parsed is VideoSearchCommand &&
+                  guess == null &&
+                  PhoneKnowledgeBase.isImplicitHelp(heard)))) {
         final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
         final platform = guidePlatform ?? GuidePlatform.current;
         final guides = browse
@@ -308,14 +316,15 @@ class AssistantController extends ChangeNotifier {
         // Unrecognized how-to questions with a parsed setting/app action
         // should never silently execute that action.
         if (browse ||
-            parsed is AccessCommand ||
-            parsed is OpenAppCommand ||
-            parsed is OpenNamedAppCommand ||
-            parsed is FlashlightCommand ||
-            guess is AccessCommand ||
-            guess is OpenAppCommand ||
-            guess is OpenNamedAppCommand ||
-            guess is FlashlightCommand) {
+            (explicitQuestion &&
+                (parsed is AccessCommand ||
+                    parsed is OpenAppCommand ||
+                    parsed is OpenNamedAppCommand ||
+                    parsed is FlashlightCommand ||
+                    guess is AccessCommand ||
+                    guess is OpenAppCommand ||
+                    guess is OpenNamedAppCommand ||
+                    guess is FlashlightCommand))) {
           return _guideUnavailable(kb, platform);
         }
       }
