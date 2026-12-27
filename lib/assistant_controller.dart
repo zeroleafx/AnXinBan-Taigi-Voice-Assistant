@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'accessibility_controls.dart';
+import 'bge_guide_retrieval.dart';
 import 'scam_check.dart';
 import 'alias_outbox.dart';
 import 'call_aliases.dart';
@@ -160,6 +161,7 @@ class AssistantController extends ChangeNotifier {
     this.feedback,
     this.intentLearning,
     this.phoneKnowledge,
+    this.neuralGuides,
     this.guidePlatform,
     this.onShareLocation,
     this.onStopSharingLocation,
@@ -201,6 +203,7 @@ class AssistantController extends ChangeNotifier {
   final CallFeedback? feedback;
   final IntentLearning? intentLearning;
   final PhoneKnowledgeBase? phoneKnowledge;
+  final NeuralGuideRetriever? neuralGuides;
   final GuidePlatform? guidePlatform;
   CallAttempt? _attempt;
   final DateTime Function() _now;
@@ -260,6 +263,7 @@ class AssistantController extends ChangeNotifier {
       }
       final advice = checkScam(heard, awaitingDescription: awaitingDescription);
       if (advice != null) {
+        logGuideRetrieval('route=scam; BGE bypassed');
         _heard = null;
         if (advice == ScamAdvice.ask) {
           _scamPromptExpires = now.add(const Duration(minutes: 2));
@@ -291,15 +295,50 @@ class AssistantController extends ChangeNotifier {
         '手機教學',
       }.contains(PhoneKnowledgeBase.normalize(heard));
       final explicitQuestion = PhoneKnowledgeBase.isQuestion(heard);
-      if (!protected(parsed) &&
-          !protected(guess) &&
+      final protectedAction = protected(parsed) || protected(guess);
+      final gate = neuralGuideGate(heard);
+      final unresolved = parsed is UnknownCommand && guess == null;
+      final guessIntent = LearnedIntent.values
+          .where((i) => i.command == guess)
+          .firstOrNull;
+      final adaptiveEligible =
+          parsed is UnknownCommand &&
+          (guess == null || guessIntent != null) &&
+          intentLearning != null &&
+          AdaptiveIntentModel.eligible(heard) != null;
+      List<IntentCandidate>? adaptiveCandidates;
+      Future<List<IntentCandidate>> rankAdaptive() async {
+        if (!adaptiveEligible) return [];
+        if (adaptiveCandidates != null) {
+          return learningEnabled
+              ? adaptiveCandidates!
+              : AdaptiveIntentModel().rank(heard, table);
+        }
+        final candidates = learningEnabled
+            ? await intentLearning!.rank(heard, table)
+            : AdaptiveIntentModel().rank(heard, table);
+        return adaptiveCandidates = learningEnabled
+            ? candidates
+            : AdaptiveIntentModel().rank(heard, table);
+      }
+
+      final guideRoute =
+          !protectedAction &&
           (browse ||
               explicitQuestion ||
+              (unresolved && neuralGuides != null && gate == 'eligible') ||
               (parsed is UnknownCommand &&
                   PhoneKnowledgeBase.allowsSemanticFallback(heard)) ||
               (parsed is VideoSearchCommand &&
                   guess == null &&
-                  PhoneKnowledgeBase.isImplicitHelp(heard)))) {
+                  PhoneKnowledgeBase.isImplicitHelp(heard)));
+      if (!guideRoute) {
+        logGuideRetrieval(
+          'route=${protectedAction ? "protected_action" : "ordinary_command"}; '
+          'BGE bypassed',
+        );
+      }
+      if (guideRoute) {
         final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
         final platform = guidePlatform ?? GuidePlatform.current;
         final guides = browse
@@ -307,6 +346,65 @@ class AssistantController extends ChangeNotifier {
                   .where((g) => g.forPlatform(platform).isNotEmpty)
                   .toList()
             : kb.search(heard, platform, sounds: table);
+        // A unique local guide stays fast. Unresolved speech can reach BGE
+        // without question words or any phone-related keyword. Known/fuzzy
+        // direct commands keep priority unless the existing guide route
+        // identifies explicit help or multiple tutorial candidates.
+        final neuralCandidate =
+            !browse &&
+            guides.length != 1 &&
+            neuralGuides != null &&
+            gate == 'eligible' &&
+            (unresolved || explicitQuestion || guides.length > 1);
+        // Do not replace an existing learned/direct intent recommendation
+        // with a tutorial just because speech did not match the fixed parser.
+        final adaptiveMatch =
+            neuralCandidate &&
+            unresolved &&
+            guides.isEmpty &&
+            !explicitQuestion &&
+            (await rankAdaptive()).isNotEmpty;
+        final useBge = neuralCandidate && !adaptiveMatch;
+        logGuideRetrieval(
+          'local_candidates=${guides.map((g) => g.id).join(",")} '
+          'count=${guides.length} '
+          'BGE=${useBge
+              ? "start"
+              : browse
+              ? "browse"
+              : guides.length == 1
+              ? "unique_local_hit"
+              : neuralGuides == null
+              ? "not_configured"
+              : adaptiveMatch
+              ? "adaptive_intent_match"
+              : gate != 'eligible'
+              ? gate
+              : "resolved_command"}',
+        );
+        if (useBge) {
+          final ids = await neuralGuides!.search(
+            heard,
+            kb.semanticScores(heard),
+          );
+          final ranked = <PhoneGuide>[
+            for (final id in ids.toSet())
+              if (id != 'verification_safety')
+                ...kb.guides.where(
+                  (g) => g.id == id && g.forPlatform(platform).isNotEmpty,
+                ),
+          ];
+          if (ranked.isNotEmpty) {
+            // Always require a tap for neural suggestions, even one result.
+            return _guideMenu(
+              [
+                ...ranked,
+                ...guides.where((g) => !ranked.any((r) => r.id == g.id)),
+              ].take(3).toList(),
+              platform,
+            );
+          }
+        }
         if (guides.isNotEmpty) {
           if (!browse && guides.length == 1) {
             return _selectGuide(guides.single, platform);
@@ -328,21 +426,9 @@ class AssistantController extends ChangeNotifier {
           return _guideUnavailable(kb, platform);
         }
       }
-      final guessIntent = LearnedIntent.values
-          .where((i) => i.command == guess)
-          .firstOrNull;
-      if (parsed is UnknownCommand &&
-          (guess == null || guessIntent != null) &&
-          intentLearning != null &&
-          AdaptiveIntentModel.eligible(heard) != null) {
+      if (adaptiveEligible) {
         // Manual recovery is available even without learning consent.
-        // In that case use only fixed examples, never the saved model.
-        var candidates = learningEnabled
-            ? await intentLearning!.rank(heard, table)
-            : AdaptiveIntentModel().rank(heard, table);
-        if (!learningEnabled) {
-          candidates = AdaptiveIntentModel().rank(heard, table);
-        }
+        final candidates = await rankAdaptive();
         return _intentChoices(heard, [
           ...candidates,
           if (guessIntent != null &&

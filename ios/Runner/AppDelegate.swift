@@ -121,6 +121,7 @@ import AuthenticationServices
       }
     }
     registerTorch(registrar.messenger())
+    registerBge(registrar.messenger())
     DeviceControls.register(registrar.messenger())
     let channel = FlutterMethodChannel(name: "anxinban/breeze", binaryMessenger: registrar.messenger())
     channel.setMethodCallHandler { call, reply in
@@ -164,6 +165,32 @@ import AuthenticationServices
             DispatchQueue.main.async { reply(text) }
           } catch {
             DispatchQueue.main.async { reply(FlutterError(code: "speech", message: error.localizedDescription, details: nil)) }
+          }
+        }
+      }
+    }
+  }
+
+  private func registerBge(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "anxinban/bge", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, reply in
+      guard call.method == "embed" else { reply(FlutterMethodNotImplemented); return }
+      guard let self, let args = call.arguments as? [String: Any],
+            let ids = args["ids"] as? [NSNumber], let mask = args["mask"] as? [NSNumber],
+            ids.count == 512, mask.count == 512,
+            ids.allSatisfy({ (0...21127).contains($0.intValue) }),
+            mask.allSatisfy({ (0...1).contains($0.intValue) }) else {
+        reply(FlutterError(code: "bge_input", message: "Invalid encoder input", details: nil))
+        return
+      }
+      speechQueue.async {
+        do {
+          self.releaseSpeechModel()
+          let embedding = try autoreleasepool { try BgeEncoder.embed(ids: ids, mask: mask) }
+          DispatchQueue.main.async { reply(embedding) }
+        } catch {
+          DispatchQueue.main.async {
+            reply(FlutterError(code: "bge", message: "Guide encoder unavailable", details: nil))
           }
         }
       }

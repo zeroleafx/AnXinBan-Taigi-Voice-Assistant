@@ -185,18 +185,23 @@ class PhoneKnowledgeBase {
     '密碼跟驗證碼有什麼不同',
   };
 
-  /// Only safe utterances may be attempted as implicit semantic help.
-  static bool allowsSemanticFallback(String input) {
+  /// Safety/length exclusions, not a positive topic or question-word whitelist.
+  /// The neural retriever can evaluate any unresolved non-sensitive utterance.
+  static bool allowsNeuralFallback(String input) {
     final text = normalize(input);
-    if (text.length < 3 ||
-        text.length > 80 ||
-        RegExp(
-          r'救命|救我|求救|報警|救護|匯款|轉帳|銀行|信用卡|付款|驗證碼|密碼|打給|打予|撥打|傳簡訊|傳訊息|發訊息|(?:傳|用)line.{0,20}(?:說|講|寫|告訴)|影片|視頻|電影|youtube|歌曲|音樂|唱歌',
-        ).hasMatch(text)) {
-      return false;
-    }
-    return true;
+    return text.length >= 3 &&
+        text.length <= 80 &&
+        !RegExp(
+          r'救命|救我|求救|報警|救護|匯款|轉帳|銀行|信用卡|付款|驗證碼|密碼|打給|打予|撥打|傳簡訊|傳訊息|發訊息|(?:傳|用)line.{0,20}(?:說|講|寫|告訴)',
+        ).hasMatch(text);
   }
+
+  /// Preserve the sparse index's existing conservative media exclusions.
+  /// They are not needed for the neural fallback: direct media commands are
+  /// handled by the command parser, and neural results require selection.
+  static bool allowsSemanticFallback(String input) =>
+      allowsNeuralFallback(input) &&
+      !RegExp(r'影片|視頻|電影|youtube|歌曲|音樂|唱歌').hasMatch(normalize(input));
 
   /// Implicit help may disambiguate the broad "want to see" video pattern.
   static bool isImplicitHelp(String input) {
@@ -222,6 +227,10 @@ class PhoneKnowledgeBase {
       r'怎麼|怎樣|如何|是什麼|是啥物|什麼是|找不到|找無|揣無|揣袂著|毋知影|不知影|忘記|袂記得|跑去哪|去哪找|要去哪|去哪裡|不見了|藏在哪|放在哪|看無|在哪裡|佇佗位|按怎|安怎|按呢|何如|啥物方法|什麼方法|教我|不會|袂曉|不曉得|連不上|無法連|不能上網|無法上網|沒有網路|無網路|網路壞|為什麼|哪會|怎麼辦|(?:不小心|無細膩).{0,8}(?:飛航|飛機模式|網路|數據)|(?:開到|打開了|開了|關掉|關閉|關了)(?:飛航模式|飛航|飛機模式|網路|行動數據|行動網路|wifi)|(?:飛航模式|飛機模式)(?:開著|開了|打開了)|(?:網路|行動數據|行動網路|wifi)(?:關掉|關閉|關了|沒開|無開)|傳不出去|傳袂出去|傳送失敗|沒辦法傳|無法傳|不能傳|傳袂出',
     ).hasMatch(text);
   }
+
+  /// Raw sparse evidence for the experimental BGE reranking fallback.
+  Map<String, int> semanticScores(String input) =>
+      _semantic?.rank(normalize(input)) ?? const <String, int>{};
 
   /// Conservative whole-question examples + topic anchors, with bounded
   /// equal-length phonetic matching for ASR errors. Scores are heuristics,

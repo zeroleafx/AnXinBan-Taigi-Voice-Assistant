@@ -1,0 +1,198 @@
+# Phone knowledge retrieval benchmark
+
+Run from the repository root. This is an offline text retrieval experiment,
+not an ASR, live-device, safety or human-participant evaluation. It does not
+change the app or the knowledge base.
+
+## Dataset
+
+`tool/phone_retrieval/cases.json` contains 96 manually authored, synthetic
+queries: calibration = 24 known + 8 unknown; test = 48 known + 16 unknown.
+All 24 guide IDs appear in both splits. Unknown includes direct commands,
+sensitive requests, unsupported tasks and conversational statements (these
+should not produce a guide). Categories include Mandarin, Taiwanese-Mandarin
+mix, paraphrases, problem statements and simulated ASR errors. No real elderly
+speaker recordings are used. Some cases intentionally reproduce previously
+reported problems or supported exact education queries; this is not an
+independent population benchmark. The JSON flags exact-question overlap in
+reports, with a separate test subset excluding it. Do not revise the guides,
+model or thresholds using test errors and then report the same split as held-out.
+
+## Run
+
+1. Pure Dart probe of the actual sparse semantic index, without the app's
+   question/fault gates, keywords or phonetics. No Flutter engine needed:
+
+   ```sh
+   dart tool/phone_retrieval/sparse_probe.dart
+   ```
+
+2. Actual shipping `PhoneKnowledgeBase.search` methods, using iOS guide
+   availability and the bundled pronunciation table. Requires Flutter SDK:
+
+   ```sh
+   ANXIN_PHONE_BENCH=1 flutter test test/phone_retrieval_benchmark_test.dart -r expanded
+   ```
+
+   Methods: keyword (includes exact examples), keyword + phonetics,
+   hybrid sparse (the actual app search path). This measures the knowledge
+   retrieval component, not AssistantController/scam detection, device actions,
+   ASR, or actual on-screen guidance.
+
+3. Neural baseline: existing Python environment or a virtualenv with
+   `sentence-transformers` installed. Allow a model download explicitly on
+   first run (or supply a local cached BGE-compatible model directory with
+   `--model`). Only model files are downloaded; queries are encoded locally.
+
+   ```sh
+   python tool/phone_retrieval/neural_benchmark.py --allow-download
+   ```
+
+   The default model is BAAI/bge-small-zh-v1.5, CPU, PyTorch FP32, not quantized
+   mobile ONNX. The benchmark encodes one document per guide using its title,
+   keywords and example questions, and uses the BGE query prefix, normalized
+   embeddings and cosine similarity. The threshold and near-tie margin are
+   selected only on the calibration set, maximizing balanced known Top-1
+   and unknown rejection, then evaluated unchanged on the test set.
+   If Flutter baselines already exist, it also simulates sparse-first neural
+   fallback (only when sparse produces no guide). The simulation does **not**
+   enforce the production safety router: never deploy it as-is. It may produce
+   candidates for direct and sensitive requests; these count as errors.
+
+## Results and interpretation
+
+JSON files in ignored `build/phone_retrieval_benchmark/`:
+`sparse_probe.json`, `app_baselines.json`, `neural_results.json`. Each
+has per-query outputs and separate calibration/test summaries.
+
+- Top-1 and Top-3: correct guide among the first / up to three shown candidates,
+  divided by known cases, so an empty result is a miss.
+- Unknown rejection: empty result divided by unknown cases.
+- Wrong single: exactly one incorrect guide, including false positive on an
+  unknown; this is not an executed phone action.
+- Known rejected: a supported query with no candidates.
+- Warm latency: per-query retrieval time, p50/p95, excludes initial load and
+  offline document encoding. Dart and Python numbers are host process values,
+  **not** phone latency. Cascade timing is the sum of measured component times.
+- Neural report also records model load time, parameter bytes, and peak RSS of
+  the Python process (including runtime). It is not final model file size or
+  on-device peak memory. Measure INT8 model size, cold/warm latency and peak
+  memory on both physical iOS/Android devices separately before shipping.
+
+Initial local run of the pure sparse index, unmodified from the app:
+test Top-1 22/48 (45.8%), Top-3 24/48 (50.0%), unknown rejected 13/16
+(81.3%); 20 known queries were rejected. This intentionally excludes lexical
+and phonetic retrieval and app gates, so it is **not** the current full hybrid
+system accuracy. Test cases without exact-example overlap: Top-1 22/46,
+Top-3 24/46. Flutter baselines remain pending due to SDK cache permissions.
+
+## First BGE run (desktop CPU, FP32)
+
+Model revision `7999e1d3359715c523056ef9478215996d62a620`, cached under
+`build/phone_retrieval_benchmark/hf_cache/`. Calibration selected cosine
+threshold 0.70 and near-tie margin 0.02. On the 64 test cases:
+
+| Method | Shown Top-1 | Shown Top-3 | Unknown rejected |
+| --- | ---: | ---: | ---: |
+| Sparse index only | 22/48 | 24/48 | 13/16 |
+| BGE with calibrated rejection | 4/48 | 4/48 | 15/16 |
+
+BGE's **raw ranking before rejection** was Top-1 35/48 and Top-3 47/48.
+44/48 known test questions were rejected under the frozen threshold, compared
+with 8/24 on calibration. This is evidence that the current calibration and
+document/query representation do not transfer well to these paraphrases, not
+evidence that BGE cannot rank relevant guides. Raw rank is diagnostic only;
+returning three results for every query would discard unknown rejection.
+
+Measured warm p50 8.795 ms, p95 9.556 ms. FP32 parameter bytes: 95,815,680;
+whole Python process peak RSS: 787,775,488 bytes. First model construction
+took ~33 s including network download; do not treat it as offline load time.
+These numbers are host measurements, not mobile INT8. No test-based threshold
+retuning was performed. Assemble a new independent calibration/test set
+before measuring changes to the retriever or rejection policy.
+
+## Confidence calibration and Sparse + BGE fusion (v2)
+
+The original 96 cases are now **development** data, because their results
+were inspected. A new fixed synthetic evaluation set
+`tool/phone_retrieval/calibration_test_v2.json` contains 48 supported and
+24 unsupported queries. It was authored before the v2 run. All 24 guide
+topics are represented; two approved exact verification-code questions
+overlap the knowledge base. A separate report excludes those two cases.
+Neither the new cases nor their outcomes are used to fit the model, select
+fusion weights, choose the policy threshold, or update the knowledge base.
+
+Run from the repo root using cached BGE (no network needed):
+
+```sh
+dart tool/phone_retrieval/hybrid_evidence.dart
+HF_HOME="$PWD/build/phone_retrieval_benchmark/hf_cache" \
+  HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+  python -B tool/phone_retrieval/calibrated_hybrid.py
+```
+
+Requires numpy, scikit-learn, sentence-transformers, and the cached model.
+The Dart exporter calls the **actual** `SemanticGuideIndex.rank` and saves
+per-guide scores. Python preserves the original BGE document representation.
+Development-only grid search selects the sparse bonus (0.15). Fusion is
+`BGE cosine + alpha * sparse_score / 100`. The standardized logistic
+classifier estimates whether the first candidate is correct using dense
+score, fused gap, relative dense score, and (for the hybrid) sparse support
+and agreement. Five-fold out-of-fold development predictions are used to
+choose the confidence threshold and candidate margin, optimizing the mean
+of known Top-1 and unknown rejection. The final classifier is refit on all
+96 development rows. Model parameters and per-query predictions are
+exported in ignored `build/phone_retrieval_benchmark/calibrated_hybrid_results.json`.
+
+Measured v2 results (same 72 new cases, desktop CPU; no threshold retuning
+on this set):
+
+| Method | Shown Top-1 (48) | Shown Top-3 (48) | Unknown rejected (24) | Known rejected (48) |
+| --- | ---: | ---: | ---: | ---: |
+| Sparse index only | 28 | 29 | 19 | 18 |
+| BGE old 0.70 threshold | 9 | 9 | 24 | 38 |
+| Calibrated BGE | 32 | 34 | 12 | 12 |
+| Calibrated Sparse + BGE | 37 | 39 | 13 | 8 |
+
+Before rejection, BGE ranked the correct guide first on 36/48 and in the
+top three on 45/48. Fusion improved this to 43/48 and 48/48. After rejection,
+fusion increased known Top-1 and coverage, but incorrectly returned a guide
+for 11/24 unsupported cases, including 4/6 direct commands and 3/4 sensitive
+cases. It is not safe to replace existing command/scam routing with this
+experimental confidence policy. Brier (lower is better) for the calibrated
+BGE and fused top-result correctness on the new test set was 0.1964 and
+0.1834; 5-bin ECE was 0.1124 and 0.1073. These are small synthetic-set
+estimates, not evidence of calibrated real-world probabilities.
+
+Warm desktop p50 for calibrated Sparse + BGE was approximately 9 ms. The
+neural model was FP32 and no mobile load, peak memory, or latency was
+measured. The full Flutter Hybrid (keyword, phonetic, sparse, production
+routing) is not represented: this experiment only fuses the raw sparse
+index with BGE. All results are research-only; no App code was changed.
+
+
+## Multi-prototype FP16 regression (v3)
+
+`python tool/phone_retrieval/export_mobile_bge.py` regenerates the index and
+calibrates the score distribution from the 96 original development cases.
+It embeds each guide's aggregate text, title/keyword summary and individual
+authored example questions (138 vectors across 24 topics), quantizes them to
+FP16 and scores a topic with 0.8 × max cosine + 0.2 × second-highest cosine.
+Fusion alpha (0.20), probability threshold (0.50) and margin (0.15) were
+selected on development data, not on the regression cases. The previously
+inspected v2 set is a regression comparison, **not an independent held-out
+evaluation for this iteration**.
+
+| Method | Raw Top-1 / 48 | Raw Top-3 / 48 | Shown Top-1 / 48 | Shown Top-3 / 48 | Unknown rejected / 24 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Single prototype + sparse | 43 | 48 | 37 | 39 | 13 |
+| Multi-prototype FP16 + sparse | 42 | 47 | 38 | 40 | 16 |
+
+Known rejections remain 8/48. Thus the combined calibrated system has a
+modest regression improvement in displayed results and unknown rejection;
+raw ranking slightly worsens. This comparison changes representation and
+refits calibration, so it does not isolate the effect of prototypes alone.
+The generator exports `build/phone_retrieval_benchmark/multi_prototype_results.json`
+with per-case outputs and reliability metrics. Host FP32 query encoding with
+FP16 stored vectors is not an end-to-end phone latency or accuracy benchmark.
+Use new, independently authored/recorded data before claiming gains to judges.

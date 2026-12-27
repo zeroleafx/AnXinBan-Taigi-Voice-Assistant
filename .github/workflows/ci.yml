@@ -29,6 +29,8 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
+      - name: Check generated BGE index
+        run: python3 tool/phone_retrieval/export_mobile_bge.py --check
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze

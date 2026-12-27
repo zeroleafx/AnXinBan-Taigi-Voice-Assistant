@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
 import 'assistant_controller.dart';
+import 'bge_guide_retrieval.dart';
 import 'call_aliases.dart';
 import 'call_feedback.dart';
 import 'intent_learning.dart';
@@ -313,6 +314,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           requestAlias: widget.useFamilySettings ? _requestAlias : null,
           feedback: CallFeedback.device(profile),
           intentLearning: IntentLearning.device(profile),
+          neuralGuides: BgeGuideRetriever(),
           onShareLocation: widget.useFamilySettings
               ? _shareLocationFromAssistant
               : null,

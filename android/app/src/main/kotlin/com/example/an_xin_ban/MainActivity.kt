@@ -90,6 +90,33 @@ class MainActivity : FlutterActivity() {
     val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "anxinban/breeze")
     val main = Handler(Looper.getMainLooper())
     val speech = recognizer ?: BreezeRecognizer(applicationContext).also { recognizer = it }
+    val bge = BgeEncoder(applicationContext)
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "anxinban/bge")
+      .setMethodCallHandler { call, result ->
+        if (call.method != "embed") {
+          result.notImplemented()
+          return@setMethodCallHandler
+        }
+        val ids = call.argument<List<Int>>("ids")
+        val mask = call.argument<List<Int>>("mask")
+        if (ids == null || mask == null || ids.size != 512 || mask.size != 512 ||
+          ids.any { it !in 0..21127 } || mask.any { it !in 0..1 }) {
+          result.error("bge_input", "Invalid encoder input", null)
+          return@setMethodCallHandler
+        }
+        speechExecutor.execute {
+          val embedding = runCatching {
+            speech.releaseModel()
+            bge.embed(ids.toIntArray(), mask.toIntArray())
+          }
+          main.post {
+            embedding.fold(
+              onSuccess = { result.success(it) },
+              onFailure = { result.error("bge", "Guide encoder unavailable", null) }
+            )
+          }
+        }
+      }
     val reportProgress = { percent: Int ->
       main.post { channel.invokeMethod("downloadProgress", percent) }
       Unit

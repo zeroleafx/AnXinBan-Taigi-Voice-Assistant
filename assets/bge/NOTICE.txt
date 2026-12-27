@@ -1,0 +1,39 @@
+AnXinBan offline guide retrieval assets
+
+BGE-small-zh-v1.5 (BAAI)
+https://huggingface.co/BAAI/bge-small-zh-v1.5
+Upstream revision: 7999e1d3359715c523056ef9478215996d62a620
+Upstream model license: MIT (as declared in the BAAI model card).
+LICENSE-MIT.txt reproduces the published FlagEmbedding project license:
+https://github.com/FlagOpen/FlagEmbedding/blob/master/LICENSE
+The BAAI model card explicitly applies MIT to FlagEmbedding and permits
+commercial use of released models. No separate model-specific copyright
+notice was identified in the model card.
+vocab.txt is the upstream tokenizer vocabulary.
+
+Mobile model conversion (zhufucdev)
+https://huggingface.co/zhufucdev/BAAI-bge-small-zh-v1.5
+Conversion revision: 1113ab251b20f93f959513d49e02214d1820e82a
+Conversion repository declares Apache-2.0 (see LICENSE-APACHE.txt).
+Android: LiteRT/model.tflite, SHA-256:
+c5fe04dc660ff652d7715e0fd2fc5957766e30f8456e1cf7d41defd7c95f8954
+iOS: CoreML/model.mlpackage.
+No changes to the converted weight files.
+The conversion repository declares Apache-2.0 in its model card; it does not
+publish a separate LICENSE or NOTICE file in its listed root. We include the
+standard Apache License 2.0 text while retaining the upstream MIT notice.
+
+Academic citation
+Shitao Xiao, Zheng Liu, Peitian Zhang, Niklas Muennighoff, Defu Lian, and
+Jian-Yun Nie. 2024. C-Pack: Packed Resources For General Chinese Embeddings.
+SIGIR 2024, pp. 641-649. DOI: 10.1145/3626772.3657878.
+https://doi.org/10.1145/3626772.3657878
+Preprint: https://arxiv.org/abs/2309.07597
+See CITATION.bib for the paper and exact model repository references.
+
+index.json contains index metadata and the experimental sparse+dense
+calibration policy. prototypes.f16 contains FP16 vectors of AnXinBan's
+authored guide text and representative questions.
+
+The upstream model is a third-party component; AnXinBan does not claim to
+train BGE or author the mobile conversions.
