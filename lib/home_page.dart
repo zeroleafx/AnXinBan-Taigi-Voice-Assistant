@@ -33,6 +33,8 @@ import 'mic_button.dart';
 import 'web_transcription.dart';
 import 'phone_actions.dart';
 import 'phone_knowledge.dart';
+import 'guide_network.dart';
+import 'guide_practice.dart';
 import 'place.dart';
 import 'recording_controller.dart';
 import 'sound_table.dart';
@@ -88,6 +90,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String get _enabledKey => 'learning_enabled.$_learningProfile';
 
   StreamSubscription<List<ConnectivityResult>>? _aliasNetwork;
+  StreamSubscription<List<ConnectivityResult>>? _guideNetworkChanges;
   String? _lastSync;
   String get _queueKey => 'alias_queue.$_learningProfile';
   late final _outbox = AliasOutbox(
@@ -358,6 +361,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       unawaited(_checkWidgetOffer());
     }
     WidgetsBinding.instance.addObserver(this);
+    if (widget.assistant == null && !kIsWeb) {
+      _guideNetworkChanges = Connectivity().onConnectivityChanged.listen((_) {
+        if (mounted &&
+            WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed &&
+            _assistant.outcome?.guideNetworkAware == true) {
+          unawaited(_assistant.refreshGuideNetwork(reconsiderManual: true));
+        }
+      }, onError: (Object _) {});
+    }
     if (widget.useFamilySettings &&
         widget.assistant == null &&
         FamilyCloud.available) {
@@ -788,6 +801,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       unawaited(_model.refresh());
       // The flashlight may have been switched from the control centre.
       unawaited(_assistant.syncTorch());
+      unawaited(_assistant.refreshGuideNetwork(reconsiderManual: true));
       // The widget may have been tapped, or taken off the home screen.
       if (_homeWidget != null) {
         // A tap taken while the app was still coming back listens now.
@@ -817,6 +831,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_widgetTaps?.cancel());
     _aliasNetwork?.cancel();
+    _guideNetworkChanges?.cancel();
     _familyTimer?.cancel();
     _liveLocation?.dispose();
     _reminders.dispose();
@@ -1487,7 +1502,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// Deliberately outside the home screen's FittedBox: long option lists
   /// scroll instead of making every touch target and character shrink.
   Widget _intentPanel(AssistantOutcome result) {
-    final disabled = _assistant.working || _recording.busy;
+    final disabled =
+        _assistant.working ||
+        _recording.busy ||
+        (result.diagnosis != null && _assistant.guideNetworkChecking);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
@@ -1556,6 +1574,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ),
                       ),
                     ],
+                    if (result.guideNetworkAware) ...[
+                      const SizedBox(height: 12),
+                      _GuideNetworkPanel(
+                        snapshot: _assistant.guideNetwork,
+                        checking: _assistant.guideNetworkChecking,
+                        onCheck: disabled || _assistant.guideNetworkChecking
+                            ? null
+                            : () => unawaited(
+                                _assistant.recheckGuideNetwork(result),
+                              ),
+                      ),
+                    ],
                     if (result.detail case final detail?) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -1569,6 +1599,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     if (result.guideCues.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       _GuideCuePanel(cues: result.guideCues),
+                      if (result.guideProgress != null &&
+                          GuidePractice.canPractice(result.guideCues)) ...[
+                        const SizedBox(height: 12),
+                        GuidePractice(
+                          key: ObjectKey(result),
+                          cues: result.guideCues,
+                          enabled: !disabled,
+                        ),
+                      ],
                     ],
                     if (_voice != null && result.guideSpeech != null) ...[
                       const SizedBox(height: 16),
@@ -2778,28 +2817,6 @@ class _GuideCuePanel extends StatelessWidget {
   const _GuideCuePanel({required this.cues});
   final List<GuideCue> cues;
 
-  static IconData _icon(GuideSymbol symbol) => switch (symbol) {
-    GuideSymbol.settings => Icons.settings_rounded,
-    GuideSymbol.airplane => Icons.flight_rounded,
-    GuideSymbol.wifi => Icons.wifi_rounded,
-    GuideSymbol.cellular => Icons.signal_cellular_alt_rounded,
-    GuideSymbol.bluetooth => Icons.bluetooth_rounded,
-    GuideSymbol.volume => Icons.volume_up_rounded,
-    GuideSymbol.brightness => Icons.wb_sunny_rounded,
-    GuideSymbol.textSize => Icons.text_fields_rounded,
-    GuideSymbol.photo => Icons.photo_outlined,
-    GuideSymbol.send => Icons.send_rounded,
-    GuideSymbol.flashlight => Icons.flashlight_on_rounded,
-    GuideSymbol.swipeDown => Icons.arrow_downward_rounded,
-    GuideSymbol.swipeUp => Icons.arrow_upward_rounded,
-    GuideSymbol.check => Icons.check_circle_outline_rounded,
-    GuideSymbol.message => Icons.chat_bubble_outline_rounded,
-    GuideSymbol.lock => Icons.lock_outline_rounded,
-    GuideSymbol.search => Icons.search_rounded,
-    GuideSymbol.people => Icons.people_outline_rounded,
-    GuideSymbol.slider => Icons.tune_rounded,
-  };
-
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
@@ -2826,7 +2843,11 @@ class _GuideCuePanel extends StatelessWidget {
                   color: AppColors.celadon,
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: Icon(_icon(cue.symbol), size: 40, color: AppColors.leaf),
+                child: Icon(
+                  guideSymbolIcon(cue.symbol),
+                  size: 40,
+                  color: AppColors.leaf,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -2879,4 +2900,71 @@ class _GuideCuePanel extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _GuideNetworkPanel extends StatelessWidget {
+  const _GuideNetworkPanel({
+    required this.snapshot,
+    required this.checking,
+    required this.onCheck,
+  });
+  final NetworkSnapshot snapshot;
+  final bool checking;
+  final VoidCallback? onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, icon) = checking
+        ? ('正在檢查網路…', Icons.sync_rounded)
+        : switch (snapshot.link) {
+            NetworkLink.none => ('目前沒有網路連線', Icons.wifi_off_rounded),
+            NetworkLink.wifi => ('偵測到 Wi-Fi 連線', Icons.wifi_rounded),
+            NetworkLink.cellular => ('偵測到門號網路', Icons.signal_cellular_alt),
+            NetworkLink.other => ('偵測到網路連線', Icons.language_rounded),
+            NetworkLink.unknown => ('無法確認網路狀態', Icons.help_outline_rounded),
+          };
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.mutedTeal),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: AppColors.leaf, size: 30),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (!checking && snapshot.airplaneMode == true)
+            const Text('飛航模式：開啟', style: TextStyle(fontSize: 20)),
+          if (!checking &&
+              snapshot.link != NetworkLink.none &&
+              snapshot.link != NetworkLink.unknown)
+            const Text('是否能上網仍需確認。', style: TextStyle(fontSize: 18)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: onCheck,
+            icon: const Icon(Icons.refresh_rounded, size: 25),
+            label: const Text('重新檢查網路', style: TextStyle(fontSize: 21)),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(58),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

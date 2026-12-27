@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:an_xin_ban/assistant_controller.dart';
+import 'package:an_xin_ban/guide_network.dart';
 import 'package:an_xin_ban/phone_knowledge.dart';
 import 'package:an_xin_ban/sound_table.dart';
 import 'package:an_xin_ban/taigi_phrases.dart';
@@ -174,10 +175,123 @@ void main() {
     expect(original.title, '手機目前沒有網路連線');
     await tap('檢查網路');
     expect(assistant.outcome!.title, '檢查網路與訊息傳送');
-    expect(assistant.outcome!.guideCues.single.symbol, GuideSymbol.settings);
+    expect(assistant.outcome!.guideCues.single.symbol, GuideSymbol.airplane);
     assistant.backIntent(assistant.outcome!);
     expect(assistant.outcome, same(original));
     expect(phone.lineShares, isEmpty);
+    expect(phone.opened, isEmpty);
+  });
+
+  test('iOS asks rather than guessing, then routes by answer', () async {
+    final phone = FakePhone()..offline = true;
+    final assistant = AssistantController(
+      phone,
+      phoneKnowledge: kb,
+      guidePlatform: GuidePlatform.ios,
+    );
+    addTearDown(assistant.dispose);
+    Future<void> tap(String label) => assistant.press(
+      assistant.outcome!.buttons.singleWhere((b) => b.label == label),
+    );
+    await assistant.handle('LINE傳不出去');
+    expect(assistant.outcome!.buttons.map((b) => b.label), contains('有小飛機'));
+    expect(taigiSounds(assistant.outcome!.guideSpeech!), isNotEmpty);
+    final initial = assistant.outcome!;
+    await tap('沒有小飛機');
+    expect(
+      assistant.outcome!.buttons.map((b) => b.label),
+      contains('連家裡的 Wi-Fi'),
+    );
+    await tap('連家裡的 Wi-Fi');
+    expect(assistant.outcome!.title, '連接 Wi-Fi');
+    assistant.backIntent(assistant.outcome!);
+    assistant.backIntent(assistant.outcome!);
+    expect(assistant.outcome, same(initial));
+    await tap('有小飛機');
+    await assistant.recheckGuideNetwork(assistant.outcome!);
+    expect(assistant.outcome!.buttons.map((b) => b.label), contains('有小飛機'));
+    await tap('有小飛機');
+    await tap('檢查飛航模式');
+    expect(assistant.outcome!.title, '不小心開到飛航模式');
+    expect(phone.settingsOpened, 0);
+    expect(phone.lineShares, isEmpty);
+  });
+
+  test(
+    'Android separates known airplane and Wi-Fi flags, then refreshes',
+    () async {
+      final phone = FakePhone()
+        ..networkOverride = (
+          link: NetworkLink.none,
+          airplaneMode: true,
+          wifiEnabled: false,
+        );
+      final assistant = AssistantController(
+        phone,
+        phoneKnowledge: kb,
+        guidePlatform: GuidePlatform.android,
+      );
+      addTearDown(assistant.dispose);
+      await assistant.handle('LINE傳不出去');
+      expect(assistant.outcome!.detail, contains('偵測到飛航模式已開啟'));
+      expect(
+        assistant.outcome!.buttons.map((b) => b.label),
+        isNot(contains('有小飛機')),
+      );
+      phone.networkOverride = (
+        link: NetworkLink.none,
+        airplaneMode: false,
+        wifiEnabled: false,
+      );
+      await assistant.refreshGuideNetwork();
+      expect(assistant.outcome!.detail, contains('Wi-Fi 沒有開啟'));
+      phone.networkOverride = (
+        link: NetworkLink.wifi,
+        airplaneMode: true,
+        wifiEnabled: true,
+      );
+      await assistant.refreshGuideNetwork();
+      expect(assistant.outcome!.detail, contains('不代表一定能上網'));
+      expect(
+        assistant.outcome!.buttons.map((b) => b.label),
+        contains('檢查 LINE 訊息'),
+      );
+      await assistant.press(
+        assistant.outcome!.buttons.singleWhere((b) => b.label == '檢查 LINE 訊息'),
+      );
+      expect(assistant.outcome!.guideProgress, '第 7 / 8 步');
+      expect(phone.lineShares, isEmpty);
+      expect(phone.opened, isEmpty);
+    },
+  );
+
+  test('unknown status is not diagnosed as offline and generic app recovery is not LINE', () async {
+    final phone = FakePhone()..offline = true;
+    final assistant = AssistantController(
+      phone,
+      phoneKnowledge: kb,
+      guidePlatform: GuidePlatform.ios,
+    );
+    addTearDown(assistant.dispose);
+    Future<void> tap(String label) => assistant.press(
+      assistant.outcome!.buttons.singleWhere((b) => b.label == label),
+    );
+    await assistant.handle('打開YouTube');
+    await tap('確認');
+    await tap('檢查網路');
+    phone.networkOverride = unknownNetwork;
+    await assistant.refreshGuideNetwork();
+    expect(assistant.outcome!.detail, contains('無法確認'));
+    phone.networkOverride = (
+      link: NetworkLink.cellular,
+      airplaneMode: null,
+      wifiEnabled: null,
+    );
+    await assistant.refreshGuideNetwork();
+    expect(
+      assistant.outcome!.buttons.map((b) => b.label),
+      isNot(contains('檢查 LINE 訊息')),
+    );
     expect(phone.opened, isEmpty);
   });
 

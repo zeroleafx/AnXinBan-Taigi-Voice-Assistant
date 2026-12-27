@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'accessibility_controls.dart';
@@ -7,6 +9,7 @@ import 'call_aliases.dart';
 import 'call_feedback.dart';
 import 'intent_learning.dart';
 import 'phone_knowledge.dart';
+import 'guide_network.dart';
 
 import 'package:flutter/material.dart';
 
@@ -104,6 +107,10 @@ class AssistantOutcome {
     this.guideSpeech,
     this.guideProgress,
     this.guideCues = const [],
+    this.guideNetworkAware = false,
+    this.diagnosis,
+    this.networkForMessage = false,
+    this.reportedAirplane,
   });
 
   final CallTurn? callTurn;
@@ -112,6 +119,10 @@ class AssistantOutcome {
   final String? guideSpeech;
   final String? guideProgress;
   final List<GuideCue> guideCues;
+  final bool guideNetworkAware;
+  final NetworkSnapshot? diagnosis;
+  final bool networkForMessage;
+  final bool? reportedAirplane;
   bool get acceptsReply => aliasPrompt != null;
   final OutcomeTone tone;
   final IconData icon;
@@ -194,6 +205,10 @@ class AssistantController extends ChangeNotifier {
   CallAttempt? _attempt;
   final DateTime Function() _now;
   AssistantOutcome? outcome;
+  NetworkSnapshot _guideNetwork = unknownNetwork;
+  NetworkSnapshot get guideNetwork => _guideNetwork;
+  bool guideNetworkChecking = false;
+  int _networkCheckSerial = 0;
 
   /// Who is called first in an emergency.
   ContactEntry? emergencyContact;
@@ -286,7 +301,7 @@ class AssistantController extends ChangeNotifier {
             : kb.search(heard, platform, sounds: table);
         if (guides.isNotEmpty) {
           if (!browse && guides.length == 1) {
-            return _guideStep(guides.single, platform, 0);
+            return _selectGuide(guides.single, platform);
           }
           return _guideMenu(guides, platform);
         }
@@ -359,7 +374,7 @@ class AssistantController extends ChangeNotifier {
           icon: Icons.chevron_right_rounded,
           label: guide.title,
           spokenLabel: guide.speech,
-          onPressed: () async => _guideStep(guide, platform, 0),
+          onPressed: () => _selectGuide(guide, platform),
         ),
       _cancelIntent,
     ],
@@ -389,6 +404,246 @@ class AssistantController extends ChangeNotifier {
     ],
   );
 
+  Future<NetworkSnapshot> _readGuideNetwork() async {
+    try {
+      return await actions.networkSnapshot().timeout(
+        const Duration(seconds: 4),
+      );
+    } catch (_) {
+      return unknownNetwork;
+    }
+  }
+
+  /// A background or delayed result must not replace a newer card or action.
+  Future<void> refreshGuideNetwork({bool reconsiderManual = false}) async {
+    final shown = outcome;
+    if (_disposed || working || shown?.guideNetworkAware != true) return;
+    final serial = ++_networkCheckSerial;
+    guideNetworkChecking = true;
+    _notify();
+    final snapshot = await _readGuideNetwork();
+    if (_disposed || serial != _networkCheckSerial) return;
+    guideNetworkChecking = false;
+    if (working || !identical(outcome, shown)) {
+      _notify();
+      return;
+    }
+    _guideNetwork = snapshot;
+    if (shown!.diagnosis != null &&
+        (shown.diagnosis != snapshot ||
+            (reconsiderManual &&
+                shown.reportedAirplane != null &&
+                snapshot.airplaneMode == null))) {
+      outcome = _networkDiagnosis(
+        snapshot,
+        forMessage: shown.networkForMessage,
+        back: shown.intentBack,
+      );
+    }
+    _notify();
+  }
+
+  Future<void> recheckGuideNetwork(AssistantOutcome shown) async {
+    if (_disposed ||
+        working ||
+        !identical(outcome, shown) ||
+        !shown.guideNetworkAware) {
+      return;
+    }
+    if (shown.diagnosis != null) {
+      await refreshGuideNetwork(reconsiderManual: true);
+    } else {
+      await _work(
+        () => _startNetworkDiagnosis(forMessage: shown.networkForMessage),
+      );
+    }
+  }
+
+  Future<AssistantOutcome> _selectGuide(
+    PhoneGuide guide,
+    GuidePlatform platform,
+  ) async {
+    if (guide.id == 'message_troubleshoot' || guide.id == 'wifi_troubleshoot') {
+      return _startNetworkDiagnosis(
+        forMessage: guide.id == 'message_troubleshoot',
+      );
+    }
+    return _guideStep(guide, platform, 0);
+  }
+
+  Future<AssistantOutcome> _startNetworkDiagnosis({
+    required bool forMessage,
+  }) async {
+    final snapshot = await _readGuideNetwork();
+    _guideNetwork = snapshot;
+    return _networkDiagnosis(snapshot, forMessage: forMessage, back: outcome);
+  }
+
+  Future<AssistantOutcome> _openRecoveryGuide(
+    String id, {
+    int index = 0,
+  }) async {
+    final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
+    final platform = guidePlatform ?? GuidePlatform.current;
+    final guide = kb.guides
+        .where((g) => g.id == id && g.forPlatform(platform).length > index)
+        .firstOrNull;
+    return guide == null
+        ? _guideUnavailable(kb, platform)
+        : _guideStep(guide, platform, index);
+  }
+
+  AssistantOutcome _networkDiagnosis(
+    NetworkSnapshot snapshot, {
+    required bool forMessage,
+    required AssistantOutcome? back,
+    bool? reportedAirplane,
+  }) {
+    final advice = networkAdvice(snapshot, reportedAirplane: reportedAirplane);
+    OutcomeButton guide(
+      String id,
+      String label,
+      IconData icon,
+      String speech, {
+      int index = 0,
+    }) => OutcomeButton(
+      icon: icon,
+      label: label,
+      spokenLabel: speech,
+      onPressed: () => _openRecoveryGuide(id, index: index),
+    );
+    final wifi = guide(
+      'wifi_connect',
+      '連家裡的 Wi-Fi',
+      Icons.wifi_rounded,
+      'Liân-siàⁿ bô-soàⁿ bāng-lō͘',
+    );
+    final mobile = guide(
+      'mobile_data',
+      '檢查門號網路',
+      Icons.signal_cellular_alt,
+      'Khòaⁿ chhiú-ki ê bāng-lō͘',
+    );
+    final airplane = guide(
+      'airplane_mode',
+      '檢查飛航模式',
+      Icons.flight_rounded,
+      'Khòaⁿ pue-hâng bô͘-sek',
+    );
+    final troubleshoot = guide(
+      'wifi_troubleshoot',
+      '檢查 Wi-Fi',
+      Icons.wifi_find_rounded,
+      'Khòaⁿ bô-soàⁿ bāng-lō͘',
+    );
+    final (detail, speech, buttons) = switch (advice) {
+      NetworkAdvice.connected => (
+        '手機已偵測到網路連線，但不代表一定能上網。可以先檢查原本的操作。',
+        'Chhiú-ki í-keng ū bāng-lō͘, m̄-koh iáu-bē chai kám ē-tàng chiūⁿ-bāng.',
+        <OutcomeButton>[
+          if (forMessage)
+            guide(
+              'message_troubleshoot',
+              '檢查 LINE 訊息',
+              Icons.chat_rounded,
+              'Khòaⁿ Lài ê sìn-sit',
+              index: 6,
+            ),
+          OutcomeButton(
+            icon: Icons.check_rounded,
+            label: '回去再試一次',
+            spokenLabel: 'Tńg khì koh chhì chi̍t pái',
+            onPressed: () async => AssistantOutcome(
+              tone: OutcomeTone.info,
+              icon: Icons.wifi_rounded,
+              title: '請再試一次原本的操作',
+              detail: '尚未確認是否能上網，不會自動傳送訊息。',
+              guideSpeech: 'Tńg khì koh chhì chi̍t pái.',
+            ),
+          ),
+          troubleshoot,
+        ],
+      ),
+      NetworkAdvice.airplane => (
+        snapshot.airplaneMode == true
+            ? '偵測到飛航模式已開啟。如果是不小心打開的，可以學習怎麼關掉。'
+            : '你看到小飛機了。如果是不小心打開的，可以學習怎麼關掉。',
+        'Nā sī bô sè-jī phah-khui pue-hâng bô͘-sek, góa kā lí kà.',
+        <OutcomeButton>[airplane, wifi],
+      ),
+      NetworkAdvice.askAirplane => (
+        '看看手機畫面最上面，有沒有小飛機的圖案？',
+        'Khòaⁿ chhiú-ki ōe-bīn siōng téng-bīn, kám ū hoe-ki ê tô͘?',
+        <OutcomeButton>[
+          OutcomeButton(
+            icon: Icons.flight_rounded,
+            label: '有小飛機',
+            spokenLabel: 'Ū hoe-ki',
+            onPressed: () async => _networkDiagnosis(
+              snapshot,
+              forMessage: forMessage,
+              back: outcome,
+              reportedAirplane: true,
+            ),
+          ),
+          OutcomeButton(
+            icon: Icons.close_rounded,
+            label: '沒有小飛機',
+            spokenLabel: 'Bô hoe-ki',
+            onPressed: () async => _networkDiagnosis(
+              snapshot,
+              forMessage: forMessage,
+              back: outcome,
+              reportedAirplane: false,
+            ),
+          ),
+          guide(
+            forMessage ? 'message_troubleshoot' : 'wifi_troubleshoot',
+            '看不清楚，帶我一步步檢查',
+            Icons.help_outline_rounded,
+            'Chhiánn kā góa pang-bâng',
+          ),
+        ],
+      ),
+      NetworkAdvice.wifiOff => (
+        '偵測到 Wi-Fi 沒有開啟。可以連家裡的 Wi-Fi，或檢查門號的上網服務。',
+        'Bô-soàⁿ bāng-lō͘ bô khui. Ē-tàng liân-siàⁿ ka-lāi ê bāng-lō͘.',
+        <OutcomeButton>[wifi, mobile],
+      ),
+      NetworkAdvice.noLink => (
+        '目前沒有網路連線。你可以先試家裡的 Wi-Fi，或檢查門號網路。',
+        'Chit-má bô bāng-lō͘. Chhiánn khòaⁿ ka-lāi ê bāng-lō͘.',
+        <OutcomeButton>[
+          if (snapshot.wifiEnabled == true) troubleshoot else wifi,
+          mobile,
+          airplane,
+        ],
+      ),
+      NetworkAdvice.unknown => (
+        '現在無法確認網路狀態，可以一步步檢查。',
+        'Chit-má bē-tàng khak-jīn bāng-lō͘, chhiánn chi̍t pō͘ chi̍t pō͘ khòaⁿ.',
+        <OutcomeButton>[airplane, wifi, mobile],
+      ),
+    };
+    return AssistantOutcome(
+      tone: OutcomeTone.info,
+      intentPrompt: true,
+      intentBack: back,
+      icon: Icons.wifi_find_rounded,
+      title: forMessage ? '檢查網路與訊息傳送' : '檢查網路',
+      detail: detail,
+      guideSpeech: speech,
+      guideNetworkAware: true,
+      diagnosis: snapshot,
+      networkForMessage: forMessage,
+      reportedAirplane: reportedAirplane,
+      guideCues: advice == NetworkAdvice.askAirplane
+          ? const [GuideCue(GuideSymbol.airplane, '小飛機（飛航模式）')]
+          : const [],
+      buttons: [...buttons, _cancelIntent],
+    );
+  }
+
   AssistantOutcome _guideStep(
     PhoneGuide guide,
     GuidePlatform platform,
@@ -407,6 +662,14 @@ class AssistantController extends ChangeNotifier {
       detail: step.text,
       guideSpeech: step.speech,
       guideCues: step.cues,
+      networkForMessage: guide.id == 'message_troubleshoot',
+      guideNetworkAware: const {
+        'wifi_connect',
+        'wifi_troubleshoot',
+        'airplane_mode',
+        'mobile_data',
+        'message_troubleshoot',
+      }.contains(guide.id),
       buttons: [
         if (!last)
           OutcomeButton(
@@ -576,6 +839,7 @@ class AssistantController extends ChangeNotifier {
     }
     outcome = current.intentBack;
     _notify();
+    unawaited(refreshGuideNetwork());
   }
 
   /// Catches up with the light after it was switched outside the app, for
@@ -719,6 +983,8 @@ class AssistantController extends ChangeNotifier {
   Future<void> _work(OutcomeStep step, {bool fresh = false}) async {
     if (_disposed || working) return;
     working = true;
+    _networkCheckSerial++;
+    guideNetworkChecking = false;
     if (fresh) {
       outcome = null;
       _attempt = null;
@@ -736,6 +1002,9 @@ class AssistantController extends ChangeNotifier {
     } finally {
       working = false;
       _notify();
+      if (outcome?.guideNetworkAware == true && outcome?.diagnosis == null) {
+        await refreshGuideNetwork();
+      }
     }
   }
 
@@ -892,20 +1161,11 @@ class AssistantController extends ChangeNotifier {
           OutcomeButton(
             icon: Icons.wifi_find_rounded,
             label: '檢查網路',
-            onPressed: () async {
-              final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
-              final platform = guidePlatform ?? GuidePlatform.current;
-              final guide = kb.guides
-                  .where(
-                    (g) =>
-                        g.id == 'message_troubleshoot' &&
-                        g.forPlatform(platform).isNotEmpty,
-                  )
-                  .firstOrNull;
-              return guide == null
-                  ? _guideUnavailable(kb, platform)
-                  : _guideStep(guide, platform, 0);
-            },
+            onPressed: () => _startNetworkDiagnosis(
+              forMessage:
+                  command is SendMessageCommand && command.viaLine ||
+                  command is OpenAppCommand && command.app == PhoneApp.line,
+            ),
           ),
         ],
       );

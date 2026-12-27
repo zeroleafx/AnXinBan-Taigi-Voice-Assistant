@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart' as geolocator;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_matcher.dart';
+import 'guide_network.dart';
 import 'contact_matcher.dart';
 import 'place.dart';
 import 'sound_table.dart';
@@ -28,6 +29,7 @@ class ContactsAccess {
 /// installed).
 abstract interface class PhoneActions {
   Future<bool> isOffline();
+  Future<NetworkSnapshot> networkSnapshot();
   Future<bool> openApp(PhoneApp app);
 
   /// Opens the installed app that [name] most likely means and returns the
@@ -69,19 +71,48 @@ class DevicePhoneActions implements PhoneActions {
   bool get _iOS => defaultTargetPlatform == TargetPlatform.iOS;
   bool get _android => defaultTargetPlatform == TargetPlatform.android;
 
-  @override
-  Future<bool> isOffline() async {
+  Future<NetworkLink> _readNetworkLink() async {
+    var link = NetworkLink.unknown;
     try {
       final connections = await Connectivity().checkConnectivity().timeout(
         const Duration(seconds: 2),
       );
-      return connections.length == 1 &&
-          connections.single == ConnectivityResult.none;
+      link = connections.contains(ConnectivityResult.wifi)
+          ? NetworkLink.wifi
+          : connections.contains(ConnectivityResult.mobile)
+          ? NetworkLink.cellular
+          : connections.isEmpty
+          ? NetworkLink.unknown
+          : connections.every((state) => state == ConnectivityResult.none)
+          ? NetworkLink.none
+          : NetworkLink.other;
     } catch (_) {
-      // An unavailable network status should not prevent opening another app.
-      return false;
+      // Lack of a signal from the plugin is not evidence of an outage.
     }
+    return link;
   }
+
+  @override
+  Future<NetworkSnapshot> networkSnapshot() async {
+    final link = await _readNetworkLink();
+    bool? airplane, wifi;
+    if (!kIsWeb && _android) {
+      try {
+        final flags = await const MethodChannel('anxinban/network')
+            .invokeMapMethod<String, bool?>('radioState')
+            .timeout(const Duration(seconds: 1));
+        airplane = flags?['airplane'];
+        wifi = flags?['wifi'];
+      } catch (_) {
+        // Some devices may restrict these readings. Ask instead.
+      }
+    }
+    return (link: link, airplaneMode: airplane, wifiEnabled: wifi);
+  }
+
+  @override
+  Future<bool> isOffline() async =>
+      await _readNetworkLink() == NetworkLink.none;
 
   @override
   Future<bool> openApp(PhoneApp app) async {

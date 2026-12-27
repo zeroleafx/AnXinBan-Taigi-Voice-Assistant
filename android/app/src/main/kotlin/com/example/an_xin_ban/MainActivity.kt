@@ -4,6 +4,8 @@ import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.provider.Settings
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -69,6 +71,22 @@ class MainActivity : FlutterActivity() {
     controls.register(this, flutterEngine)
     AppLauncher.register(this, flutterEngine)
     widgetChannel = QuickTalkWidget.register(this, flutterEngine)
+    // Read only: no changes to radio settings and no new runtime permission.
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "anxinban/network")
+      .setMethodCallHandler { call, result ->
+        if (call.method != "radioState") {
+          result.notImplemented()
+        } else {
+          val airplane = runCatching {
+            Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON) != 0
+          }.getOrNull()
+          val wifi = runCatching {
+            (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager).isWifiEnabled
+          }.getOrNull()
+          result.success(mapOf("airplane" to airplane, "wifi" to wifi))
+        }
+      }
+
     val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "anxinban/breeze")
     val main = Handler(Looper.getMainLooper())
     val speech = recognizer ?: BreezeRecognizer(applicationContext).also { recognizer = it }
