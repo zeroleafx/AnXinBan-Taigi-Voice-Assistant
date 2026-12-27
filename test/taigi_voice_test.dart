@@ -85,6 +85,23 @@ void main() {
     expect(player.events.last, 'stop');
   });
 
+  test(
+    'speaker preview works with automatic reading off and stops on navigation',
+    () async {
+      voice.setEnabled(false);
+      expect(await voice.preview('Im-liōng'), isTrue);
+      expect(voice.enabled, isFalse);
+      expect(player.played, ['Im-liōng']);
+      synthesizer.hold = true;
+      final pending = voice.preview('Khòaⁿ sî-kan');
+      await pumpEventQueue();
+      await assistant.handle('開手電筒');
+      synthesizer.finish('Khòaⁿ sî-kan');
+      expect(await pending, isFalse);
+      expect(player.played, ['Im-liōng']);
+    },
+  );
+
   test('prepare reports whether the voice is ready', () async {
     expect(await voice.prepare(), isTrue);
     synthesizer.works = false;

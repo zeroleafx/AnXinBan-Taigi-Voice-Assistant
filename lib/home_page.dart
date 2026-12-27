@@ -15,6 +15,7 @@ import 'app_theme.dart';
 import 'assistant_controller.dart';
 import 'call_aliases.dart';
 import 'call_feedback.dart';
+import 'intent_learning.dart';
 import 'breeze_channel.dart';
 import 'contact_matcher.dart';
 import 'emergency_store.dart';
@@ -142,6 +143,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (token != null && await prefs.getString(key) != token) {
       _assistant.suspendLearning();
       await _assistant.feedback?.clear();
+      await _assistant.intentLearning?.clear();
       await prefs.setString(key, token);
     }
     final enabled = row?['enabled'] as bool? ?? true;
@@ -306,6 +308,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           editAlias: widget.useFamilySettings ? null : _editAlias,
           requestAlias: widget.useFamilySettings ? _requestAlias : null,
           feedback: CallFeedback.device(profile),
+          intentLearning: IntentLearning.device(profile),
           onShareLocation: widget.useFamilySettings
               ? _shareLocationFromAssistant
               : null,
@@ -1059,6 +1062,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         : PrivacyRole.standalone,
                     location: _liveLocation,
                     feedback: _assistant.feedback,
+                    intentLearning: _assistant.intentLearning,
                     enabled: !_busy && !_recording.isRecording,
                   ),
                   locationActive: _liveLocation?.needsStop ?? false,
@@ -1130,6 +1134,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             : PrivacyRole.standalone,
                         location: _liveLocation,
                         feedback: _assistant.feedback,
+                        intentLearning: _assistant.intentLearning,
                         enabled: !_busy && !_recording.isRecording,
                       ),
                       locationActive: _liveLocation?.needsStop ?? false,
@@ -1155,6 +1160,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
                     if (result != null && result.aliasPrompt != null)
                       Expanded(child: _aliasPanel(result))
+                    else if (result != null && result.intentPrompt)
+                      Expanded(child: _intentPanel(result))
                     else ...[
                       if (_deferred &&
                           _model.phase != ModelPhase.ready &&
@@ -1458,6 +1465,194 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ],
         );
     }
+  }
+
+  int _intentPreviewSerial = 0;
+
+  Future<void> _previewIntent(AssistantOutcome result, String words) async {
+    final voice = _voice;
+    if (voice == null || _assistant.working || _recording.busy) return;
+    final serial = ++_intentPreviewSerial;
+    final played = await voice.preview(words);
+    if (!played &&
+        mounted &&
+        serial == _intentPreviewSerial &&
+        identical(_assistant.outcome, result) &&
+        !_assistant.working) {
+      showAppFeedback(context, '台語朗讀暫時無法使用，請再試一次。');
+    }
+  }
+
+  /// Deliberately outside the home screen's FittedBox: long option lists
+  /// scroll instead of making every touch target and character shrink.
+  Widget _intentPanel(AssistantOutcome result) {
+    final disabled = _assistant.working || _recording.busy;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 56),
+                    textStyle: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: disabled
+                      ? null
+                      : () {
+                          _intentPreviewSerial++;
+                          _voice?.stop();
+                          _assistant.backIntent(result);
+                        },
+                  icon: const Icon(Icons.arrow_back_rounded, size: 28),
+                  label: const Text('返回'),
+                ),
+                const Spacer(),
+                ?_voiceToggle(),
+              ],
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                key: ObjectKey(result),
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      result.title,
+                      style: const TextStyle(
+                        fontSize: 32,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    if (result.heard case final heard?) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        '「$heard」',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          color: AppColors.ink,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                    if (result.detail case final detail?) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        detail,
+                        style: const TextStyle(fontSize: 20, height: 1.4),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    for (final button in result.buttons) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 72),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                side: const BorderSide(color: AppColors.leaf),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                foregroundColor: button.kind == ButtonKind.quiet
+                                    ? AppColors.leaf
+                                    : Colors.white,
+                                backgroundColor: button.kind == ButtonKind.quiet
+                                    ? AppColors.card
+                                    : AppColors.leaf,
+                              ),
+                              onPressed: disabled
+                                  ? null
+                                  : () {
+                                      if (!identical(
+                                        _assistant.outcome,
+                                        result,
+                                      )) {
+                                        return;
+                                      }
+                                      _intentPreviewSerial++;
+                                      _invalidateReply();
+                                      _voice?.stop();
+                                      unawaited(_assistant.press(button));
+                                    },
+                              child: Row(
+                                children: [
+                                  Icon(button.icon, size: 26),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      button.label,
+                                      style: const TextStyle(
+                                        fontSize: 24,
+                                        height: 1.2,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (_voice != null &&
+                              taigiIntentLabel(button.label) != null) ...[
+                            const SizedBox(width: 10),
+                            IconButton.filledTonal(
+                              tooltip: '朗讀${button.label}',
+                              style: IconButton.styleFrom(
+                                minimumSize: const Size.square(60),
+                                backgroundColor: AppColors.celadon,
+                                foregroundColor: AppColors.leaf,
+                              ),
+                              icon: const Icon(
+                                Icons.volume_up_rounded,
+                                size: 28,
+                              ),
+                              onPressed: disabled
+                                  ? null
+                                  : () => _previewIntent(
+                                      result,
+                                      taigiIntentLabel(button.label)!,
+                                    ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(60),
+                textStyle: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: disabled ? null : _tapMic,
+              icon: const Icon(Icons.mic_rounded, size: 28),
+              label: const Text('重新講一次'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _aliasPanel(AssistantOutcome result) {

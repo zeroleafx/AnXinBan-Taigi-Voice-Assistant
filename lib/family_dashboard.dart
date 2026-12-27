@@ -649,7 +649,7 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
     if (enabled == null &&
         !await confirm(
           '清除$name的排序紀錄？',
-          '長輩下次同步時會清除本機撥號偏好與發音學習。已發布的聯絡人與綽號會保留。',
+          '長輩下次同步時會清除本機撥號偏好、發音與操作指令學習。已發布的聯絡人與綽號會保留。',
         )) {
       return;
     }
@@ -724,9 +724,9 @@ class _ElderSettingsPageState extends State<ElderSettingsPage>
               horizontal: 18,
               vertical: 10,
             ),
-            title: const Text('自動學習撥號偏好', style: heading),
+            title: const Text('個人化學習', style: heading),
             subtitle: Text(
-              learning! ? '改善聯絡人排序與發音比對' : '已暫停記錄與個人化比對',
+              learning! ? '改善聯絡人排序、發音比對與操作指令' : '已暫停記錄與個人化比對',
               style: note,
             ),
             value: learning!,

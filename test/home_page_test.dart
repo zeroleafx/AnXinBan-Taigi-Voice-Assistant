@@ -12,6 +12,7 @@ import 'package:an_xin_ban/contact_matcher.dart';
 import 'package:an_xin_ban/call_aliases.dart';
 import 'package:an_xin_ban/emergency_store.dart';
 import 'package:an_xin_ban/home_page.dart';
+import 'package:an_xin_ban/intent_learning.dart';
 import 'package:an_xin_ban/home_screen_widget.dart';
 import 'package:an_xin_ban/main.dart';
 import 'package:an_xin_ban/mic_button.dart';
@@ -148,6 +149,47 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
   }
+
+  testWidgets(
+    'intent picker uses large scrollable text, separate audio and back',
+    (tester) async {
+      assistant.dispose();
+      assistant = AssistantController(
+        phone,
+        intentLearning: IntentLearning.memory(),
+      );
+      final synthesizer = FakeSynthesizer();
+      final player = FakePlayer();
+      final voice = TaigiVoice(assistant, synthesizer, player);
+      addTearDown(voice.dispose);
+      model = SpeechModelController(
+        ModelStore(ModelNetwork.none)..ready = true,
+      );
+      await open(tester, const Size(320, 568), text: 1.5, voice: voice);
+      await tester.pumpAndSettle();
+      await assistant.handle('弄光一點');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('選擇其他操作'));
+      await press(tester, find.text('選擇其他操作'));
+      await tester.ensureVisible(find.text('螢幕與文字'));
+      await press(tester, find.text('螢幕與文字'));
+      final options = assistant.outcome;
+      final brightness = find.text('調高亮度');
+      await tester.ensureVisible(brightness);
+      expect(tester.widget<Text>(brightness).style?.fontSize, 24);
+      await tester.ensureVisible(find.byTooltip('朗讀調高亮度'));
+      await press(tester, find.byTooltip('朗讀調高亮度'));
+      expect(player.played, contains('Kā pîn-bō͘ tiâu khah kng'));
+      expect(voice.enabled, isFalse);
+      expect(assistant.outcome, same(options));
+      await press(tester, brightness);
+      expect(assistant.outcome!.title, '要調高亮度嗎？');
+      await press(tester, find.text('返回'));
+      expect(assistant.outcome, same(options));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('font steps persist, fit a small phone, and reset', (
     tester,

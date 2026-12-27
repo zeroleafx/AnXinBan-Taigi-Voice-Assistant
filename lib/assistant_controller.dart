@@ -5,6 +5,7 @@ import 'scam_check.dart';
 import 'alias_outbox.dart';
 import 'call_aliases.dart';
 import 'call_feedback.dart';
+import 'intent_learning.dart';
 
 import 'package:flutter/material.dart';
 
@@ -95,9 +96,13 @@ class AssistantOutcome {
     this.showExamples = false,
     this.aliasPrompt,
     this.callTurn,
+    this.intentPrompt = false,
+    this.intentBack,
   });
 
   final CallTurn? callTurn;
+  final bool intentPrompt;
+  final AssistantOutcome? intentBack;
   bool get acceptsReply => aliasPrompt != null;
   final OutcomeTone tone;
   final IconData icon;
@@ -133,6 +138,7 @@ class AssistantController extends ChangeNotifier {
     this.aliases,
     this.editAlias,
     this.feedback,
+    this.intentLearning,
     this.onShareLocation,
     this.onStopSharingLocation,
     this.onFamilySos,
@@ -171,6 +177,7 @@ class AssistantController extends ChangeNotifier {
   final CallAliases? aliases;
   final Future<String?> Function(String)? editAlias;
   final CallFeedback? feedback;
+  final IntentLearning? intentLearning;
   CallAttempt? _attempt;
   final DateTime Function() _now;
   AssistantOutcome? outcome;
@@ -214,7 +221,7 @@ class AssistantController extends ChangeNotifier {
 
   Future<void> handle(String transcript) {
     final heard = transcript.trim();
-    return _work(() {
+    return _work(() async {
       final now = _now();
       final expires = _scamPromptExpires;
       _scamPromptExpires = null;
@@ -236,10 +243,196 @@ class AssistantController extends ChangeNotifier {
       final guess = table == null
           ? null
           : guessVoiceCommand(heard, table, torchOn: torchOn);
-      return guess == null
-          ? _run(parseVoiceCommand(heard, torchOn: torchOn))
-          : _run(guess, guessed: true);
+      final parsed = parseVoiceCommand(heard, torchOn: torchOn);
+      final guessIntent = LearnedIntent.values
+          .where((i) => i.command == guess)
+          .firstOrNull;
+      if (parsed is UnknownCommand &&
+          (guess == null || guessIntent != null) &&
+          intentLearning != null &&
+          AdaptiveIntentModel.eligible(heard) != null) {
+        // Manual recovery is available even without learning consent.
+        // In that case use only fixed examples, never the saved model.
+        var candidates = learningEnabled
+            ? await intentLearning!.rank(heard, table)
+            : AdaptiveIntentModel().rank(heard, table);
+        if (!learningEnabled) {
+          candidates = AdaptiveIntentModel().rank(heard, table);
+        }
+        return _intentChoices(heard, [
+          ...candidates,
+          if (guessIntent != null &&
+              candidates.length < 2 &&
+              !candidates.any((c) => c.intent == guessIntent))
+            IntentCandidate(guessIntent, 0, false),
+        ]);
+      }
+      if (guess != null) {
+        // Fuzzy adjustments must not silently change settings.
+        if (guess is AccessCommand && guessIntent != null) {
+          return _confirm(
+            '要${guessIntent.label}嗎？',
+            null,
+            () => _run(guess, confirmed: true),
+          );
+        }
+        return _run(guess, guessed: true);
+      }
+      return _run(parsed);
     }, fresh: true);
+  }
+
+  AssistantOutcome _intentChoices(
+    String heard,
+    List<IntentCandidate> candidates,
+  ) {
+    final offered = candidates.map((c) => c.intent).toList();
+    if (candidates.isNotEmpty && candidates.first.exact) {
+      final intent = candidates.first.intent;
+      return AssistantOutcome(
+        tone: OutcomeTone.info,
+        intentPrompt: true,
+        icon: Icons.help_outline_rounded,
+        title: '要${intent.label}嗎？',
+        heard: heard,
+        buttons: [
+          OutcomeButton(
+            icon: Icons.check_rounded,
+            label: '確認',
+            onPressed: () => _run(intent.command),
+          ),
+          OutcomeButton(
+            icon: Icons.list_alt_rounded,
+            label: '選擇其他操作',
+            kind: ButtonKind.quiet,
+            onPressed: () async => _intentMenu(heard, offered),
+          ),
+          _cancelIntent,
+        ],
+      );
+    }
+    return AssistantOutcome(
+      tone: OutcomeTone.info,
+      intentPrompt: true,
+      icon: Icons.hearing_rounded,
+      title: offered.isEmpty ? '這句我還不會' : '你是想做這个嗎？',
+      heard: heard,
+      buttons: [
+        for (final intent in offered)
+          OutcomeButton(
+            icon: Icons.check_circle_outline,
+            label: intent.label,
+            onPressed: () async => _reviewIntent(heard, intent, offered),
+          ),
+        OutcomeButton(
+          icon: Icons.list_alt_rounded,
+          label: '選擇其他操作',
+          kind: ButtonKind.quiet,
+          onPressed: () async => _intentMenu(heard, offered),
+        ),
+        _cancelIntent,
+      ],
+    );
+  }
+
+  OutcomeButton get _cancelIntent => OutcomeButton(
+    icon: Icons.close_rounded,
+    label: '取消',
+    kind: ButtonKind.quiet,
+    onPressed: () async => _info(Icons.close_rounded, '已取消'),
+  );
+
+  AssistantOutcome _intentMenu(
+    String heard,
+    List<LearnedIntent> offered, {
+    List<LearnedIntent>? options,
+  }) => AssistantOutcome(
+    tone: OutcomeTone.info,
+    intentPrompt: true,
+    intentBack: outcome,
+    icon: Icons.list_alt_rounded,
+    title: '你想做啥物？',
+    heard: heard,
+    buttons: [
+      if (options == null) ...[
+        for (final (label, group) in [
+          ('音量', LearnedIntent.values.sublist(0, 2)),
+          ('螢幕與文字', LearnedIntent.values.sublist(2, 7)),
+          ('時間與天氣', LearnedIntent.values.sublist(7)),
+        ])
+          OutcomeButton(
+            icon: Icons.chevron_right,
+            label: label,
+            onPressed: () async => _intentMenu(heard, offered, options: group),
+          ),
+      ] else
+        for (final intent in options)
+          OutcomeButton(
+            icon: Icons.check_circle_outline,
+            label: intent.label,
+            onPressed: () async => _reviewIntent(heard, intent, offered),
+          ),
+      _cancelIntent,
+    ],
+  );
+
+  AssistantOutcome _reviewIntent(
+    String heard,
+    LearnedIntent intent,
+    List<LearnedIntent> offered,
+  ) => AssistantOutcome(
+    tone: OutcomeTone.info,
+    intentPrompt: true,
+    intentBack: outcome,
+    icon: Icons.help_outline_rounded,
+    title: '要${intent.label}嗎？',
+    detail: learningEnabled ? '記住後，下次講這句就會推薦這個操作。' : null,
+    heard: heard,
+    buttons: [
+      if (learningEnabled)
+        OutcomeButton(
+          icon: Icons.bookmark_add_rounded,
+          label: '記住並執行',
+          onPressed: () async {
+            if (!learningEnabled) {
+              return _info(Icons.info_outline, '學習已關閉，請重新操作');
+            }
+            try {
+              if (!await intentLearning!.remember(
+                heard,
+                intent,
+                sounds,
+                alternatives: offered,
+                enabled: () => !_disposed && learningEnabled,
+              )) {
+                return _info(Icons.info_outline, '未記住這句指令');
+              }
+            } catch (_) {
+              return _problem(Icons.error_outline, '無法記住這句指令', detail: '請再試一次');
+            }
+            return _run(intent.command);
+          },
+        ),
+      OutcomeButton(
+        icon: Icons.check_rounded,
+        label: '只執行這次',
+        onPressed: () => _run(intent.command),
+      ),
+      _cancelIntent,
+    ],
+  );
+
+  /// Return to the actual preceding intent screen, without executing or
+  /// learning anything. At the root, return to the microphone.
+  void backIntent(AssistantOutcome current) {
+    if (_disposed ||
+        working ||
+        !current.intentPrompt ||
+        !identical(outcome, current)) {
+      return;
+    }
+    outcome = current.intentBack;
+    _notify();
   }
 
   /// Catches up with the light after it was switched outside the app, for
