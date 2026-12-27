@@ -322,8 +322,13 @@ class AssistantController extends ChangeNotifier {
             : AdaptiveIntentModel().rank(heard, table);
       }
 
+      // What the person taught for exactly this sentence comes before a
+      // tutorial, so a wrong tutorial does not come back after a correction.
+      final taught =
+          !browse && ((await rankAdaptive()).firstOrNull?.exact ?? false);
       final guideRoute =
           !protectedAction &&
+          !taught &&
           (browse ||
               explicitQuestion ||
               (unresolved && neuralGuides != null && gate == 'eligible') ||
@@ -402,6 +407,7 @@ class AssistantController extends ChangeNotifier {
                 ...guides.where((g) => !ranked.any((r) => r.id == g.id)),
               ].take(3).toList(),
               platform,
+              teach: adaptiveEligible ? heard : null,
             );
           }
         }
@@ -409,7 +415,11 @@ class AssistantController extends ChangeNotifier {
           if (!browse && guides.length == 1) {
             return _selectGuide(guides.single, platform);
           }
-          return _guideMenu(guides, platform);
+          return _guideMenu(
+            guides,
+            platform,
+            teach: !browse && adaptiveEligible ? heard : null,
+          );
         }
         // Unrecognized how-to questions with a parsed setting/app action
         // should never silently execute that action.
@@ -452,10 +462,13 @@ class AssistantController extends ChangeNotifier {
     }, fresh: true);
   }
 
+  /// [teach] is the sentence when none of these may be what was meant, so
+  /// the person can pick an operation for it instead.
   AssistantOutcome _guideMenu(
     List<PhoneGuide> guides,
-    GuidePlatform platform,
-  ) => AssistantOutcome(
+    GuidePlatform platform, {
+    String? teach,
+  }) => AssistantOutcome(
     tone: OutcomeTone.info,
     intentPrompt: true,
     intentBack: outcome,
@@ -470,6 +483,13 @@ class AssistantController extends ChangeNotifier {
           label: guide.title,
           spokenLabel: guide.speech,
           onPressed: () => _selectGuide(guide, platform),
+        ),
+      if (teach != null)
+        OutcomeButton(
+          icon: Icons.list_alt_rounded,
+          label: '選擇其他操作',
+          kind: ButtonKind.quiet,
+          onPressed: () async => _intentMenu(teach, const []),
         ),
       _cancelIntent,
     ],

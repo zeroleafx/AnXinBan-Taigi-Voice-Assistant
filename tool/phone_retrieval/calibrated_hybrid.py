@@ -103,7 +103,7 @@ def reliability(labels, probs):
     return {"brier": float(np.mean((labels - probs)**2)), "ece_5bins": ece, "bins": bins}
 
 
-def fit_and_test(development, fresh, ids, alpha, use_sparse):
+def fit_and_test(development, fresh, ids, alpha, use_sparse, fixed_policy=None):
     d = [evidence_features(r, ids, alpha, use_sparse) for r in development]
     ranks = [e[0] for e in d]
     x, y = np.asarray([e[1] for e in d]), np.asarray([e[2] for e in d])
@@ -112,7 +112,10 @@ def fit_and_test(development, fresh, ids, alpha, use_sparse):
     for train, val in folds.split(x, y):
         classifier = model().fit(x[train], y[train])
         oof[val] = classifier.predict_proba(x[val])[:, 1]
-    threshold, margin = optimize_policy(development, ranks, oof, ids)
+    threshold, margin = (
+        optimize_policy(development, ranks, oof, ids)
+        if fixed_policy is None else fixed_policy
+    )
     classifier = model().fit(x, y)
     outputs, labels, probs = [], [], []
     for r in fresh:

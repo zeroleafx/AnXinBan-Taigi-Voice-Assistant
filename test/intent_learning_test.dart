@@ -59,6 +59,15 @@ void main() {
     expect(model.phraseCount, AdaptiveIntentModel.maxPhrases);
   });
 
+  test('別 blocks a phrase only when it means "do not"', () {
+    for (final text in ['特別熱', '今天特別暗', '別人的字太小']) {
+      expect(AdaptiveIntentModel.eligible(text), text);
+    }
+    for (final text in ['別開太亮', '你別太大聲', '這個別開', '特別不要太亮']) {
+      expect(AdaptiveIntentModel.eligible(text), isNull, reason: text);
+    }
+  });
+
   test('explicit opt-in, cancellation, remembered mapping and reset', () async {
     final learning = IntentLearning.memory();
     final phone = FakePhone();

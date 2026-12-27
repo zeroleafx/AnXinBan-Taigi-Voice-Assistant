@@ -25,7 +25,7 @@ REVISION = "7999e1d3359715c523056ef9478215996d62a620"
 PREFIX = "为这个句子生成表示以用于检索相关文章："
 DIMENSIONS = 512
 MAX_PROTOTYPES = 10
-VERSION = 2
+VERSION = 3
 POOLING = "max_top2_blend"
 MAX_WEIGHT = .8
 
@@ -55,6 +55,7 @@ def prototype_plan(guides):
         candidates = [
             ("document", "。".join([g["title"], *g["keywords"], *g["questions"]])),
             ("document", "。".join([g["title"], *g["keywords"]])),
+            *(("query", q) for q in g.get("embedding_examples", [])),
             *(("query", q) for q in g["questions"]),
         ]
         seen = set()
@@ -114,6 +115,17 @@ def check():
         raise ValueError("Invalid policy")
     if not 0 <= policy["probability_threshold"] <= 1 or not math.isfinite(classifier["intercept"]):
         raise ValueError("Invalid confidence calibration")
+    candidate = policy["candidate"]
+    c = candidate["classifier"]
+    if candidate["version"] != 1 or not 1 <= candidate["top_k"] <= min(5, len(groups)):
+        raise ValueError("Invalid candidate shortlist")
+    if candidate["mode"] != "preserve_calibrated_first" or not 0 <= candidate["secondary_threshold"] <= 1 or not 0 <= candidate["threshold"] <= 1:
+        raise ValueError("Invalid candidate threshold")
+    for field in ("mean", "scale", "weights"):
+        if len(c[field]) != 8 or not all(math.isfinite(v) for v in c[field]):
+            raise ValueError(f"Invalid candidate classifier: {field}")
+    if any(x <= 0 for x in c["scale"]) or not math.isfinite(c["intercept"]):
+        raise ValueError("Invalid candidate classifier parameters")
     print(f"BGE index OK: {len(groups)} guides, {count} prototypes, {len(binary):,} vector bytes")
 
 
@@ -123,6 +135,7 @@ def build(args):
     from huggingface_hub import snapshot_download
     from sentence_transformers import SentenceTransformer
     from calibrated_hybrid import pick_alpha, fit_and_test, summarize_fresh
+    from candidate_calibration import fit_candidates, quality
 
     guides = read(KB)["guides"]
     ids = [g["id"] for g in guides]
@@ -133,6 +146,10 @@ def build(args):
                    cwd=ROOT, check=True)
     evidence = {r["id"]: r for r in read(OUT / "hybrid_evidence.json")}
     development, regression = read(DEV), read(REGRESSION)
+    if len({r["id"] for r in development + regression}) != len(development) + len(regression):
+        raise ValueError("Duplicate case IDs across development and regression")
+    if {normalize(r["text"]) for r in development} & {normalize(r["text"]) for r in regression}:
+        raise ValueError("Development and regression queries overlap")
     for r in development + regression:
         if r["expected"] is not None and r["expected"] not in ids:
             raise ValueError(f"Case {r['id']} references removed guide {r['expected']}; update the corpus")
@@ -160,7 +177,10 @@ def build(args):
     # performed when the Flutter ranker loads the binary.
     stored = packed.astype(np.float32)
     stored /= np.linalg.norm(stored, axis=1, keepdims=True)
-    examples = {normalize(q) for g in guides for q in g["questions"]}
+    examples = {
+        normalize(q) for g in guides
+        for q in [*g["questions"], *g.get("embedding_examples", [])]
+    }
     # Cross-language regression fixtures use existing cases, not labels for
     # model fitting. Include accepted and rejected examples.
     parity_ids = {r["id"] for r in (
@@ -189,12 +209,19 @@ def build(args):
         return result
 
     dev_rows = encode(development)
-    alpha = pick_alpha(dev_rows, ids)
+    alpha = pick_alpha(dev_rows, ids) if args.fixed_policy is None else args.fixed_policy[0]
     # The previous v2 split has already been inspected. It is regression
     # feedback, not a new independent held-out benchmark for this release.
     regression_rows = encode(regression)
-    outputs, fit = fit_and_test(dev_rows, regression_rows, ids, alpha, True)
+    outputs, fit = fit_and_test(
+        dev_rows, regression_rows, ids, alpha, True,
+        fixed_policy=None if args.fixed_policy is None else tuple(args.fixed_policy[1:]),
+    )
     policy = {k: fit[k] for k in ("alpha", "probability_threshold", "margin", "classifier")}
+    candidate_outputs, candidate_fit, deployed_outputs, deployed_fit = fit_candidates(
+        dev_rows, regression_rows, ids, alpha, legacy_policy=policy, legacy_outputs=outputs)
+    _, uniform_fit = fit_candidates(dev_rows, regression_rows, ids, alpha, mined=False)
+    policy["candidate"] = deployed_fit["policy"]
     metadata = {
         "version": VERSION, "model": MODEL, "model_revision": REVISION,
         "dimensions": DIMENSIONS, "encoding": "float16-le",
@@ -206,6 +233,7 @@ def build(args):
     }
     report = {
         "method": POOLING, "prototype_count": len(texts), "vector_bytes": len(binary),
+        "fixed_policy": args.fixed_policy,
         "development_count": len(development), "regression_count": len(regression),
         "uncovered_development_guides": sorted(uncovered), "calibration": fit,
         "summary": summarize_fresh(outputs, ids),
@@ -215,6 +243,17 @@ def build(args):
     }
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "multi_prototype_results.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")
+    candidate_report = {
+        "development_count": len(development), "regression_count": len(regression),
+        "legacy": {**report["summary"], **quality(regression_rows, [r["shown"] for r in outputs])},
+        "all_candidates": uniform_fit, "hard_negative_mining": candidate_fit,
+        "deployed_hybrid": deployed_fit, "candidate_only_cases": candidate_outputs,
+        "cases": deployed_outputs,
+        "notes": "Five-fold query-level development OOF; previously inspected regression, not independent or mobile end-to-end evidence.",
+    }
+    (OUT / "candidate_calibration_results.json").write_text(
+        json.dumps(candidate_report, ensure_ascii=False, indent=2) + "\n")
+    print(json.dumps({k: v["summary"] if "summary" in v else v for k, v in candidate_report.items() if k in ("legacy", "all_candidates", "hard_negative_mining", "deployed_hybrid")}, indent=2))
     # Atomic replacement per file; a mismatched pair fails hash validation.
     for name, content in [
         ("prototypes.f16", binary),
@@ -228,8 +267,9 @@ def build(args):
             "id": r["id"], "vector": parity_vectors[r["id"]],
             "sparse": r["sparse_scores"], "dense": dict(zip(ids, r["dense"])),
             "confidence": r["confidence"], "shown": r["shown"],
+            "candidate_confidences": r["candidate_confidences"],
         }
-        for r in outputs if r["id"] in parity_vectors
+        for r in deployed_outputs if r["id"] in parity_vectors
     ]
     (ROOT / "test/support/bge_prototype_parity.json").write_text(
         json.dumps(parity, ensure_ascii=False, separators=(",", ":")) + "\n"
@@ -243,9 +283,32 @@ def main():
     p.add_argument("--check", action="store_true")
     p.add_argument("--dart", default=shutil.which("dart") or "dart")
     p.add_argument("--cache-dir", default=str(OUT / "hf_cache/hub"))
+    selection = p.add_mutually_exclusive_group()
+    selection.add_argument("--fixed-policy", nargs=3, type=float,
+                   metavar=("ALPHA", "THRESHOLD", "MARGIN"),
+                   help="Refit classifier with an explicitly specified decision policy")
+    selection.add_argument("--reselect-policy", action="store_true",
+                   help="Reselect fusion/threshold/margin on development data instead of retaining the deployed policy")
     p.add_argument("--allow-download", action="store_true",
                    help="Explicitly allow download of the pinned upstream model if not cached")
     args = p.parse_args()
+    # Incremental KB edits should not unexpectedly change the user-facing
+    # decision policy. Refit weights, but retain the current operating point
+    # unless the developer explicitly requests a new selection.
+    if not args.check and not args.reselect_policy and args.fixed_policy is None:
+        index = ASSETS / "index.json"
+        if index.exists():
+            previous = read(index)
+            if previous.get("version") in (2, VERSION) and previous.get("model_revision") == REVISION:
+                policy = previous["policy"]
+                args.fixed_policy = [policy["alpha"], policy["probability_threshold"], policy["margin"]]
+                print("Retaining deployed decision policy:", args.fixed_policy)
+    if args.fixed_policy is not None:
+        alpha, threshold, margin = args.fixed_policy
+        if not all(math.isfinite(v) for v in args.fixed_policy) or not (
+            alpha >= 0 and 0 <= threshold <= 1 and margin >= 0
+        ):
+            p.error("Invalid fixed policy values")
     if args.check:
         check()
     else:

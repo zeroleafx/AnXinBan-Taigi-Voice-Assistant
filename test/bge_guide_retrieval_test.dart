@@ -8,6 +8,7 @@ import 'package:an_xin_ban/bge_tokenizer.dart';
 import 'package:an_xin_ban/phone_knowledge.dart';
 import 'package:an_xin_ban/intent_learning.dart';
 import 'package:an_xin_ban/voice_command.dart';
+import 'package:an_xin_ban/sound_table.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_phone.dart';
@@ -83,6 +84,22 @@ void main() {
       final decision = policy.evaluate(embedding, sparse)!;
       expect(decision.shown, fixture['shown'], reason: fixture['id']);
       expect(decision.confidence, closeTo(fixture['confidence'], 1e-5));
+      final expected = fixture['candidate_confidences'] as Map;
+      expect(
+        decision.candidateConfidences.keys,
+        unorderedEquals(expected.keys),
+      );
+      for (final entry in decision.candidateConfidences.entries) {
+        expect(entry.value, closeTo(expected[entry.key], 1e-5));
+      }
+      expect(
+        decision.shown.every(
+          (id) =>
+              decision.candidateConfidences[id]! >=
+              policy.thresholdFor(decision, id),
+        ),
+        isTrue,
+      );
       for (final score in decision.ranked) {
         expect(score.dense, closeTo(fixture['dense'][score.id], 1e-5));
       }
@@ -202,5 +219,107 @@ void main() {
     await assistant.handle('弄光一點');
     expect(neural.calls, 0);
     expect(assistant.outcome!.title, '要調高亮度嗎？');
+  });
+  test('a wrong tutorial suggestion can be corrected and stays so', () async {
+    final kb = PhoneKnowledgeBase.parse(
+      File('assets/phone_knowledge/guides.json').readAsStringSync(),
+    );
+    final learning = IntentLearning.memory();
+    final neural = _FakeNeural();
+    final assistant = AssistantController(
+      FakePhone(),
+      phoneKnowledge: kb,
+      guidePlatform: GuidePlatform.ios,
+      intentLearning: learning,
+      neuralGuides: neural,
+    );
+    addTearDown(assistant.dispose);
+    Future<void> tap(String label) => assistant.press(
+      assistant.outcome!.buttons.singleWhere((b) => b.label == label),
+    );
+    // A statement, and a question that has "how" in it.
+    for (final query in ['弄光一點', '手機要怎麼使用指紋功能']) {
+      await assistant.handle(query);
+      final suggested = assistant.outcome!;
+      expect(suggested.title, '你想學啥物？', reason: query);
+      await tap('選擇其他操作');
+      assistant.backIntent(assistant.outcome!);
+      expect(assistant.outcome, same(suggested));
+      await tap('選擇其他操作');
+      await tap('螢幕與文字');
+      await tap('調高亮度');
+      await tap('記住並執行');
+      final calls = neural.calls;
+      await assistant.handle(query);
+      expect(neural.calls, calls);
+      expect(assistant.outcome!.title, '要調高亮度嗎？', reason: query);
+      await learning.clear();
+    }
+    // Browsing every tutorial is not a sentence to teach.
+    await assistant.handle('手機操作教學');
+    expect(
+      assistant.outcome!.buttons.map((b) => b.label),
+      isNot(contains('選擇其他操作')),
+    );
+  });
+  test('reported action conflicts reach the intended tutorial', () async {
+    final kb = PhoneKnowledgeBase.parse(
+      File('assets/phone_knowledge/guides.json').readAsStringSync(),
+    );
+    final phone = FakePhone();
+    final neural = _FakeNeural();
+    final assistant =
+        AssistantController(
+            phone,
+            phoneKnowledge: kb,
+            guidePlatform: GuidePlatform.ios,
+            neuralGuides: neural,
+          )
+          ..sounds = SoundTable.parse(
+            File('assets/fuzzy/char_readings.txt').readAsStringSync(),
+          );
+    addTearDown(assistant.dispose);
+    for (final entry in {
+      '手機最小聲要去哪裡': 'volume',
+      '看訊息的時候要靠很近': 'text_size',
+    }.entries) {
+      expect(parseVoiceCommand(entry.key), isA<UnknownCommand>());
+      expect(guessVoiceCommand(entry.key, assistant.sounds!), isNull);
+      neural.results = [entry.value];
+      await assistant.handle(entry.key);
+      final title = kb.guides.firstWhere((g) => g.id == entry.value).title;
+      expect(
+        assistant.outcome!.title == title ||
+            assistant.outcome!.buttons.any((b) => b.label == title),
+        isTrue,
+        reason: entry.key,
+      );
+      expect(phone.places, isEmpty);
+      expect(phone.opened, isEmpty);
+    }
+    final calls = neural.calls;
+    await assistant.handle('我要看簡訊');
+    expect(assistant.outcome!.title, '要開啟 簡訊 嗎？');
+    await assistant.handle('我要去郵局');
+    expect(assistant.outcome!.title, '要開啟導航嗎？');
+    expect(neural.calls, calls);
+  });
+
+  test('packaged LiteRT embeddings retrieve the reported help requests', () {
+    final index = BgeRankingPolicy.parse(
+      jsonDecode(File('assets/bge/index.json').readAsStringSync())
+          as Map<String, dynamic>,
+      ByteData.sublistView(File('assets/bge/prototypes.f16').readAsBytesSync()),
+    );
+    final fixtures = jsonDecode(
+      File('test/support/bge_routing_conflicts.json').readAsStringSync(),
+    ) as List;
+    for (final fixture in fixtures) {
+      final embedding = (fixture['vector'] as List)
+          .map((x) => (x as num).toDouble())
+          .toList();
+      final sparse = Map<String, int>.from(fixture['sparse'] as Map);
+      expect(index.rank(embedding, sparse).firstOrNull, fixture['expected']);
+    }
   });
 }

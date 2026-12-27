@@ -1,6 +1,7 @@
 import 'package:an_xin_ban/accessibility_controls.dart';
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,7 @@ import 'package:an_xin_ban/intent_learning.dart';
 import 'package:an_xin_ban/home_screen_widget.dart';
 import 'package:an_xin_ban/main.dart';
 import 'package:an_xin_ban/mic_button.dart';
+import 'package:an_xin_ban/phone_knowledge.dart';
 import 'package:an_xin_ban/place.dart';
 import 'package:an_xin_ban/recording_controller.dart';
 import 'package:an_xin_ban/speech_model.dart';
@@ -25,6 +27,12 @@ import 'package:an_xin_ban/voice_command.dart';
 import 'support/fake_home_screen_widget.dart';
 import 'support/fake_phone.dart';
 import 'support/fake_voice.dart';
+
+/// Read here because loading an asset this large waits for real time, which
+/// never passes inside testWidgets.
+final guides = PhoneKnowledgeBase.parse(
+  File('assets/phone_knowledge/guides.json').readAsStringSync(),
+);
 
 const daughter = ContactEntry(name: '女兒', numbers: ['0911-111-111']);
 
@@ -95,7 +103,11 @@ void main() {
     heard = '';
     phone = FakePhone();
     store = MemoryEmergencyStore();
-    assistant = AssistantController(phone, store: store);
+    assistant = AssistantController(
+      phone,
+      store: store,
+      phoneKnowledge: guides,
+    );
     recording = RecordingController(
       QuietBackend(),
       transcribe: (_) async => heard,
@@ -150,12 +162,44 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
+  testWidgets('practice is read aloud only when reading is on', (tester) async {
+    final player = FakePlayer();
+    final voice = TaigiVoice(assistant, FakeSynthesizer(), player);
+    addTearDown(voice.dispose);
+    model = SpeechModelController(ModelStore(ModelNetwork.none)..ready = true);
+    await open(tester, const Size(320, 568), text: 1.5, voice: voice);
+    await assistant.handle('Wi-Fi 怎麼連');
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await press(tester, finder);
+      await tester.pumpAndSettle();
+    }
+
+    const instruction = 'Chhiánn tiám siat-tēng ê tô͘-sī.';
+    voice.setEnabled(false);
+    await tap(find.byKey(const Key('guide-practice-open')));
+    expect(player.played, isEmpty);
+    // The speaker button works either way.
+    await tap(find.byTooltip('朗讀練習說明'));
+    expect(player.played, [instruction]);
+    await tap(find.byTooltip('收起練習'));
+    voice.setEnabled(true);
+    await tap(find.byKey(const Key('guide-practice-open')));
+    expect(player.played.last, endsWith(instruction));
+    await tap(find.byKey(const ValueKey('guide-practice-settings')));
+    expect(player.played.last, startsWith('Chò tio̍h--ah!'));
+    await tap(find.byTooltip('收起練習'));
+    expect(player.events.last, 'stop');
+  });
+
   testWidgets(
     'intent picker uses large scrollable text, separate audio and back',
     (tester) async {
       assistant.dispose();
       assistant = AssistantController(
         phone,
+        phoneKnowledge: guides,
         intentLearning: IntentLearning.memory(),
       );
       final synthesizer = FakeSynthesizer();
@@ -633,6 +677,7 @@ void main() {
       assistant.dispose();
       assistant = AssistantController(
         phone,
+        phoneKnowledge: guides,
         store: store,
         aliases: CallAliases.memory(),
       );
@@ -677,6 +722,7 @@ void main() {
         assistant.dispose();
         assistant = AssistantController(
           phone,
+          phoneKnowledge: guides,
           store: store,
           aliases: CallAliases.memory(),
         );
@@ -715,6 +761,7 @@ void main() {
         assistant.dispose();
         assistant = AssistantController(
           phone,
+          phoneKnowledge: guides,
           store: store,
           aliases: CallAliases.memory(),
         );

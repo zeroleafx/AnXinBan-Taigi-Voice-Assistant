@@ -426,6 +426,11 @@
         "音量按怎調",
         "手機為什麼沒有聲音"
       ],
+      "embedding_examples": [
+        "聲音小到聽不清楚，要到哪個設定調大",
+        "這支手機講話的聲音很輕，不知道在哪調",
+        "手機聲音大小的控制在哪裡"
+      ],
       "sources": [
         "https://support.apple.com/guide/iphone/adjust-the-volume-iphb71f9b54d/ios",
         "https://support.google.com/accessibility/android/answer/16323943?hl=zh-Hant"
@@ -627,6 +632,13 @@
         "字體怎麼放大",
         "字太小怎麼辦",
         "手機字按怎變大"
+      ],
+      "embedding_examples": [
+        "讀手機文字要把螢幕貼近眼睛",
+        "看聊天內容時得湊近螢幕才能讀清楚",
+        "讀一段訊息要瞇眼才看得清楚",
+        "看手機上的字要拿得很近才看得到",
+        "看手機文字很吃力，想讓字變大"
       ],
       "sources": [
         "https://support.apple.com/zh-tw/guide/iphone/iphd6804774e/ios",

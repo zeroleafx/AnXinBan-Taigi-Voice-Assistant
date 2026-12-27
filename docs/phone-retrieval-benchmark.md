@@ -196,3 +196,72 @@ The generator exports `build/phone_retrieval_benchmark/multi_prototype_results.j
 with per-case outputs and reliability metrics. Host FP32 query encoding with
 FP16 stored vectors is not an end-to-end phone latency or accuracy benchmark.
 Use new, independently authored/recorded data before claiming gains to judges.
+
+
+## Action/guide collision regression (v4)
+
+Reported screenshots exposed overly permissive command grammar: an embedded
+travel verb was accepted as navigation, and an app mention with trailing
+problem-description context was accepted as an open-app command. Whole-request
+app grammar, anchored travel grammar, and rejection of unspecified destinations
+allow these unresolved utterances to reach retrieval. Existing explicit app,
+travel and LINE call commands retain their parser behavior.
+
+The text-size and volume guides now include separate, diverse embedding-only
+examples (146 total prototypes). The exact screenshot utterances were not
+inserted as fixed questions or prototypes. The builder refits calibration
+weights on development data while retaining the v3 deployed decision policy
+(alpha 0.20, probability threshold 0.50, margin 0.15), rather than automatically
+moving the operating point for a small guide edit. On the previously inspected
+72-case v2 regression set: shown Top-1 37/48, Top-3 39/48, unknown rejection
+16/24, known rejected 9/48. The last v3 results were 38/48, 40/48, 16/24,
+8/48 respectively. A broad improvement is not established.
+
+Desktop LiteRT using the packaged model, Dart tokenizer and FP16 ranker:
+"手機最小聲要去哪裡" ranked volume first (confidence 0.504),
+and "看訊息的時候要靠很近" ranked text_size first (0.556). Both passed the
+unchanged threshold; additional candidates may still be shown. The fixed
+regression fixtures contain those actual embeddings; these are targeted
+development cases, not independently held-out or real-device results.
+
+
+## Candidate-level calibration and hard negative mining (v5)
+
+The frozen BGE encoder and 146 FP16 prototypes are unchanged from v4. The
+candidate classifier uses eight dense/sparse/rank features, including margins
+against other guides. For each of 96 development queries, mine up to five
+distinct highest fused candidates and label each according to the expected
+guide (all negative for unknown queries). This yields 480 training pairs:
+71 positive and 409 hard negatives. The all-candidate ablation uses 2,304
+pairs (72 positive, 2,232 negative). Five-fold stratified cross-validation
+splits by **query**, not candidate; all threshold selection uses development
+out-of-fold predictions. No encoder weights are updated.
+
+| Method | Shown Top-1 / 48 | Shown Top-3 / 48 | Unknown rejected / 24 | Incorrect suggestions (count) |
+| --- | ---: | ---: | ---: | ---: |
+| Legacy v4 | 37 | 39 | 16 | 37 |
+| Candidate model, all pairs | 35 | 35 | 16 | 10 |
+| Candidate model, mined top five | 34 | 34 | 16 | 10 |
+| Deployed hybrid (legacy first + mined alternatives) | 37 | 37 | 16 | 11 |
+
+Incorrect suggestions count each displayed guide that differs from the
+expected guide (all suggestions on unknown queries count as incorrect).
+The standalone candidate model reduced unrelated options but rejected more
+known queries and failed a targeted reported volume query. The conservative
+hybrid retains the existing first-candidate decision and only shows extra
+candidates if their independent confidence meets the development-selected
+secondary threshold (0.15; cost objective grants one recovered correct
+alternative the value of three incorrect alternatives). The secondary
+threshold recovered one correct alternative with three wrong extras in
+development OOF predictions. On the regression set, Top-3 dropped by two
+while incorrect suggestions fell by 26/37 (70.3%). Wrong single suggestions
+increased from 8 to 9; do not claim an overall accuracy improvement or
+improved unknown rejection. Both previously reported LiteRT query fixtures
+still retrieve the intended guide first, with no unrelated extras.
+
+The builder exports candidate calibration ablations, OOF reliability,
+threshold-selection details and case outputs to
+`build/phone_retrieval_benchmark/candidate_calibration_results.json`.
+This is the same previously inspected 72-case regression set, not an
+independent test, not elderly speech recordings and not a full application
+benchmark. Candidate pruning does not improve the underlying BGE recall.

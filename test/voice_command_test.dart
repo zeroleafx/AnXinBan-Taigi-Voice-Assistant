@@ -72,6 +72,21 @@ void main() {
     expectCommand('看簡訊', opens(PhoneApp.messages));
   });
 
+  test('app and destination mentions inside help requests are not actions', () {
+    for (final query in [
+      '手機最小聲要去哪裡',
+      '看訊息的時候要靠很近',
+      '看簡訊的時候眼睛很吃力',
+      '我要去哪裡',
+      '開地圖的時候畫面很暗',
+    ]) {
+      expect(parseVoiceCommand(query), isA<UnknownCommand>(), reason: query);
+    }
+    expectCommand('我要看簡訊', opens(PhoneApp.messages));
+    expectCommand('幫我開導航', opens(PhoneApp.maps));
+    expectCommand('我要去郵局', goesTo('郵局'));
+  });
+
   test('feeling unwell offers help, 119 first when it is urgent', () {
     Matcher unwell({required bool urgent}) =>
         isA<UnwellCommand>().having((c) => c.urgent, 'urgent', urgent);

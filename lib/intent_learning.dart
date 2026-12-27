@@ -47,13 +47,15 @@ class AdaptiveIntentModel {
 
   int get phraseCount => _phrases.length;
 
+  /// Null when [input] may not be learned. 別 counts as "do not" only when it
+  /// stands alone, not in words such as 特別, 分別 or 別人.
   static String? eligible(String input) {
     final text = normalizeTranscript(input);
     if (text.runes.length < 3 ||
         text.runes.length > maxLength ||
         !RegExp(r'^[\u3400-\u9fff]+$').hasMatch(text) ||
         RegExp(
-          r'不要|不用|不想|別|毋|莫|免|取消|停止|救命|救我|求救|救護|胸痛|喘不過|打給|打電話|傳訊|傳簡訊|地址|密碼|電話|身分證|急救|迷路',
+          r'不要|不用|不想|(?<![特分區差類級性告離識])別(?![人的])|毋|莫|免|取消|停止|救命|救我|求救|救護|胸痛|喘不過|打給|打電話|傳訊|傳簡訊|地址|密碼|電話|身分證|急救|迷路',
         ).hasMatch(text)) {
       return null;
     }

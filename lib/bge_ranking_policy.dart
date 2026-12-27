@@ -9,18 +9,29 @@ class BgeRankingPolicy {
     this.maxWeight,
     this.alpha,
     this.threshold,
-    this.margin,
+    this.topK,
     this.mean,
     this.scale,
     this.weights,
     this.intercept,
+    this.secondaryThreshold,
+    this.firstMean,
+    this.firstScale,
+    this.firstWeights,
+    this.firstIntercept,
   );
 
   static const dimensions = 512;
   static const maxPrototypes = 10;
   final Map<String, List<Float32List>> prototypes;
-  final double maxWeight, alpha, threshold, margin, intercept;
-  final List<double> mean, scale, weights;
+  final double maxWeight,
+      alpha,
+      threshold,
+      intercept,
+      secondaryThreshold,
+      firstIntercept;
+  final int topK;
+  final List<double> mean, scale, weights, firstMean, firstScale, firstWeights;
 
   static double _half(int bits) {
     final exponent = (bits >> 10) & 31;
@@ -33,7 +44,7 @@ class BgeRankingPolicy {
   }
 
   factory BgeRankingPolicy.parse(Map<String, dynamic> data, ByteData bytes) {
-    if (data['version'] != 2 ||
+    if (data['version'] != 3 ||
         data['dimensions'] != dimensions ||
         data['encoding'] != 'float16-le' ||
         data['pooling'] != 'max_top2_blend' ||
@@ -92,32 +103,53 @@ class BgeRankingPolicy {
     List<double> nums(dynamic list) =>
         (list as List).map((x) => (x as num).toDouble()).toList();
     final policy = data['policy'] as Map;
-    final c = policy['classifier'] as Map;
+    final candidate = policy['candidate'] as Map;
+    final c = candidate['classifier'] as Map;
+    final first = policy['classifier'] as Map;
+    if (candidate['version'] != 1 ||
+        candidate['mode'] != 'preserve_calibrated_first') {
+      throw const FormatException('Unsupported candidate policy');
+    }
     final result = BgeRankingPolicy._(
       prototypes,
       (data['max_weight'] as num).toDouble(),
       (policy['alpha'] as num).toDouble(),
       (policy['probability_threshold'] as num).toDouble(),
-      (policy['margin'] as num).toDouble(),
+      candidate['top_k'] as int,
       nums(c['mean']),
       nums(c['scale']),
       nums(c['weights']),
       (c['intercept'] as num).toDouble(),
+      (candidate['secondary_threshold'] as num).toDouble(),
+      nums(first['mean']),
+      nums(first['scale']),
+      nums(first['weights']),
+      (first['intercept'] as num).toDouble(),
     );
     if ([
           result.mean,
           result.scale,
           result.weights,
-        ].any((v) => v.length != 7 || v.any((x) => !x.isFinite)) ||
+        ].any((v) => v.length != 8 || v.any((x) => !x.isFinite)) ||
         result.scale.any((s) => s <= 0) ||
+        [
+          result.firstMean,
+          result.firstScale,
+          result.firstWeights,
+        ].any((v) => v.length != 7 || v.any((x) => !x.isFinite)) ||
+        result.firstScale.any((s) => s <= 0) ||
+        !result.firstIntercept.isFinite ||
+        !result.secondaryThreshold.isFinite ||
+        result.secondaryThreshold < 0 ||
+        result.secondaryThreshold > 1 ||
         !result.intercept.isFinite ||
         !result.maxWeight.isFinite ||
         result.maxWeight < .5 ||
         result.maxWeight > 1 ||
         !result.alpha.isFinite ||
         result.alpha < 0 ||
-        !result.margin.isFinite ||
-        result.margin < 0 ||
+        result.topK < 1 ||
+        result.topK > min(5, prototypes.length) ||
         !result.threshold.isFinite ||
         result.threshold < 0 ||
         result.threshold > 1) {
@@ -126,12 +158,14 @@ class BgeRankingPolicy {
     return result;
   }
 
+  double thresholdFor(BgeDecision decision, String id) =>
+      decision.ranked.first.id == id ? threshold : secondaryThreshold;
+
   List<String> rank(List<double> vector, Map<String, int> sparse) =>
       evaluate(vector, sparse)?.shown ?? [];
 
-  /// Evaluate the same per-guide fusion and seven features as the offline
-  /// generator. Pool at guide level, so near ties compare different guides
-  /// rather than multiple prototypes belonging to the same guide.
+  /// Rank distinct guides, then estimate correctness for every shortlisted
+  /// candidate using the offline hard-negative-trained classifier.
   BgeDecision? evaluate(List<double> vector, Map<String, int> sparse) {
     if (vector.length != dimensions || vector.any((x) => !x.isFinite)) {
       return null;
@@ -159,37 +193,78 @@ class BgeRankingPolicy {
       final support = (sparse[e.key] ?? 0) / 100;
       ranked.add(BgeGuideScore(e.key, dense, dense + alpha * support, support));
     }
-    final dense = ranked.map((r) => r.dense).toList()
-      ..sort((a, b) => b.compareTo(a));
     final order = {for (final (i, id) in prototypes.keys.indexed) id: i};
     ranked.sort((a, b) {
       final cmp = b.fused.compareTo(a.fused);
       return cmp == 0 ? order[a.id]!.compareTo(order[b.id]!) : cmp;
     });
+    final probabilities = <String, double>{};
+    final positions = <String, int>{};
+    for (final (index, candidate) in ranked.take(topK).indexed) {
+      positions[candidate.id] = index;
+      var otherFused = -double.infinity;
+      var otherDense = -double.infinity;
+      var otherSparse = -double.infinity;
+      for (final other in ranked) {
+        if (other.id == candidate.id) continue;
+        otherFused = max(otherFused, other.fused);
+        otherDense = max(otherDense, other.dense);
+        otherSparse = max(otherSparse, other.support);
+      }
+      final features = [
+        candidate.dense,
+        candidate.fused,
+        candidate.fused - otherFused,
+        candidate.dense - otherDense,
+        candidate.support,
+        candidate.support - otherSparse,
+        candidate.support > 0 ? 1.0 : 0.0,
+        1.0 / (index + 1),
+      ];
+      var logit = intercept;
+      for (var i = 0; i < features.length; i++) {
+        logit += (features[i] - mean[i]) / scale[i] * weights[i];
+      }
+      probabilities[candidate.id] = 1 / (1 + exp(-logit));
+    }
+    // Preserve the established first-candidate decision: the original model
+    // was already trained specifically on correctness of the top fused guide.
     final first = ranked.first;
-    final other = ranked.skip(1).fold<double>(0, (a, b) => max(a, b.support));
-    final features = [
+    final denseOrder = ranked.map((r) => r.dense).toList()
+      ..sort((a, b) => b.compareTo(a));
+    final otherSupport = ranked
+        .skip(1)
+        .fold<double>(0, (a, b) => max(a, b.support));
+    final firstFeatures = [
       first.dense,
       first.fused - ranked[1].fused,
-      first.dense - dense[1],
+      first.dense - denseOrder[1],
       first.support,
-      first.support - other,
+      first.support - otherSupport,
       first.support > 0 ? 1.0 : 0.0,
-      first.support > 0 && first.support >= other ? 1.0 : 0.0,
+      first.support > 0 && first.support >= otherSupport ? 1.0 : 0.0,
     ];
-    var logit = intercept;
-    for (var i = 0; i < features.length; i++) {
-      logit += (features[i] - mean[i]) / scale[i] * weights[i];
+    var firstLogit = firstIntercept;
+    for (var i = 0; i < firstFeatures.length; i++) {
+      firstLogit +=
+          (firstFeatures[i] - firstMean[i]) / firstScale[i] * firstWeights[i];
     }
-    final confidence = 1 / (1 + exp(-logit));
+    final confidence = 1 / (1 + exp(-firstLogit));
+    probabilities[first.id] = confidence;
+    final calibrated = probabilities.keys.where((id) => id != first.id).toList()
+      ..sort((a, b) {
+        final cmp = probabilities[b]!.compareTo(probabilities[a]!);
+        return cmp != 0 ? cmp : positions[a]!.compareTo(positions[b]!);
+      });
     final shown = confidence >= threshold
-        ? ranked
-              .where((r) => first.fused - r.fused <= margin)
-              .take(3)
-              .map((r) => r.id)
-              .toList()
+        ? [
+            first.id,
+            ...calibrated
+                .where((id) => probabilities[id]! >= secondaryThreshold)
+                .take(2),
+          ]
         : <String>[];
-    return BgeDecision(ranked, confidence, shown);
+    return BgeDecision(ranked, confidence, shown, probabilities);
   }
 }
 
@@ -200,8 +275,14 @@ class BgeGuideScore {
 }
 
 class BgeDecision {
-  const BgeDecision(this.ranked, this.confidence, this.shown);
+  const BgeDecision(
+    this.ranked,
+    this.confidence,
+    this.shown,
+    this.candidateConfidences,
+  );
   final List<BgeGuideScore> ranked;
   final double confidence;
   final List<String> shown;
+  final Map<String, double> candidateConfidences;
 }

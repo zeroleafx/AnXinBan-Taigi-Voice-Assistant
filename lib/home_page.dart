@@ -1501,6 +1501,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  /// Follows the exercise when automatic reading is on. Otherwise it only
+  /// ends what the speaker button was still saying about the step before.
+  void _speakPractice(String? words) {
+    _intentPreviewSerial++;
+    final voice = _voice;
+    if (voice == null) return;
+    if (words != null && voice.enabled) {
+      voice.say(words);
+    } else {
+      voice.stop();
+    }
+  }
+
   /// Deliberately outside the home screen's FittedBox: long option lists
   /// scroll instead of making every touch target and character shrink.
   Widget _intentPanel(AssistantOutcome result) {
@@ -1608,6 +1621,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           key: ObjectKey(result),
                           cues: result.guideCues,
                           enabled: !disabled,
+                          onSpeak: _voice == null ? null : _speakPractice,
+                          onListen: _voice == null
+                              ? null
+                              : (words) => _previewIntent(result, words),
                         ),
                       ],
                     ],

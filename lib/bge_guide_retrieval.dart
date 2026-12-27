@@ -50,7 +50,7 @@ class BgeGuideRetriever implements NeuralGuideRetriever {
     final kb = await rootBundle.load('assets/phone_knowledge/guides.json');
     final vectors = await rootBundle.load('assets/bge/prototypes.f16');
     final vocab = await rootBundle.load('assets/bge/vocab.txt');
-    if (data['version'] != 2 ||
+    if (data['version'] != 3 ||
         data['model'] != 'BAAI/bge-small-zh-v1.5' ||
         data['model_revision'] != '7999e1d3359715c523056ef9478215996d62a620' ||
         sha256.convert(Uint8List.sublistView(kb)).toString() !=
@@ -88,15 +88,16 @@ class BgeGuideRetriever implements NeuralGuideRetriever {
       final result = decision.shown;
       if (kDebugMode) {
         final top = decision.ranked
-            .take(3)
+            .take(assets.policy.topK)
             .map(
               (r) =>
                   '${r.id}(dense=${r.dense.toStringAsFixed(3)},'
-                  'fused=${r.fused.toStringAsFixed(3)})',
+                  'fused=${r.fused.toStringAsFixed(3)},'
+                  'p=${decision.candidateConfidences[r.id]?.toStringAsFixed(3)})',
             );
         logGuideRetrieval(
           'BGE top=${top.join(",")} confidence=${decision.confidence.toStringAsFixed(3)} '
-          'threshold=${assets.policy.threshold} accepted=${result.isNotEmpty}',
+          'threshold=${assets.policy.threshold} secondary_threshold=${assets.policy.secondaryThreshold} accepted=${result.isNotEmpty}',
         );
       }
       logGuideRetrieval(

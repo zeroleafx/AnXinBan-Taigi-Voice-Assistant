@@ -37,12 +37,71 @@ IconData guideSymbolIcon(GuideSymbol symbol) => switch (symbol) {
   GuideSymbol.person => Icons.person_outline_rounded,
 };
 
+/// What the voice calls each picture, in POJ and as the tutorials say it.
+@visibleForTesting
+const practiceNames = {
+  GuideSymbol.settings: 'siat-tēng',
+  GuideSymbol.airplane: 'pue-hâng bô͘-sek',
+  GuideSymbol.wifi: 'bô-soàⁿ bāng-lō͘',
+  GuideSymbol.cellular: 'hêng-tōng sò͘-kù',
+  GuideSymbol.bluetooth: 'nâ-gê',
+  GuideSymbol.volume: 'im-liōng',
+  GuideSymbol.brightness: 'liāng-tō͘',
+  GuideSymbol.textSize: 'jī ê tōa-sè',
+  GuideSymbol.photo: 'siòng-phìⁿ',
+  GuideSymbol.send: 'thoân-sàng',
+  GuideSymbol.flashlight: 'chhiú-tiān-tâng',
+  GuideSymbol.message: 'sìn-sit',
+  GuideSymbol.search: 'chhiau-chhōe',
+  GuideSymbol.home: 'chú ōe-bīn',
+  GuideSymbol.apps: 'thêng-sek lia̍t-pió',
+  GuideSymbol.folder: 'tóng-àn',
+  GuideSymbol.download: 'hā-chài',
+  GuideSymbol.qr: 'tiâu-bé',
+  GuideSymbol.copy: 'kho͘-pì',
+  GuideSymbol.paste: 'tah siōng',
+  GuideSymbol.camera: 'siòng-ki',
+  GuideSymbol.store: 'thêng-sek tiàm',
+  GuideSymbol.person: 'tiùⁿ-hō',
+};
+
+/// The instruction for [cue], in POJ.
+@visibleForTesting
+String practiceSpeech(GuideCue cue) {
+  if (cue.symbol == GuideSymbol.slider) {
+    return 'Chhì kā kut-kán ǹg chiàⁿ-pêng thoa.';
+  }
+  final name = practiceNames[cue.symbol]!;
+  return switch (cue.state) {
+    null => 'Chhiánn tiám $name ê tô͘-sī.',
+    GuideSwitchState.on => 'Chhiánn kā $name phah-khui.',
+    GuideSwitchState.off => 'Chhiánn kā $name koaiⁿ--tiāu.',
+  };
+}
+
+const _practiceIntro = 'Che sī liān-si̍p, bē kái-piàn chhiú-ki ê siat-tēng.';
+const _practiceDone =
+    'Chò tio̍h--ah! Che chí sī liān-si̍p, chhiánn tńg khì chhiú-ki ōe-bīn chò.';
+
 // An opt-in exercise. All interaction is purely local widget state: no
 // platform channels, device settings, analytics, or persistence.
 class GuidePractice extends StatefulWidget {
-  const GuidePractice({super.key, required this.cues, this.enabled = true});
+  const GuidePractice({
+    super.key,
+    required this.cues,
+    this.enabled = true,
+    this.onSpeak,
+    this.onListen,
+  });
   final List<GuideCue> cues;
   final bool enabled;
+
+  /// Called with what to read aloud (POJ) as the exercise moves on, or null
+  /// when it is closed and should be quiet.
+  final ValueChanged<String?>? onSpeak;
+
+  /// The speaker button was pressed. Without it there is no button.
+  final ValueChanged<String>? onListen;
 
   static List<GuideCue> _targets(List<GuideCue> cues) {
     final seen = <GuideSymbol>{};
@@ -73,17 +132,57 @@ class _GuidePracticeState extends State<GuidePractice> {
   bool _open = false;
   int _index = 0;
   bool _correct = false;
-  bool _mistake = false;
+
+  /// The wrong picture that was tapped last.
+  GuideSymbol? _mistake;
   double _slider = .25;
 
   List<GuideCue> get _targets => GuidePractice._targets(widget.cues);
 
-  void _reset({int index = 0}) => setState(() {
-    _index = index;
-    _correct = false;
-    _mistake = false;
-    _slider = .25;
-  });
+  void _reset({int index = 0}) {
+    setState(() {
+      _index = index;
+      _correct = false;
+      _mistake = null;
+      _slider = .25;
+    });
+    widget.onSpeak?.call(practiceSpeech(_targets[index]));
+  }
+
+  void _start() {
+    setState(() => _open = true);
+    final instruction = _correct
+        ? _practiceDone
+        : practiceSpeech(_targets[_index]);
+    widget.onSpeak?.call('$_practiceIntro $instruction');
+  }
+
+  void _close() {
+    setState(() => _open = false);
+    widget.onSpeak?.call(null);
+  }
+
+  void _choose(GuideSymbol option) {
+    final cue = _targets[_index];
+    setState(() {
+      _correct = option == cue.symbol;
+      _mistake = _correct ? null : option;
+    });
+    widget.onSpeak?.call(
+      _correct
+          ? _practiceDone
+          : 'Che sī ${practiceNames[option]}. Koh chhì chi̍t pái. '
+                '${practiceSpeech(cue)}',
+    );
+  }
+
+  void _slide(double value) {
+    setState(() {
+      _slider = value;
+      _correct = value >= .7;
+    });
+    if (_correct) widget.onSpeak?.call(_practiceDone);
+  }
 
   static const _labels = {
     GuideSymbol.settings: '設定',
@@ -133,7 +232,7 @@ class _GuidePracticeState extends State<GuidePractice> {
           '在這裡練習',
           style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
         ),
-        onPressed: widget.enabled ? () => setState(() => _open = true) : null,
+        onPressed: widget.enabled ? _start : null,
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(64)),
       );
     }
@@ -163,38 +262,51 @@ class _GuidePracticeState extends State<GuidePractice> {
               IconButton(
                 tooltip: '收起練習',
                 iconSize: 28,
-                onPressed: widget.enabled
-                    ? () => setState(() => _open = false)
-                    : null,
+                onPressed: widget.enabled ? _close : null,
                 icon: const Icon(Icons.close_rounded),
               ),
             ],
           ),
           const Text('這是練習畫面，不會更改手機設定。', style: TextStyle(fontSize: 18)),
           const SizedBox(height: 12),
-          Text(
-            target == GuideSymbol.slider
-                ? '試著把滑桿往右拉。'
-                : state == null
-                ? '請點「${cue.label}」的圖案。'
-                : '請把「${cue.label}」${targetOn ? "打開" : "關掉"}。',
-            style: const TextStyle(
-              fontSize: 23,
-              height: 1.35,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  target == GuideSymbol.slider
+                      ? '試著把滑桿往右拉。'
+                      : state == null
+                      ? '請點「${cue.label}」的圖案。'
+                      : '請把「${cue.label}」${targetOn ? "打開" : "關掉"}。',
+                  style: const TextStyle(
+                    fontSize: 23,
+                    height: 1.35,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (widget.onListen case final listen?)
+                IconButton(
+                  tooltip: '朗讀練習說明',
+                  iconSize: 32,
+                  constraints: const BoxConstraints(
+                    minWidth: 56,
+                    minHeight: 56,
+                  ),
+                  color: AppColors.leaf,
+                  onPressed: widget.enabled
+                      ? () => listen(practiceSpeech(cue))
+                      : null,
+                  icon: const Icon(Icons.volume_up_rounded),
+                ),
+            ],
           ),
           const SizedBox(height: 14),
           if (target == GuideSymbol.slider)
             Slider(
               key: const Key('guide-practice-slider'),
               value: _slider,
-              onChanged: widget.enabled && !_correct
-                  ? (v) => setState(() {
-                      _slider = v;
-                      _correct = v >= .7;
-                    })
-                  : null,
+              onChanged: widget.enabled && !_correct ? _slide : null,
             )
           else
             LayoutBuilder(
@@ -215,10 +327,7 @@ class _GuidePracticeState extends State<GuidePractice> {
                         child: OutlinedButton(
                           key: ValueKey('guide-practice-${option.name}'),
                           onPressed: widget.enabled && !_correct
-                              ? () => setState(() {
-                                  _correct = option == target;
-                                  _mistake = !_correct;
-                                })
+                              ? () => _choose(option)
                               : null,
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(0, 104),
@@ -280,12 +389,14 @@ class _GuidePracticeState extends State<GuidePractice> {
                 );
               },
             ),
-          if (_correct || _mistake) ...[
+          if (_correct || _mistake != null) ...[
             const SizedBox(height: 12),
             Semantics(
               liveRegion: true,
               child: Text(
-                _correct ? '做對了！這只是練習，請回到手機畫面操作。' : '再試一次，找看看上面說的圖案。',
+                _correct
+                    ? '做對了！這只是練習，請回到手機畫面操作。'
+                    : '這是「${_labels[_mistake]}」。再試一次，找看看上面說的圖案。',
                 style: TextStyle(
                   fontSize: 21,
                   height: 1.35,

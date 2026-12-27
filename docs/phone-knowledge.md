@@ -124,14 +124,21 @@ the device and no usage records are collected by this feature.
 See assets/bge/NOTICE.txt for model provenance. The multi-prototype index is
 generated from the authored knowledge base, using up to ten distinct
 representatives per guide: the combined document, the title/keyword summary,
-and individual authored questions. Query-like prototypes use the BGE query
-instruction. The compact, little-endian FP16 vector file is decoded and
+and individual authored questions/optional `embedding_examples`.
+Embedding-only examples do not become fixed keyword or exact-question rules.
+Query-like prototypes use the BGE query instruction. The compact, little-endian FP16 vector file is decoded and
 normalized once into Float32Lists. One BGE query embedding is compared against
 all prototypes; the guide score is 0.8 times its highest cosine plus 0.2 times
 its second-highest cosine (one prototype uses its own score twice). Sparse
 fusion and the same seven class-agnostic confidence features are calculated
-at guide level, not per prototype. The calibrator is refit automatically on
-development data for this new score distribution.
+at guide level, not per prototype. The first result retains its seven-feature
+correctness calibrator. The remaining top-five fused guide candidates are
+independently scored by a second eight-feature logistic model trained on
+high-ranked false matches (hard negatives); only individually accepted
+alternatives are shown, at most two. No additional encoder inference, model
+weights update or user-data upload occurs. A rejected first result still
+falls back to the existing recovery UI. The candidate threshold is selected
+using query-grouped development OOF predictions at build time.
 
 ### Rebuilding the index when adding guides
 
@@ -149,7 +156,9 @@ The default model cache is `build/phone_retrieval_benchmark/hf_cache/hub`;
 use `--cache-dir` for another Hugging Face cache or explicitly opt in with
 `--allow-download` on the first run. `--dart /path/to/dart` can select
 an existing Dart SDK directly. The builder regenerates real sparse scores,
-builds the FP16 index, refits the calibration, and writes `index.json`,
+builds the FP16 index, refits the calibration (retaining the deployed decision threshold, fusion
+weight and historical baseline margin by default), refits the mined
+candidate model and its secondary cutoff, and writes `index.json`,
 `prototypes.f16` and the Dart/Python parity fixture. It needs no prior report
 or manually enumerated guide IDs. New guides without positive development
 examples are flagged, but do not prevent vector generation; collect validated
@@ -160,10 +169,13 @@ CI runs the lightweight standard-library `--check` command and fails on
 stale corpus/calibration/vocabulary hashes, invalid metadata, or a mismatched
 binary. The app separately verifies the corpus, vocabulary and vector hashes
 before using BGE. Keep the generated artifacts committed alongside guide
-changes. The build-time regeneration is one explicit command, not an automatic
-model download or rerun on the phone. No usage-dependent accumulation occurs.
+changes. Use `--reselect-policy` only when intentionally re-evaluating the
+operating point on development cases; `--fixed-policy ALPHA THRESHOLD MARGIN`
+can explicitly preserve a particular deployed decision policy. The build-time
+regeneration is one explicit command, not an automatic model download or
+rerun on the phone. No usage-dependent accumulation occurs.
 
-Current index: 24 guides, 138 prototypes, 141,312 vector bytes (138 KiB).
+Current index: 24 guides, 146 prototypes, 149,504 vector bytes (146 KiB).
 The current calibrator was fitted on synthetic/development questions; the
 desktop benchmark is not evidence of real older-adult or mobile-device accuracy.
 
