@@ -82,6 +82,7 @@ flutter:
   assets:
     - assets/taigi/
     - assets/fuzzy/
+    - assets/phone_knowledge/
   fonts:
     - family: NotoSansTC
       fonts:

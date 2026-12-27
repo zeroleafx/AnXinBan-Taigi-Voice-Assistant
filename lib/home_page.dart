@@ -32,6 +32,7 @@ import 'voice_command.dart';
 import 'mic_button.dart';
 import 'web_transcription.dart';
 import 'phone_actions.dart';
+import 'phone_knowledge.dart';
 import 'place.dart';
 import 'recording_controller.dart';
 import 'sound_table.dart';
@@ -1544,11 +1545,46 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         ),
                       ),
                     ],
+                    if (result.guideProgress case final progress?) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        progress,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.leaf,
+                        ),
+                      ),
+                    ],
                     if (result.detail case final detail?) ...[
                       const SizedBox(height: 8),
                       Text(
                         detail,
-                        style: const TextStyle(fontSize: 20, height: 1.4),
+                        style: TextStyle(
+                          fontSize: result.guideProgress == null ? 20 : 27,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                    if (result.guideCues.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      _GuideCuePanel(cues: result.guideCues),
+                    ],
+                    if (_voice != null && result.guideSpeech != null) ...[
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(60),
+                          textStyle: const TextStyle(
+                            fontSize: 23,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        icon: const Icon(Icons.volume_up_rounded, size: 28),
+                        label: const Text('再聽一次'),
+                        onPressed: disabled
+                            ? null
+                            : () => _previewIntent(result, result.guideSpeech!),
                       ),
                     ],
                     const SizedBox(height: 24),
@@ -1607,7 +1643,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             ),
                           ),
                           if (_voice != null &&
-                              taigiIntentLabel(button.label) != null) ...[
+                              (button.spokenLabel ??
+                                      taigiIntentLabel(button.label)) !=
+                                  null) ...[
                             const SizedBox(width: 10),
                             IconButton.filledTonal(
                               tooltip: '朗讀${button.label}',
@@ -1624,7 +1662,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   ? null
                                   : () => _previewIntent(
                                       result,
-                                      taigiIntentLabel(button.label)!,
+                                      (button.spokenLabel ??
+                                          taigiIntentLabel(button.label))!,
                                     ),
                             ),
                           ],
@@ -2729,6 +2768,115 @@ class _DownloadBar extends StatelessWidget {
       minHeight: 14,
       color: AppColors.leaf,
       backgroundColor: AppColors.celadon,
+    ),
+  );
+}
+
+// A reference illustration, not a system control or a screenshot.
+// Text and switch position supplement color for users with low vision.
+class _GuideCuePanel extends StatelessWidget {
+  const _GuideCuePanel({required this.cues});
+  final List<GuideCue> cues;
+
+  static IconData _icon(GuideSymbol symbol) => switch (symbol) {
+    GuideSymbol.settings => Icons.settings_rounded,
+    GuideSymbol.airplane => Icons.flight_rounded,
+    GuideSymbol.wifi => Icons.wifi_rounded,
+    GuideSymbol.cellular => Icons.signal_cellular_alt_rounded,
+    GuideSymbol.bluetooth => Icons.bluetooth_rounded,
+    GuideSymbol.volume => Icons.volume_up_rounded,
+    GuideSymbol.brightness => Icons.wb_sunny_rounded,
+    GuideSymbol.textSize => Icons.text_fields_rounded,
+    GuideSymbol.photo => Icons.photo_outlined,
+    GuideSymbol.send => Icons.send_rounded,
+    GuideSymbol.flashlight => Icons.flashlight_on_rounded,
+    GuideSymbol.swipeDown => Icons.arrow_downward_rounded,
+    GuideSymbol.swipeUp => Icons.arrow_upward_rounded,
+    GuideSymbol.check => Icons.check_circle_outline_rounded,
+    GuideSymbol.message => Icons.chat_bubble_outline_rounded,
+    GuideSymbol.lock => Icons.lock_outline_rounded,
+    GuideSymbol.search => Icons.search_rounded,
+    GuideSymbol.people => Icons.people_outline_rounded,
+    GuideSymbol.slider => Icons.tune_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: AppColors.mutedTeal),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          '圖示參考（請在手機畫面操作）',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+        ),
+        for (final cue in cues) ...[
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Container(
+                width: 66,
+                height: 66,
+                decoration: BoxDecoration(
+                  color: AppColors.celadon,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(_icon(cue.symbol), size: 40, color: AppColors.leaf),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cue.label,
+                      style: const TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (cue.state case final state?)
+                      Row(
+                        children: [
+                          Icon(
+                            state == GuideSwitchState.on
+                                ? Icons.toggle_on
+                                : Icons.toggle_off,
+                            size: 44,
+                            color: state == GuideSwitchState.on
+                                ? AppColors.leaf
+                                : AppColors.ink,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              state == GuideSwitchState.on ? '開啟' : '關閉',
+                              style: const TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        const Text(
+          '不同手機的圖示及位置可能稍有不同。',
+          style: TextStyle(fontSize: 17, height: 1.35),
+        ),
+      ],
     ),
   );
 }

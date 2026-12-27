@@ -19,6 +19,7 @@ const locationSharingStarted = 'Í-keng hun-hióng lí ê ūi-tì--ah';
 
 /// The words to say for [outcome], or null when there is nothing to say.
 String? taigiSpeech(AssistantOutcome outcome) {
+  if (outcome.guideSpeech case final speech?) return speech;
   if (outcome.aliasPrompt case final prompt?) {
     if (prompt.identify) {
       return 'Lí beh chhōe ê sī chit ūi bô? Chhiánn kóng tio̍h, ia̍h-sī chhú-siau.';
@@ -95,6 +96,9 @@ String? taigiIntentLabel(String label) => _intentLabels[label];
 
 const _intentLabels = {
   '音量': 'Im-liōng',
+  '下一步': 'Ē chi̍t pō͘',
+  '完成': 'Oân-sêng',
+  '查看其他教學': 'Khòaⁿ pa̍t ê kà-sī',
   '螢幕與文字': 'Pîn-bō͘ kap jī',
   '時間與天氣': 'Sî-kan kap khì-hāu',
   '調高音量': 'Kā im-liōng tiâu khah tōa',
@@ -148,6 +152,7 @@ const _written = 'ài chhi̍h sàng-chhut';
 
 /// Card titles that never change.
 const _fixed = {
+  '教學完成': 'Í-keng oân-sêng--ah',
   '你是想做這个嗎？': 'Lí sī beh chò chit ê bô? Chhiánn tiám siáⁿ-mi̍h beh chò.',
   '你想做啥物？': 'Lí beh chò siáⁿ-mi̍h? Chhiánn tiám chi̍t hāng.',
   '要調高音量嗎？': 'Lí beh kā im-liōng tiâu khah tōa bô?',

@@ -6,6 +6,7 @@ import 'alias_outbox.dart';
 import 'call_aliases.dart';
 import 'call_feedback.dart';
 import 'intent_learning.dart';
+import 'phone_knowledge.dart';
 
 import 'package:flutter/material.dart';
 
@@ -74,6 +75,7 @@ class OutcomeButton {
     required this.onPressed,
     this.kind = ButtonKind.primary,
     this.aliasReply,
+    this.spokenLabel,
   });
 
   final IconData icon;
@@ -81,6 +83,7 @@ class OutcomeButton {
   final OutcomeStep onPressed;
   final ButtonKind kind;
   final AliasReply? aliasReply;
+  final String? spokenLabel;
 }
 
 class AssistantOutcome {
@@ -98,11 +101,17 @@ class AssistantOutcome {
     this.callTurn,
     this.intentPrompt = false,
     this.intentBack,
+    this.guideSpeech,
+    this.guideProgress,
+    this.guideCues = const [],
   });
 
   final CallTurn? callTurn;
   final bool intentPrompt;
   final AssistantOutcome? intentBack;
+  final String? guideSpeech;
+  final String? guideProgress;
+  final List<GuideCue> guideCues;
   bool get acceptsReply => aliasPrompt != null;
   final OutcomeTone tone;
   final IconData icon;
@@ -139,6 +148,8 @@ class AssistantController extends ChangeNotifier {
     this.editAlias,
     this.feedback,
     this.intentLearning,
+    this.phoneKnowledge,
+    this.guidePlatform,
     this.onShareLocation,
     this.onStopSharingLocation,
     this.onFamilySos,
@@ -178,6 +189,8 @@ class AssistantController extends ChangeNotifier {
   final Future<String?> Function(String)? editAlias;
   final CallFeedback? feedback;
   final IntentLearning? intentLearning;
+  final PhoneKnowledgeBase? phoneKnowledge;
+  final GuidePlatform? guidePlatform;
   CallAttempt? _attempt;
   final DateTime Function() _now;
   AssistantOutcome? outcome;
@@ -244,6 +257,53 @@ class AssistantController extends ChangeNotifier {
           ? null
           : guessVoiceCommand(heard, table, torchOn: torchOn);
       final parsed = parseVoiceCommand(heard, torchOn: torchOn);
+      // A how-to question must never be mistaken for an imperative command.
+      // Actual calls, messages and help/safety routes retain priority.
+      bool protected(VoiceCommand? command) =>
+          command is EmergencyCommand ||
+          command is UnwellCommand ||
+          command is LostCommand ||
+          command is DialNumberCommand ||
+          command is CallContactCommand ||
+          command is SendMessageCommand ||
+          command is ShareLocationCommand ||
+          command is StopLocationSharingCommand ||
+          command is SetEmergencyContactCommand ||
+          command is ClearEmergencyContactCommand;
+      final browse = const {
+        '手機操作教學',
+        '手機教學',
+      }.contains(PhoneKnowledgeBase.normalize(heard));
+      if (!protected(parsed) &&
+          !protected(guess) &&
+          (browse || PhoneKnowledgeBase.isQuestion(heard))) {
+        final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
+        final platform = guidePlatform ?? GuidePlatform.current;
+        final guides = browse
+            ? kb.guides
+                  .where((g) => g.forPlatform(platform).isNotEmpty)
+                  .toList()
+            : kb.search(heard, platform, sounds: table);
+        if (guides.isNotEmpty) {
+          if (!browse && guides.length == 1) {
+            return _guideStep(guides.single, platform, 0);
+          }
+          return _guideMenu(guides, platform);
+        }
+        // Unrecognized how-to questions with a parsed setting/app action
+        // should never silently execute that action.
+        if (browse ||
+            parsed is AccessCommand ||
+            parsed is OpenAppCommand ||
+            parsed is OpenNamedAppCommand ||
+            parsed is FlashlightCommand ||
+            guess is AccessCommand ||
+            guess is OpenAppCommand ||
+            guess is OpenNamedAppCommand ||
+            guess is FlashlightCommand) {
+          return _guideUnavailable(kb, platform);
+        }
+      }
       final guessIntent = LearnedIntent.values
           .where((i) => i.command == guess)
           .firstOrNull;
@@ -280,6 +340,89 @@ class AssistantController extends ChangeNotifier {
       }
       return _run(parsed);
     }, fresh: true);
+  }
+
+  AssistantOutcome _guideMenu(
+    List<PhoneGuide> guides,
+    GuidePlatform platform,
+  ) => AssistantOutcome(
+    tone: OutcomeTone.info,
+    intentPrompt: true,
+    intentBack: outcome,
+    icon: Icons.menu_book_rounded,
+    title: '你想學啥物？',
+    heard: _heard,
+    guideSpeech: 'Lí beh o̍h siáⁿ-mi̍h? Chhiánn tiám chi̍t hāng.',
+    buttons: [
+      for (final guide in guides)
+        OutcomeButton(
+          icon: Icons.chevron_right_rounded,
+          label: guide.title,
+          spokenLabel: guide.speech,
+          onPressed: () async => _guideStep(guide, platform, 0),
+        ),
+      _cancelIntent,
+    ],
+  );
+
+  AssistantOutcome _guideUnavailable(
+    PhoneKnowledgeBase kb,
+    GuidePlatform platform,
+  ) => AssistantOutcome(
+    tone: OutcomeTone.info,
+    intentPrompt: true,
+    icon: Icons.menu_book_rounded,
+    title: '目前沒有這個操作教學',
+    heard: _heard,
+    guideSpeech: 'Chit ê mn̄g-tê góa iáu-bē hiáu, chhiánn koh kóng chi̍t pái.',
+    buttons: [
+      if (kb.guides.any((g) => g.forPlatform(platform).isNotEmpty))
+        OutcomeButton(
+          icon: Icons.menu_book_rounded,
+          label: '查看其他教學',
+          onPressed: () async => _guideMenu(
+            kb.guides.where((g) => g.forPlatform(platform).isNotEmpty).toList(),
+            platform,
+          ),
+        ),
+      _cancelIntent,
+    ],
+  );
+
+  AssistantOutcome _guideStep(
+    PhoneGuide guide,
+    GuidePlatform platform,
+    int index,
+  ) {
+    final steps = guide.forPlatform(platform);
+    final step = steps[index];
+    final last = index == steps.length - 1;
+    return AssistantOutcome(
+      tone: OutcomeTone.info,
+      intentPrompt: true,
+      intentBack: outcome,
+      icon: Icons.menu_book_rounded,
+      title: guide.title,
+      guideProgress: '第 ${index + 1} / ${steps.length} 步',
+      detail: step.text,
+      guideSpeech: step.speech,
+      guideCues: step.cues,
+      buttons: [
+        if (!last)
+          OutcomeButton(
+            icon: Icons.arrow_forward_rounded,
+            label: '下一步',
+            onPressed: () async => _guideStep(guide, platform, index + 1),
+          )
+        else
+          OutcomeButton(
+            icon: Icons.check_rounded,
+            label: '完成',
+            onPressed: () async => _info(Icons.check_rounded, '教學完成'),
+          ),
+        _cancelIntent,
+      ],
+    );
   }
 
   AssistantOutcome _intentChoices(
@@ -739,10 +882,32 @@ class AssistantController extends ChangeNotifier {
             }.contains(command.app) ||
         command is SendMessageCommand && command.viaLine;
     if (needsNetwork && await actions.isOffline()) {
-      return _problem(
-        Icons.wifi_off_rounded,
-        '手機目前沒有網路連線',
-        detail: '請連上 Wi-Fi 或開啟行動數據後再試一次',
+      return AssistantOutcome(
+        tone: OutcomeTone.problem,
+        icon: Icons.wifi_off_rounded,
+        title: '手機目前沒有網路連線',
+        detail: '可能是飛航模式或上網功能關掉了，先檢查看看。',
+        heard: _heard,
+        buttons: [
+          OutcomeButton(
+            icon: Icons.wifi_find_rounded,
+            label: '檢查網路',
+            onPressed: () async {
+              final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
+              final platform = guidePlatform ?? GuidePlatform.current;
+              final guide = kb.guides
+                  .where(
+                    (g) =>
+                        g.id == 'message_troubleshoot' &&
+                        g.forPlatform(platform).isNotEmpty,
+                  )
+                  .firstOrNull;
+              return guide == null
+                  ? _guideUnavailable(kb, platform)
+                  : _guideStep(guide, platform, 0);
+            },
+          ),
+        ],
       );
     }
     switch (command) {
