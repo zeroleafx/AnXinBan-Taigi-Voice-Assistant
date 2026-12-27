@@ -295,7 +295,10 @@ class AssistantController extends ChangeNotifier {
         '手機教學',
       }.contains(PhoneKnowledgeBase.normalize(heard));
       final explicitQuestion = PhoneKnowledgeBase.isQuestion(heard);
-      final protectedAction = protected(parsed) || protected(guess);
+      final protectedAction =
+          (protected(parsed) || protected(guess)) &&
+          !((parsed is CallContactCommand || guess is CallContactCommand) &&
+              PhoneKnowledgeBase.asksHowToCallOnLine(heard));
       final gate = neuralGuideGate(heard);
       final unresolved = parsed is UnknownCommand && guess == null;
       final guessIntent = LearnedIntent.values

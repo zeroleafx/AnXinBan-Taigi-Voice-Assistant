@@ -21,7 +21,7 @@ void main() {
   });
 
   test('bundled guides have unique ids and both mobile platforms', () {
-    expect(kb.guides, hasLength(24));
+    expect(kb.guides, hasLength(29));
     for (final guide in kb.guides) {
       expect(guide.sources, isNotEmpty);
       for (final platform in [GuidePlatform.ios, GuidePlatform.android]) {
@@ -51,7 +51,8 @@ void main() {
           kb.search('wifi連不上怎麼辦', platform).single.id,
           'wifi_troubleshoot',
         );
-        expect(kb.search('手機沒聲音怎麼辦', platform).single.id, 'volume');
+        expect(kb.search('手機沒聲音怎麼辦', platform).single.id, 'no_sound');
+        expect(kb.search('音量怎麼調', platform).single.id, 'volume');
         expect(kb.search('LINE怎麼傳相片', platform).single.id, 'line_photo');
       }
       final wifi = kb.guides.firstWhere((g) => g.id == 'wifi_connect');
@@ -96,6 +97,57 @@ void main() {
         expect(kb.search(input, platform), isEmpty, reason: input);
       }
     }
+  });
+
+  test('settings, LINE calls, voice messages, no sound and full storage', () {
+    for (final platform in [GuidePlatform.ios, GuidePlatform.android]) {
+      for (final entry in {
+        '設定在哪': 'open_settings',
+        '我找不到設定那個圖': 'open_settings',
+        'LINE要怎麼打電話給女兒': 'line_call',
+        '我想跟阿孫視訊，毋知影按怎用': 'line_call',
+        '怎麼錄音傳給兒子': 'line_voice_message',
+        '怎麼把聲音傳給阿明': 'line_voice_message',
+        '怎麼關掉靜音': 'no_sound',
+        '手機空間不夠': 'storage_full',
+        '手機說儲存空間不足': 'storage_full',
+        // The new topics do not take over what others already answer.
+        '藍牙設定在哪': 'bluetooth',
+        '字體的設定在哪': 'text_size',
+        '鈴聲怎麼調大聲': 'volume',
+        'LINE怎麼傳照片': 'line_photo',
+        'LINE傳不出去怎麼辦': 'message_troubleshoot',
+      }.entries) {
+        expect(kb.search(entry.key, platform).map((g) => g.id), [
+          entry.value,
+        ], reason: entry.key);
+      }
+      for (final input in ['提醒我清冰箱', '手機電池容量不足', '冰箱空間不夠']) {
+        expect(kb.search(input, platform), isEmpty, reason: input);
+      }
+    }
+  });
+
+  test('asking how to call on LINE is not a call; a call still is', () async {
+    final phone = FakePhone();
+    final assistant = AssistantController(
+      phone,
+      phoneKnowledge: kb,
+      guidePlatform: GuidePlatform.ios,
+    );
+    addTearDown(assistant.dispose);
+    await assistant.handle('LINE要怎麼打電話給女兒');
+    expect(assistant.outcome!.title, '用 LINE 語音、視訊通話');
+    for (final input in ['用LINE打電話給阿明', '打電話給賴小姐', '怎麼打電話給賴小姐']) {
+      expect(
+        PhoneKnowledgeBase.asksHowToCallOnLine(input),
+        isFalse,
+        reason: input,
+      );
+      await assistant.handle(input);
+      expect(assistant.outcome!.title, isNot('用 LINE 語音、視訊通話'), reason: input);
+    }
+    expect(phone.dialed, isEmpty);
   });
 
   test('implicit photo question opens a guide, not an app', () async {

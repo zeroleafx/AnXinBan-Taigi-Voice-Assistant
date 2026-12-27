@@ -670,5 +670,201 @@
     "category": "unrelated",
     "text": "我家裡的網路連接好了",
     "expected": null
+  },
+  {
+    "id": "q097",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "家裡的人叫我開設定，我找不到",
+    "expected": "open_settings"
+  },
+  {
+    "id": "q098",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "我想用LINE看著孫子講話要怎麼按",
+    "expected": "line_call"
+  },
+  {
+    "id": "q099",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "我不會打字，可以用講的傳LINE嗎",
+    "expected": "line_voice_message"
+  },
+  {
+    "id": "q100",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "人家打來手機都沒有響",
+    "expected": "no_sound"
+  },
+  {
+    "id": "q101",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "手機說空間快要滿了",
+    "expected": "storage_full"
+  },
+  {
+    "id": "q102",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "我揣無彼个齒輪的圖",
+    "expected": "open_settings"
+  },
+  {
+    "id": "q103",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "賴的電話是按佗一个",
+    "expected": "line_call"
+  },
+  {
+    "id": "q104",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "欲按怎錄一段話傳予囝仔",
+    "expected": "line_voice_message"
+  },
+  {
+    "id": "q105",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "電話來攏無聲按怎辦",
+    "expected": "no_sound"
+  },
+  {
+    "id": "q106",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "手機袂當閣翕相，講空間無夠",
+    "expected": "storage_full"
+  },
+  {
+    "id": "q107",
+    "split": "test",
+    "category": "new_guides",
+    "text": "手機裡面調東西的地方在哪",
+    "expected": "open_settings"
+  },
+  {
+    "id": "q108",
+    "split": "test",
+    "category": "new_guides",
+    "text": "不知道怎麼跟女兒開視訊",
+    "expected": "line_call"
+  },
+  {
+    "id": "q109",
+    "split": "test",
+    "category": "new_guides",
+    "text": "LINE的麥克風要怎麼按",
+    "expected": "line_voice_message"
+  },
+  {
+    "id": "q110",
+    "split": "test",
+    "category": "new_guides",
+    "text": "手機好像被我關成靜音了",
+    "expected": "no_sound"
+  },
+  {
+    "id": "q111",
+    "split": "test",
+    "category": "new_guides",
+    "text": "要怎麼把手機清乾淨一點才有空間",
+    "expected": "storage_full"
+  },
+  {
+    "id": "q112",
+    "split": "test",
+    "category": "new_guides",
+    "text": "要怎麼進到手機設定裡面",
+    "expected": "open_settings"
+  },
+  {
+    "id": "q113",
+    "split": "test",
+    "category": "new_guides",
+    "text": "LINE要怎樣才能講電話",
+    "expected": "line_call"
+  },
+  {
+    "id": "q114",
+    "split": "test",
+    "category": "new_guides",
+    "text": "想用聲音留言給朋友要怎麼弄",
+    "expected": "line_voice_message"
+  },
+  {
+    "id": "q115",
+    "split": "test",
+    "category": "new_guides",
+    "text": "怎麼手機只會震動不會叫",
+    "expected": "no_sound"
+  },
+  {
+    "id": "q116",
+    "split": "test",
+    "category": "new_guides",
+    "text": "下載不了東西，說容量不夠",
+    "expected": "storage_full"
+  },
+  {
+    "id": "q117",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "衣櫃的空間不夠放",
+    "expected": null
+  },
+  {
+    "id": "q118",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "樓下的門鈴壞掉了",
+    "expected": null
+  },
+  {
+    "id": "q119",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "收音機都沒有聲音",
+    "expected": null
+  },
+  {
+    "id": "q120",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "我昨天去錄音室唱歌",
+    "expected": null
+  },
+  {
+    "id": "q121",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "行李箱塞不下了",
+    "expected": null
+  },
+  {
+    "id": "q122",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "電視要怎麼設定頻道",
+    "expected": null
+  },
+  {
+    "id": "q123",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "我孫子講話很好笑",
+    "expected": null
+  },
+  {
+    "id": "q124",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "我想換一支新手機",
+    "expected": null
   }
 ]

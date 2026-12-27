@@ -265,3 +265,29 @@ threshold-selection details and case outputs to
 This is the same previously inspected 72-case regression set, not an
 independent test, not elderly speech recordings and not a full application
 benchmark. Candidate pruning does not improve the underlying BGE recall.
+
+
+## Five more guides
+
+Finding Settings, LINE voice/video calls, LINE voice messages, no sound / not
+ringing, and full storage were added (24 to 29 guides, 146 to 195 prototypes),
+with 20 labelled and 8 unrelated development sentences. "手機沒聲音怎麼辦" now
+opens the no-sound checklist instead of the volume guide. Calibration was refitted;
+the decision policy is unchanged (0.20 / 0.50 / 0.15).
+
+The app's whole routing on a desktop, with stored query vectors, before and after
+(right guide shown, plus reachable through 看看相關教學):
+
+| Sentences | Before | After |
+| --- | ---: | ---: |
+| Development, earlier guides (72) | 54 + 6 | 54 + 6 |
+| v2 regression, earlier guides (48) | 37 + 6 | 37 + 5 |
+| v2 regression, unrelated: a guide is shown (24) | 2 | 3 |
+| Development, new guides (20) | - | 16 + 1 |
+
+The wording of the new guides was adjusted after looking at these results, so
+they are not an independent accuracy figure. Sentences about other appliances
+("冰箱空間不夠怎麼辦", "電視沒聲音怎麼辦") can still list a phone guide; it needs a
+tap and nothing opens by itself. The steps follow the linked official pages and
+have not been walked through on a real iPhone or Android phone, and the Taiwanese
+has not been checked by a native speaker.

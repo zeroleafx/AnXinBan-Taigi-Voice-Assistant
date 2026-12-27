@@ -1006,7 +1006,7 @@ final _howToGet = RegExp(
 );
 final _onThePhone = RegExp(
   r'(?:按|撳|開關|按鈕|按鍵|鍵|圖案|設定|音量|亮度|字體|手電筒|藍牙|飛航模式|截圖|'
-  r'相簿|相片|照片|檔案|app|line|wifi)$',
+  r'相簿|相片|照片|檔案|空間|麥克風|視訊|app|line|wifi)$',
 );
 const _placeLead = ['去', '到', '我要', '我想', '請問', '請', '幫我'];
 const _notPlaces = [

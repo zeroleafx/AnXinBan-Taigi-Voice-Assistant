@@ -35,6 +35,12 @@ IconData guideSymbolIcon(GuideSymbol symbol) => switch (symbol) {
   GuideSymbol.touch => Icons.touch_app_rounded,
   GuideSymbol.screen => Icons.smartphone_rounded,
   GuideSymbol.person => Icons.person_outline_rounded,
+  GuideSymbol.call => Icons.call_outlined,
+  GuideSymbol.videoCall => Icons.videocam_outlined,
+  GuideSymbol.mic => Icons.mic_none_rounded,
+  GuideSymbol.bell => Icons.notifications_none_rounded,
+  GuideSymbol.doNotDisturb => Icons.nightlight_round,
+  GuideSymbol.storage => Icons.storage_rounded,
 };
 
 /// What the voice calls each picture, in POJ and as the tutorials say it.
@@ -63,6 +69,12 @@ const practiceNames = {
   GuideSymbol.camera: 'siòng-ki',
   GuideSymbol.store: 'thêng-sek tiàm',
   GuideSymbol.person: 'tiùⁿ-hō',
+  GuideSymbol.call: 'tiān-ōe',
+  GuideSymbol.videoCall: 'sī-sìn',
+  GuideSymbol.mic: 'mài-khek-hong',
+  GuideSymbol.bell: 'lêng-siaⁿ',
+  GuideSymbol.doNotDisturb: 'mài kiáu-jiáu ê bô͘-sek',
+  GuideSymbol.storage: 'khong-kan',
 };
 
 /// The instruction for [cue], in POJ.
@@ -208,6 +220,12 @@ class _GuidePracticeState extends State<GuidePractice> {
     GuideSymbol.camera: '相機',
     GuideSymbol.store: 'App 商店',
     GuideSymbol.person: '帳號',
+    GuideSymbol.call: '電話',
+    GuideSymbol.videoCall: '視訊',
+    GuideSymbol.mic: '麥克風',
+    GuideSymbol.bell: '鈴聲',
+    GuideSymbol.doNotDisturb: '勿擾',
+    GuideSymbol.storage: '儲存空間',
   };
 
   List<GuideSymbol> _options(GuideSymbol target) {

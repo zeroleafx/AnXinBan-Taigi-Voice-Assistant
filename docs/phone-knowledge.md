@@ -7,12 +7,14 @@ JSON with a unique id, displayed title, Taiwanese POJ pronunciation, normalized
 topic keywords, example questions, platform-specific steps (or common steps),
 and source URLs. Rebuild the app to publish changes.
 
-The current 24 topics cover Wi-Fi connection and troubleshooting, Bluetooth,
+The current 29 topics cover Wi-Fi connection and troubleshooting, Bluetooth,
 volume, brightness, text size, LINE photo sending, flashlight, accidental
 airplane mode, mobile data, message/network recovery, home screen, app switching,
 finding and installing apps, downloaded files, local photos, received LINE
 photos, QR codes, copying and pasting, app permissions, phone accounts,
-verification-code safety, and screenshots. Each step has local reference symbols
+verification-code safety, screenshots, finding Settings, LINE voice/video
+calls, LINE voice messages, a phone that makes no sound or does not ring, and
+full storage. Each step has local reference symbols
 and plain-language button labels; switch examples are illustrative, not live device
 state. Optional interactive exercises let the user identify buttons, simulate
 switches, and practice a slider without changing actual settings. The offline
@@ -36,7 +38,7 @@ approved questions, with scam handling still taking priority.
 
 ## Hybrid semantic retrieval
 
-The JSON contains a shared dictionary of 42 domain concepts (`concepts`);
+The JSON contains a shared dictionary of 51 domain concepts (`concepts`);
 each guide declares alternative concept sets (`semantic`). Mandarin and
 Taiwanese variants map to the same conceptual dimension. Longer aliases
 suppress nested aliases. The in-memory index uses inverse guide frequency
@@ -51,7 +53,7 @@ The answer is a retrieved, authored tutorial, not LLM-generated text. This
 is a local retrieval layer for possible future RAG, not an unrestricted
 generative RAG system. New concepts and profiles can be added in the same JSON.
 The library is read-only and the index is built in memory; nothing accumulates
-with usage. The current JSON is 89,810 bytes (previously 40,678), about 13,467
+with usage. The current JSON is 118,798 bytes, about 18,670
 bytes gzip-compressed; this is not a measurement of final APK/IPA size.
 The sparse baseline itself needs no extra model or vector database. See the experimental BGE extension below.
 
@@ -177,7 +179,7 @@ can explicitly preserve a particular deployed decision policy. The build-time
 regeneration is one explicit command, not an automatic model download or
 rerun on the phone. No usage-dependent accumulation occurs.
 
-Current index: 24 guides, 146 prototypes, 149,504 vector bytes (146 KiB).
+Current index: 29 guides, 195 prototypes, 199,680 vector bytes (195 KiB).
 The current calibrator was fitted on synthetic/development questions; the
 desktop benchmark is not evidence of real older-adult or mobile-device accuracy.
 
