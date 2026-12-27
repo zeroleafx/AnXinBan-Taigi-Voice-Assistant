@@ -20,9 +20,22 @@ void logGuideRetrieval(String message) {
 /// Guide ids for a sentence. [shown] are likely enough to offer at once.
 /// [related] are the closest ones whatever the confidence, best first, for
 /// someone who asks to see them.
-typedef GuideMatches = ({List<String> shown, List<String> related});
+typedef GuideMatches = ({
+  List<String> shown,
+  List<String> related,
+  bool outOfScope,
+});
 
-const noGuideMatches = (shown: <String>[], related: <String>[]);
+const noGuideMatches = (
+  shown: <String>[],
+  related: <String>[],
+  outOfScope: false,
+);
+const outsideGuideScope = (
+  shown: <String>[],
+  related: <String>[],
+  outOfScope: true,
+);
 
 abstract class NeuralGuideRetriever {
   Future<GuideMatches> search(String transcript, Map<String, int> sparse);
@@ -57,7 +70,7 @@ class BgeGuideRetriever implements NeuralGuideRetriever {
     final kb = await rootBundle.load('assets/phone_knowledge/guides.json');
     final vectors = await rootBundle.load('assets/bge/prototypes.f16');
     final vocab = await rootBundle.load('assets/bge/vocab.txt');
-    if (data['version'] != 3 ||
+    if (data['version'] != 4 ||
         data['model'] != 'BAAI/bge-small-zh-v1.5' ||
         data['model_revision'] != '7999e1d3359715c523056ef9478215996d62a620' ||
         sha256.convert(Uint8List.sublistView(kb)).toString() !=
@@ -92,6 +105,10 @@ class BgeGuideRetriever implements NeuralGuideRetriever {
         logGuideRetrieval('BGE rejected: invalid embedding');
         return noGuideMatches;
       }
+      if (decision.outOfScope) {
+        logGuideRetrieval('BGE outside tutorial scope');
+        return outsideGuideScope;
+      }
       final result = decision.shown;
       if (kDebugMode) {
         final top = decision.ranked
@@ -110,7 +127,11 @@ class BgeGuideRetriever implements NeuralGuideRetriever {
       logGuideRetrieval(
         'BGE result=${result.join(",")} elapsed_ms=${timer.elapsedMilliseconds}',
       );
-      return (shown: result, related: [for (final r in decision.ranked) r.id]);
+      return (
+        shown: result,
+        outOfScope: false,
+        related: [for (final r in decision.ranked) r.id],
+      );
     } catch (error) {
       // No transcript or user-specific information in logs.
       final code = error is PlatformException ? error.code : error.runtimeType;

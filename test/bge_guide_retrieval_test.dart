@@ -15,6 +15,7 @@ import 'support/fake_phone.dart';
 
 class _FakeNeural implements NeuralGuideRetriever {
   int calls = 0;
+  bool outOfScope = false;
   List<String> results = ['wifi_connect'];
   List<String> related = [];
 
@@ -24,11 +25,37 @@ class _FakeNeural implements NeuralGuideRetriever {
     Map<String, int> sparse,
   ) async {
     calls++;
-    return (shown: results, related: related);
+    return (shown: results, related: related, outOfScope: outOfScope);
   }
 }
 
 void main() {
+  test('outside-domain requests cannot surface guides via local or related results', () async {
+    final kb = PhoneKnowledgeBase.parse(
+      File('assets/phone_knowledge/guides.json').readAsStringSync(),
+    );
+    final neural = _FakeNeural()..outOfScope = true;
+    final assistant = AssistantController(
+      FakePhone(),
+      phoneKnowledge: kb,
+      guidePlatform: GuidePlatform.ios,
+      neuralGuides: neural,
+    );
+    addTearDown(assistant.dispose);
+    for (final query in ['電視沒聲音怎麼辦', '冰箱空間不夠怎麼辦']) {
+      await assistant.handle(query);
+      expect(assistant.outcome!.title, '目前沒有這個操作教學');
+    }
+    expect(neural.calls, 0);
+    await assistant.handle('手機要怎麼使用指紋功能');
+    expect(neural.calls, 1);
+    expect(assistant.outcome!.title, '目前沒有這個操作教學');
+    expect(
+      assistant.outcome!.buttons.map((b) => b.label),
+      isNot(contains('看看相關教學')),
+    );
+  });
+
   test('tokenizer matches upstream benchmark fixtures', () {
     final tokenizer = BgeTokenizer(
       File('assets/bge/vocab.txt').readAsStringSync(),
@@ -83,6 +110,11 @@ void main() {
           .toList();
       final sparse = Map<String, int>.from(fixture['sparse'] as Map);
       final decision = policy.evaluate(embedding, sparse)!;
+      expect(decision.outOfScope, fixture['ood']);
+      expect(
+        decision.nearestNegative,
+        closeTo(fixture['ood_similarity'], 1e-5),
+      );
       expect(decision.shown, fixture['shown'], reason: fixture['id']);
       expect(decision.confidence, closeTo(fixture['confidence'], 1e-5));
       final expected = fixture['candidate_confidences'] as Map;

@@ -11,6 +11,7 @@ import 'call_feedback.dart';
 import 'intent_learning.dart';
 import 'phone_knowledge.dart';
 import 'guide_network.dart';
+import 'guide_scope.dart';
 
 import 'package:flutter/material.dart';
 
@@ -350,6 +351,18 @@ class AssistantController extends ChangeNotifier {
       if (guideRoute) {
         final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
         final platform = guidePlatform ?? GuidePlatform.current;
+        // Before unique local matches can bypass neural retrieval. Safety,
+        // explicit commands and exact learned actions retain priority above.
+        if (!browse) {
+          switch (GuideScope.classify(heard)) {
+            case GuideScope.resolved:
+              return _info(Icons.check_rounded, '好的');
+            case GuideScope.otherDevice:
+              return _guideUnavailable(kb, platform);
+            case GuideScope.eligible:
+              break;
+          }
+        }
         final guides = browse
             ? kb.guides
                   .where((g) => g.forPlatform(platform).isNotEmpty)
@@ -398,6 +411,7 @@ class AssistantController extends ChangeNotifier {
             heard,
             kb.semanticScores(heard),
           );
+          if (matches.outOfScope) return _guideUnavailable(kb, platform);
           List<PhoneGuide> usable(List<String> ids) => [
             for (final id in ids.toSet())
               if (id != 'verification_safety')

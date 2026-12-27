@@ -5,6 +5,7 @@ standard library and can run in CI. Building also needs Dart, NumPy,
 sentence-transformers and scikit-learn; all calibration uses development data.
 """
 import argparse
+import guide_ood
 import hashlib
 import json
 import math
@@ -25,7 +26,7 @@ REVISION = "7999e1d3359715c523056ef9478215996d62a620"
 PREFIX = "为这个句子生成表示以用于检索相关文章："
 DIMENSIONS = 512
 MAX_PROTOTYPES = 10
-VERSION = 3
+VERSION = 4
 POOLING = "max_top2_blend"
 MAX_WEIGHT = .8
 
@@ -104,6 +105,7 @@ def check():
             raise ValueError(f"Index mismatch: {key}; rebuild the BGE index")
     if len(binary) != count * DIMENSIONS * 2:
         raise ValueError("Prototype byte count mismatch")
+    guide_ood.validate(metadata["ood"], read(DEV))
     policy = metadata["policy"]
     classifier = policy["classifier"]
     for field in ("mean", "scale", "weights"):
@@ -188,6 +190,7 @@ def build(args):
         + [r for r in regression if r["expected"] is None][:3]
     )}
     parity_vectors = {}
+    queries = {}
 
     def encode(rows):
         result = []
@@ -195,6 +198,7 @@ def build(args):
             start = time.perf_counter_ns()
             vector = encoder.encode([PREFIX + r["text"]], normalize_embeddings=True,
                                     show_progress_bar=False)[0]
+            queries[r["id"]] = vector
             if r["id"] in parity_ids:
                 parity_vectors[r["id"]] = vector.tolist()
             scores = stored @ vector
@@ -222,7 +226,15 @@ def build(args):
         dev_rows, regression_rows, ids, alpha, legacy_policy=policy, legacy_outputs=outputs)
     _, uniform_fit = fit_candidates(dev_rows, regression_rows, ids, alpha, mined=False)
     policy["candidate"] = deployed_fit["policy"]
+    ood, bank = guide_ood.build(dev_rows, queries)
+    gated = [guide_ood.score(r, queries[r["id"]], ood, bank) for r in deployed_outputs]
+    # Include an actual veto in Python/Dart numerical parity checks.
+    for r in gated:
+        if r["ood"]:
+            parity_vectors[r["id"]] = queries[r["id"]].tolist()
+            break
     metadata = {
+        "ood": ood,
         "version": VERSION, "model": MODEL, "model_revision": REVISION,
         "dimensions": DIMENSIONS, "encoding": "float16-le",
         "pooling": POOLING, "max_weight": MAX_WEIGHT,
@@ -243,6 +255,19 @@ def build(args):
     }
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "multi_prototype_results.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")
+    def metrics(rows):
+        summary = summarize_fresh(rows, ids)
+        return {**{k: v for k, v in summary.items() if not k.endswith("_us")},
+                **quality(rows, [r["shown"] for r in rows])}
+
+    comparison = {"baseline": metrics(deployed_outputs), "semantic_ood": metrics(gated),
+                  "negative_count": len(bank), "margin": ood["margin"],
+                  "cases": [{"text": r["text"], "expected": r["expected"],
+                             "vector": queries[r["id"]].tolist(), "sparse": r["sparse_scores"],
+                             "before": original["shown"], "after": r["shown"], "ood": r["ood"]}
+                            for r, original in zip(gated, deployed_outputs)]}
+    (OUT / "ood_results.json").write_text(json.dumps(comparison, ensure_ascii=False))
+    print("OOD", {k: v for k, v in comparison.items() if k != "cases"})
     candidate_report = {
         "development_count": len(development), "regression_count": len(regression),
         "legacy": {**report["summary"], **quality(regression_rows, [r["shown"] for r in outputs])},
@@ -268,8 +293,9 @@ def build(args):
             "sparse": r["sparse_scores"], "dense": dict(zip(ids, r["dense"])),
             "confidence": r["confidence"], "shown": r["shown"],
             "candidate_confidences": r["candidate_confidences"],
+            "ood": r["ood"], "ood_similarity": r["ood_similarity"],
         }
-        for r in deployed_outputs if r["id"] in parity_vectors
+        for r in gated if r["id"] in parity_vectors
     ]
     (ROOT / "test/support/bge_prototype_parity.json").write_text(
         json.dumps(parity, ensure_ascii=False, separators=(",", ":")) + "\n"
@@ -299,7 +325,7 @@ def main():
         index = ASSETS / "index.json"
         if index.exists():
             previous = read(index)
-            if previous.get("version") in (2, VERSION) and previous.get("model_revision") == REVISION:
+            if previous.get("version") in (2, 3, VERSION) and previous.get("model_revision") == REVISION:
                 policy = previous["policy"]
                 args.fixed_policy = [policy["alpha"], policy["probability_threshold"], policy["margin"]]
                 print("Retaining deployed decision policy:", args.fixed_policy)

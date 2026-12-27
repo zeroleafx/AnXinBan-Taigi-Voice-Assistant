@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -6,6 +7,9 @@ import 'dart:typed_data';
 class BgeRankingPolicy {
   BgeRankingPolicy._(
     this.prototypes,
+    this._negatives,
+    this._minSimilarity,
+    this._oodMargin,
     this.maxWeight,
     this.alpha,
     this.threshold,
@@ -21,6 +25,8 @@ class BgeRankingPolicy {
     this.firstIntercept,
   );
 
+  final List<Float32List> _negatives;
+  final double _minSimilarity, _oodMargin;
   static const dimensions = 512;
   static const maxPrototypes = 10;
   final Map<String, List<Float32List>> prototypes;
@@ -44,7 +50,7 @@ class BgeRankingPolicy {
   }
 
   factory BgeRankingPolicy.parse(Map<String, dynamic> data, ByteData bytes) {
-    if (data['version'] != 3 ||
+    if (data['version'] != 4 ||
         data['dimensions'] != dimensions ||
         data['encoding'] != 'float16-le' ||
         data['pooling'] != 'max_top2_blend' ||
@@ -110,8 +116,33 @@ class BgeRankingPolicy {
         candidate['mode'] != 'preserve_calibrated_first') {
       throw const FormatException('Unsupported candidate policy');
     }
+    final ood = data['ood'] as Map;
+    final raw = Int8List.sublistView(base64Decode(ood['vectors_i8'] as String));
+    final floor = (ood['min_similarity'] as num).toDouble();
+    final margin = (ood['margin'] as num).toDouble();
+    if (ood['version'] != 1 ||
+        raw.isEmpty ||
+        raw.length % dimensions != 0 ||
+        !floor.isFinite ||
+        floor < 0 ||
+        floor > 1 ||
+        !margin.isFinite ||
+        margin < 0 ||
+        margin > 2) {
+      throw const FormatException('Invalid BGE scope policy');
+    }
+    final negatives = <Float32List>[];
+    for (var start = 0; start < raw.length; start += dimensions) {
+      final row = Int8List.sublistView(raw, start, start + dimensions);
+      final norm = sqrt(row.fold<int>(0, (sum, x) => sum + x * x));
+      if (norm == 0) throw const FormatException('Empty OOD prototype');
+      negatives.add(Float32List.fromList([for (final x in row) x / norm]));
+    }
     final result = BgeRankingPolicy._(
       prototypes,
+      negatives,
+      floor,
+      margin,
       (data['max_weight'] as num).toDouble(),
       (policy['alpha'] as num).toDouble(),
       (policy['probability_threshold'] as num).toDouble(),
@@ -256,7 +287,18 @@ class BgeRankingPolicy {
         final cmp = probabilities[b]!.compareTo(probabilities[a]!);
         return cmp != 0 ? cmp : positions[a]!.compareTo(positions[b]!);
       });
-    final shown = confidence >= threshold
+    var nearestNegative = -double.infinity;
+    for (final negative in _negatives) {
+      var dot = 0.0;
+      for (var i = 0; i < dimensions; i++) {
+        dot += query[i] * negative[i];
+      }
+      nearestNegative = max(nearestNegative, dot);
+    }
+    final outOfScope =
+        nearestNegative >= _minSimilarity &&
+        nearestNegative - denseOrder.first >= _oodMargin;
+    final shown = !outOfScope && confidence >= threshold
         ? [
             first.id,
             ...calibrated
@@ -264,7 +306,14 @@ class BgeRankingPolicy {
                 .take(2),
           ]
         : <String>[];
-    return BgeDecision(ranked, confidence, shown, probabilities);
+    return BgeDecision(
+      ranked,
+      confidence,
+      shown,
+      probabilities,
+      outOfScope,
+      nearestNegative,
+    );
   }
 }
 
@@ -280,7 +329,11 @@ class BgeDecision {
     this.confidence,
     this.shown,
     this.candidateConfidences,
+    this.outOfScope,
+    this.nearestNegative,
   );
+  final bool outOfScope;
+  final double nearestNegative;
   final List<BgeGuideScore> ranked;
   final double confidence;
   final List<String> shown;

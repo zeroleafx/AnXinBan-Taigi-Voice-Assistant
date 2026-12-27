@@ -291,3 +291,37 @@ they are not an independent accuracy figure. Sentences about other appliances
 tap and nothing opens by itself. The steps follow the linked official pages and
 have not been walked through on a real iPhone or Android phone, and the Taiwanese
 has not been checked by a native speaker.
+
+## Tutorial OOD detection (29 guides, index schema 4)
+
+Rebuild with the cached encoder, then replay the same 72 queries in Dart:
+
+```sh
+python tool/phone_retrieval/export_mobile_bge.py
+dart tool/phone_retrieval/check_mobile_bge.dart
+dart tool/phone_retrieval/benchmark_ood.dart
+```
+
+The exporter encodes 21 development examples labelled out_of_scope or
+unrelated as per-row int8 prototypes (10,752 bytes before base64). It excludes
+commands and safety examples. The Dart ranker reuses the existing query vector.
+A veto requires cosine >= 0.70 and a lead over the best pooled guide score of
+at least max(0.02, largest qualifying in-domain development gap + 0.001).
+The current margin is 0.13681. The veto also hides related suggestions.
+A separate text check before local guide lookup catches explicit other-device
+subjects and resolved connectivity statements. Explicit phone contexts can
+override the device check. Unique local hits bypass the neural step.
+
+| Retrieval replay | Top-1 / 48 | Top-3 / 48 | Known rejected / 48 | Unknown rejected / 24 |
+| --- | ---: | ---: | ---: | ---: |
+| Previous hybrid | 36 | 36 | 9 | 15 |
+| Semantic veto only | 36 | 36 | 9 | 15 |
+| Semantic veto and text check | 36 | 36 | 9 | 18 |
+
+All three additional rejections came from text rules written with knowledge
+of these regression failures. Semantic vetoes applied to three already empty
+direct results. The six remaining false suggestions are command/safety inputs
+normally handled upstream. This replay does not measure full routing,
+related-menu reachability, ASR or unseen users. Validate on fresh prompts
+including mixed-device questions. See build/phone_retrieval_benchmark/ood_summary.json
+for the Dart comparison and ood_results.json for host vectors and labels.
