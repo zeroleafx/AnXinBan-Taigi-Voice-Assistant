@@ -1,10 +1,17 @@
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'accessibility_controls.dart';
+import 'bge_guide_retrieval.dart';
 import 'scam_check.dart';
 import 'alias_outbox.dart';
 import 'call_aliases.dart';
 import 'call_feedback.dart';
+import 'intent_learning.dart';
+import 'phone_knowledge.dart';
+import 'guide_network.dart';
+import 'guide_scope.dart';
 
 import 'package:flutter/material.dart';
 
@@ -73,6 +80,7 @@ class OutcomeButton {
     required this.onPressed,
     this.kind = ButtonKind.primary,
     this.aliasReply,
+    this.spokenLabel,
   });
 
   final IconData icon;
@@ -80,6 +88,7 @@ class OutcomeButton {
   final OutcomeStep onPressed;
   final ButtonKind kind;
   final AliasReply? aliasReply;
+  final String? spokenLabel;
 }
 
 class AssistantOutcome {
@@ -95,9 +104,27 @@ class AssistantOutcome {
     this.showExamples = false,
     this.aliasPrompt,
     this.callTurn,
+    this.intentPrompt = false,
+    this.intentBack,
+    this.guideSpeech,
+    this.guideProgress,
+    this.guideCues = const [],
+    this.guideNetworkAware = false,
+    this.diagnosis,
+    this.networkForMessage = false,
+    this.reportedAirplane,
   });
 
   final CallTurn? callTurn;
+  final bool intentPrompt;
+  final AssistantOutcome? intentBack;
+  final String? guideSpeech;
+  final String? guideProgress;
+  final List<GuideCue> guideCues;
+  final bool guideNetworkAware;
+  final NetworkSnapshot? diagnosis;
+  final bool networkForMessage;
+  final bool? reportedAirplane;
   bool get acceptsReply => aliasPrompt != null;
   final OutcomeTone tone;
   final IconData icon;
@@ -133,6 +160,10 @@ class AssistantController extends ChangeNotifier {
     this.aliases,
     this.editAlias,
     this.feedback,
+    this.intentLearning,
+    this.phoneKnowledge,
+    this.neuralGuides,
+    this.guidePlatform,
     this.onShareLocation,
     this.onStopSharingLocation,
     this.onFamilySos,
@@ -171,9 +202,17 @@ class AssistantController extends ChangeNotifier {
   final CallAliases? aliases;
   final Future<String?> Function(String)? editAlias;
   final CallFeedback? feedback;
+  final IntentLearning? intentLearning;
+  final PhoneKnowledgeBase? phoneKnowledge;
+  final NeuralGuideRetriever? neuralGuides;
+  final GuidePlatform? guidePlatform;
   CallAttempt? _attempt;
   final DateTime Function() _now;
   AssistantOutcome? outcome;
+  NetworkSnapshot _guideNetwork = unknownNetwork;
+  NetworkSnapshot get guideNetwork => _guideNetwork;
+  bool guideNetworkChecking = false;
+  int _networkCheckSerial = 0;
 
   /// Who is called first in an emergency.
   ContactEntry? emergencyContact;
@@ -214,7 +253,7 @@ class AssistantController extends ChangeNotifier {
 
   Future<void> handle(String transcript) {
     final heard = transcript.trim();
-    return _work(() {
+    return _work(() async {
       final now = _now();
       final expires = _scamPromptExpires;
       _scamPromptExpires = null;
@@ -225,6 +264,7 @@ class AssistantController extends ChangeNotifier {
       }
       final advice = checkScam(heard, awaitingDescription: awaitingDescription);
       if (advice != null) {
+        logGuideRetrieval('route=scam; BGE bypassed');
         _heard = null;
         if (advice == ScamAdvice.ask) {
           _scamPromptExpires = now.add(const Duration(minutes: 2));
@@ -236,10 +276,727 @@ class AssistantController extends ChangeNotifier {
       final guess = table == null
           ? null
           : guessVoiceCommand(heard, table, torchOn: torchOn);
-      return guess == null
-          ? _run(parseVoiceCommand(heard, torchOn: torchOn))
-          : _run(guess, guessed: true);
+      final parsed = parseVoiceCommand(heard, torchOn: torchOn);
+      // A how-to question must never be mistaken for an imperative command.
+      // Actual calls, messages and help/safety routes retain priority.
+      bool protected(VoiceCommand? command) =>
+          command is EmergencyCommand ||
+          command is UnwellCommand ||
+          command is LostCommand ||
+          command is DialNumberCommand ||
+          command is CallContactCommand ||
+          command is SendMessageCommand ||
+          command is WhereAmICommand ||
+          command is ShareLocationCommand ||
+          command is StopLocationSharingCommand ||
+          command is SetEmergencyContactCommand ||
+          command is ClearEmergencyContactCommand;
+      final browse = const {
+        '手機操作教學',
+        '手機教學',
+      }.contains(PhoneKnowledgeBase.normalize(heard));
+      final explicitQuestion = PhoneKnowledgeBase.isQuestion(heard);
+      final protectedAction =
+          (protected(parsed) || protected(guess)) &&
+          !((parsed is CallContactCommand || guess is CallContactCommand) &&
+              PhoneKnowledgeBase.asksHowToCallOnLine(heard));
+      final gate = neuralGuideGate(heard);
+      final unresolved = parsed is UnknownCommand && guess == null;
+      final guessIntent = LearnedIntent.values
+          .where((i) => i.command == guess)
+          .firstOrNull;
+      final adaptiveEligible =
+          parsed is UnknownCommand &&
+          (guess == null || guessIntent != null) &&
+          intentLearning != null &&
+          AdaptiveIntentModel.eligible(heard) != null;
+      List<IntentCandidate>? adaptiveCandidates;
+      Future<List<IntentCandidate>> rankAdaptive() async {
+        if (!adaptiveEligible) return [];
+        if (adaptiveCandidates != null) {
+          return learningEnabled
+              ? adaptiveCandidates!
+              : AdaptiveIntentModel().rank(heard, table);
+        }
+        final candidates = learningEnabled
+            ? await intentLearning!.rank(heard, table)
+            : AdaptiveIntentModel().rank(heard, table);
+        return adaptiveCandidates = learningEnabled
+            ? candidates
+            : AdaptiveIntentModel().rank(heard, table);
+      }
+
+      // What the person taught for exactly this sentence comes before a
+      // tutorial, so a wrong tutorial does not come back after a correction.
+      final taught =
+          !browse && ((await rankAdaptive()).firstOrNull?.exact ?? false);
+      final guideRoute =
+          !protectedAction &&
+          !taught &&
+          (browse ||
+              explicitQuestion ||
+              (unresolved && neuralGuides != null && gate == 'eligible') ||
+              (parsed is UnknownCommand &&
+                  PhoneKnowledgeBase.allowsSemanticFallback(heard)) ||
+              (parsed is VideoSearchCommand &&
+                  guess == null &&
+                  PhoneKnowledgeBase.isImplicitHelp(heard)));
+      if (!guideRoute) {
+        logGuideRetrieval(
+          'route=${protectedAction ? "protected_action" : "ordinary_command"}; '
+          'BGE bypassed',
+        );
+      }
+      OutcomeButton? relatedGuides;
+      if (guideRoute) {
+        final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
+        final platform = guidePlatform ?? GuidePlatform.current;
+        // Before unique local matches can bypass neural retrieval. Safety,
+        // explicit commands and exact learned actions retain priority above.
+        if (!browse) {
+          switch (GuideScope.classify(heard)) {
+            case GuideScope.resolved:
+              return _info(Icons.check_rounded, '好的');
+            case GuideScope.otherDevice:
+              return _guideUnavailable(kb, platform);
+            case GuideScope.eligible:
+              break;
+          }
+        }
+        final guides = browse
+            ? kb.guides
+                  .where((g) => g.forPlatform(platform).isNotEmpty)
+                  .toList()
+            : kb.search(heard, platform, sounds: table);
+        // A unique local guide stays fast. Unresolved speech can reach BGE
+        // without question words or any phone-related keyword. Known/fuzzy
+        // direct commands keep priority unless the existing guide route
+        // identifies explicit help or multiple tutorial candidates.
+        final neuralCandidate =
+            !browse &&
+            guides.length != 1 &&
+            neuralGuides != null &&
+            gate == 'eligible' &&
+            // "郵局在哪" asks the way there, not how the phone works.
+            (parsed is! NavigateCommand || guides.isNotEmpty) &&
+            (unresolved || explicitQuestion || guides.length > 1);
+        // Do not replace an existing learned/direct intent recommendation
+        // with a tutorial just because speech did not match the fixed parser.
+        final adaptiveMatch =
+            neuralCandidate &&
+            unresolved &&
+            guides.isEmpty &&
+            !explicitQuestion &&
+            (await rankAdaptive()).isNotEmpty;
+        final useBge = neuralCandidate && !adaptiveMatch;
+        logGuideRetrieval(
+          'local_candidates=${guides.map((g) => g.id).join(",")} '
+          'count=${guides.length} '
+          'BGE=${useBge
+              ? "start"
+              : browse
+              ? "browse"
+              : guides.length == 1
+              ? "unique_local_hit"
+              : neuralGuides == null
+              ? "not_configured"
+              : adaptiveMatch
+              ? "adaptive_intent_match"
+              : gate != 'eligible'
+              ? gate
+              : "resolved_command"}',
+        );
+        if (useBge) {
+          final matches = await neuralGuides!.search(
+            heard,
+            kb.semanticScores(heard),
+          );
+          if (matches.outOfScope) return _guideUnavailable(kb, platform);
+          List<PhoneGuide> usable(List<String> ids) => [
+            for (final id in ids.toSet())
+              if (id != 'verification_safety')
+                ...kb.guides.where(
+                  (g) => g.id == id && g.forPlatform(platform).isNotEmpty,
+                ),
+          ];
+          final ranked = usable(matches.shown);
+          if (ranked.isNotEmpty) {
+            // Always require a tap for neural suggestions, even one result.
+            return _guideMenu(
+              [
+                ...ranked,
+                ...guides.where((g) => !ranked.any((r) => r.id == g.id)),
+              ].take(3).toList(),
+              platform,
+              teach: adaptiveEligible ? heard : null,
+            );
+          }
+          // Not sure enough to suggest one, but the right tutorial is often
+          // among the closest: let the person ask to see them.
+          final related = usable(matches.related).take(3).toList();
+          if (related.isNotEmpty && PhoneKnowledgeBase.asksSomething(heard)) {
+            relatedGuides = OutcomeButton(
+              icon: Icons.menu_book_rounded,
+              label: '看看相關教學',
+              onPressed: () async => _guideMenu(
+                related,
+                platform,
+                teach: adaptiveEligible ? heard : null,
+              ),
+            );
+          }
+        }
+        if (guides.isNotEmpty) {
+          if (!browse && guides.length == 1) {
+            return _selectGuide(guides.single, platform);
+          }
+          return _guideMenu(
+            guides,
+            platform,
+            teach: !browse && adaptiveEligible ? heard : null,
+          );
+        }
+        // Unrecognized how-to questions with a parsed setting/app action
+        // should never silently execute that action.
+        if (browse ||
+            (explicitQuestion &&
+                (parsed is AccessCommand ||
+                    parsed is OpenAppCommand ||
+                    parsed is OpenNamedAppCommand ||
+                    parsed is FlashlightCommand ||
+                    guess is AccessCommand ||
+                    guess is OpenAppCommand ||
+                    guess is OpenNamedAppCommand ||
+                    guess is FlashlightCommand))) {
+          return _guideUnavailable(kb, platform);
+        }
+      }
+      if (adaptiveEligible) {
+        // Manual recovery is available even without learning consent.
+        final candidates = await rankAdaptive();
+        return _intentChoices(heard, [
+          ...candidates,
+          if (guessIntent != null &&
+              candidates.length < 2 &&
+              !candidates.any((c) => c.intent == guessIntent))
+            IntentCandidate(guessIntent, 0, false),
+        ], relatedGuides);
+      }
+      if (unresolved && relatedGuides != null) {
+        return _intentChoices(heard, const [], relatedGuides, teach: false);
+      }
+      if (guess != null) {
+        // Fuzzy adjustments must not silently change settings.
+        if (guess is AccessCommand && guessIntent != null) {
+          return _confirm(
+            '要${guessIntent.label}嗎？',
+            null,
+            () => _run(guess, confirmed: true),
+          );
+        }
+        return _run(guess, guessed: true);
+      }
+      return _run(parsed);
     }, fresh: true);
+  }
+
+  /// [teach] is the sentence when none of these may be what was meant, so
+  /// the person can pick an operation for it instead.
+  AssistantOutcome _guideMenu(
+    List<PhoneGuide> guides,
+    GuidePlatform platform, {
+    String? teach,
+  }) => AssistantOutcome(
+    tone: OutcomeTone.info,
+    intentPrompt: true,
+    intentBack: outcome,
+    icon: Icons.menu_book_rounded,
+    title: '你想學啥物？',
+    heard: _heard,
+    guideSpeech: 'Lí beh o̍h siáⁿ-mi̍h? Chhiánn tiám chi̍t hāng.',
+    buttons: [
+      for (final guide in guides)
+        OutcomeButton(
+          icon: Icons.chevron_right_rounded,
+          label: guide.title,
+          spokenLabel: guide.speech,
+          onPressed: () => _selectGuide(guide, platform),
+        ),
+      if (teach != null)
+        OutcomeButton(
+          icon: Icons.list_alt_rounded,
+          label: '選擇其他操作',
+          kind: ButtonKind.quiet,
+          onPressed: () async => _intentMenu(teach, const []),
+        ),
+      _cancelIntent,
+    ],
+  );
+
+  AssistantOutcome _guideUnavailable(
+    PhoneKnowledgeBase kb,
+    GuidePlatform platform,
+  ) => AssistantOutcome(
+    tone: OutcomeTone.info,
+    intentPrompt: true,
+    icon: Icons.menu_book_rounded,
+    title: '目前沒有這個操作教學',
+    heard: _heard,
+    guideSpeech: 'Chit ê mn̄g-tê góa iáu-bē hiáu, chhiánn koh kóng chi̍t pái.',
+    buttons: [
+      if (kb.guides.any((g) => g.forPlatform(platform).isNotEmpty))
+        OutcomeButton(
+          icon: Icons.menu_book_rounded,
+          label: '查看其他教學',
+          onPressed: () async => _guideMenu(
+            kb.guides.where((g) => g.forPlatform(platform).isNotEmpty).toList(),
+            platform,
+          ),
+        ),
+      _cancelIntent,
+    ],
+  );
+
+  Future<NetworkSnapshot> _readGuideNetwork() async {
+    try {
+      return await actions.networkSnapshot().timeout(
+        const Duration(seconds: 4),
+      );
+    } catch (_) {
+      return unknownNetwork;
+    }
+  }
+
+  /// A background or delayed result must not replace a newer card or action.
+  Future<void> refreshGuideNetwork({bool reconsiderManual = false}) async {
+    final shown = outcome;
+    if (_disposed || working || shown?.guideNetworkAware != true) return;
+    final serial = ++_networkCheckSerial;
+    guideNetworkChecking = true;
+    _notify();
+    final snapshot = await _readGuideNetwork();
+    if (_disposed || serial != _networkCheckSerial) return;
+    guideNetworkChecking = false;
+    if (working || !identical(outcome, shown)) {
+      _notify();
+      return;
+    }
+    _guideNetwork = snapshot;
+    if (shown!.diagnosis != null &&
+        (shown.diagnosis != snapshot ||
+            (reconsiderManual &&
+                shown.reportedAirplane != null &&
+                snapshot.airplaneMode == null))) {
+      outcome = _networkDiagnosis(
+        snapshot,
+        forMessage: shown.networkForMessage,
+        back: shown.intentBack,
+      );
+    }
+    _notify();
+  }
+
+  Future<void> recheckGuideNetwork(AssistantOutcome shown) async {
+    if (_disposed ||
+        working ||
+        !identical(outcome, shown) ||
+        !shown.guideNetworkAware) {
+      return;
+    }
+    if (shown.diagnosis != null) {
+      await refreshGuideNetwork(reconsiderManual: true);
+    } else {
+      await _work(
+        () => _startNetworkDiagnosis(forMessage: shown.networkForMessage),
+      );
+    }
+  }
+
+  Future<AssistantOutcome> _selectGuide(
+    PhoneGuide guide,
+    GuidePlatform platform,
+  ) async {
+    if (guide.id == 'message_troubleshoot' || guide.id == 'wifi_troubleshoot') {
+      return _startNetworkDiagnosis(
+        forMessage: guide.id == 'message_troubleshoot',
+      );
+    }
+    return _guideStep(guide, platform, 0);
+  }
+
+  Future<AssistantOutcome> _startNetworkDiagnosis({
+    required bool forMessage,
+  }) async {
+    final snapshot = await _readGuideNetwork();
+    _guideNetwork = snapshot;
+    return _networkDiagnosis(snapshot, forMessage: forMessage, back: outcome);
+  }
+
+  Future<AssistantOutcome> _openRecoveryGuide(
+    String id, {
+    int index = 0,
+  }) async {
+    final kb = phoneKnowledge ?? await PhoneKnowledgeBase.load();
+    final platform = guidePlatform ?? GuidePlatform.current;
+    final guide = kb.guides
+        .where((g) => g.id == id && g.forPlatform(platform).length > index)
+        .firstOrNull;
+    return guide == null
+        ? _guideUnavailable(kb, platform)
+        : _guideStep(guide, platform, index);
+  }
+
+  AssistantOutcome _networkDiagnosis(
+    NetworkSnapshot snapshot, {
+    required bool forMessage,
+    required AssistantOutcome? back,
+    bool? reportedAirplane,
+  }) {
+    final advice = networkAdvice(snapshot, reportedAirplane: reportedAirplane);
+    OutcomeButton guide(
+      String id,
+      String label,
+      IconData icon,
+      String speech, {
+      int index = 0,
+    }) => OutcomeButton(
+      icon: icon,
+      label: label,
+      spokenLabel: speech,
+      onPressed: () => _openRecoveryGuide(id, index: index),
+    );
+    final wifi = guide(
+      'wifi_connect',
+      '連家裡的 Wi-Fi',
+      Icons.wifi_rounded,
+      'Liân-siàⁿ bô-soàⁿ bāng-lō͘',
+    );
+    final mobile = guide(
+      'mobile_data',
+      '檢查門號網路',
+      Icons.signal_cellular_alt,
+      'Khòaⁿ chhiú-ki ê bāng-lō͘',
+    );
+    final airplane = guide(
+      'airplane_mode',
+      '檢查飛航模式',
+      Icons.flight_rounded,
+      'Khòaⁿ pue-hâng bô͘-sek',
+    );
+    final troubleshoot = guide(
+      'wifi_troubleshoot',
+      '檢查 Wi-Fi',
+      Icons.wifi_find_rounded,
+      'Khòaⁿ bô-soàⁿ bāng-lō͘',
+    );
+    final (detail, speech, buttons) = switch (advice) {
+      NetworkAdvice.connected => (
+        '手機已偵測到網路連線，但不代表一定能上網。可以先檢查原本的操作。',
+        'Chhiú-ki í-keng ū bāng-lō͘, m̄-koh iáu-bē chai kám ē-tàng chiūⁿ-bāng.',
+        <OutcomeButton>[
+          if (forMessage)
+            guide(
+              'message_troubleshoot',
+              '檢查 LINE 訊息',
+              Icons.chat_rounded,
+              'Khòaⁿ Lài ê sìn-sit',
+              index: 6,
+            ),
+          OutcomeButton(
+            icon: Icons.check_rounded,
+            label: '回去再試一次',
+            spokenLabel: 'Tńg khì koh chhì chi̍t pái',
+            onPressed: () async => AssistantOutcome(
+              tone: OutcomeTone.info,
+              icon: Icons.wifi_rounded,
+              title: '請再試一次原本的操作',
+              detail: '尚未確認是否能上網，不會自動傳送訊息。',
+              guideSpeech: 'Tńg khì koh chhì chi̍t pái.',
+            ),
+          ),
+          troubleshoot,
+        ],
+      ),
+      NetworkAdvice.airplane => (
+        snapshot.airplaneMode == true
+            ? '偵測到飛航模式已開啟。如果是不小心打開的，可以學習怎麼關掉。'
+            : '你看到小飛機了。如果是不小心打開的，可以學習怎麼關掉。',
+        'Nā sī bô sè-jī phah-khui pue-hâng bô͘-sek, góa kā lí kà.',
+        <OutcomeButton>[airplane, wifi],
+      ),
+      NetworkAdvice.askAirplane => (
+        '看看手機畫面最上面，有沒有小飛機的圖案？',
+        'Khòaⁿ chhiú-ki ōe-bīn siōng téng-bīn, kám ū hoe-ki ê tô͘?',
+        <OutcomeButton>[
+          OutcomeButton(
+            icon: Icons.flight_rounded,
+            label: '有小飛機',
+            spokenLabel: 'Ū hoe-ki',
+            onPressed: () async => _networkDiagnosis(
+              snapshot,
+              forMessage: forMessage,
+              back: outcome,
+              reportedAirplane: true,
+            ),
+          ),
+          OutcomeButton(
+            icon: Icons.close_rounded,
+            label: '沒有小飛機',
+            spokenLabel: 'Bô hoe-ki',
+            onPressed: () async => _networkDiagnosis(
+              snapshot,
+              forMessage: forMessage,
+              back: outcome,
+              reportedAirplane: false,
+            ),
+          ),
+          guide(
+            forMessage ? 'message_troubleshoot' : 'wifi_troubleshoot',
+            '看不清楚，帶我一步步檢查',
+            Icons.help_outline_rounded,
+            'Chhiánn kā góa pang-bâng',
+          ),
+        ],
+      ),
+      NetworkAdvice.wifiOff => (
+        '偵測到 Wi-Fi 沒有開啟。可以連家裡的 Wi-Fi，或檢查門號的上網服務。',
+        'Bô-soàⁿ bāng-lō͘ bô khui. Ē-tàng liân-siàⁿ ka-lāi ê bāng-lō͘.',
+        <OutcomeButton>[wifi, mobile],
+      ),
+      NetworkAdvice.noLink => (
+        '目前沒有網路連線。你可以先試家裡的 Wi-Fi，或檢查門號網路。',
+        'Chit-má bô bāng-lō͘. Chhiánn khòaⁿ ka-lāi ê bāng-lō͘.',
+        <OutcomeButton>[
+          if (snapshot.wifiEnabled == true) troubleshoot else wifi,
+          mobile,
+          airplane,
+        ],
+      ),
+      NetworkAdvice.unknown => (
+        '現在無法確認網路狀態，可以一步步檢查。',
+        'Chit-má bē-tàng khak-jīn bāng-lō͘, chhiánn chi̍t pō͘ chi̍t pō͘ khòaⁿ.',
+        <OutcomeButton>[airplane, wifi, mobile],
+      ),
+    };
+    return AssistantOutcome(
+      tone: OutcomeTone.info,
+      intentPrompt: true,
+      intentBack: back,
+      icon: Icons.wifi_find_rounded,
+      title: forMessage ? '檢查網路與訊息傳送' : '檢查網路',
+      detail: detail,
+      guideSpeech: speech,
+      guideNetworkAware: true,
+      diagnosis: snapshot,
+      networkForMessage: forMessage,
+      reportedAirplane: reportedAirplane,
+      guideCues: advice == NetworkAdvice.askAirplane
+          ? const [GuideCue(GuideSymbol.airplane, '小飛機（飛航模式）')]
+          : const [],
+      buttons: [...buttons, _cancelIntent],
+    );
+  }
+
+  AssistantOutcome _guideStep(
+    PhoneGuide guide,
+    GuidePlatform platform,
+    int index,
+  ) {
+    final steps = guide.forPlatform(platform);
+    final step = steps[index];
+    final last = index == steps.length - 1;
+    return AssistantOutcome(
+      tone: OutcomeTone.info,
+      intentPrompt: true,
+      intentBack: outcome,
+      icon: Icons.menu_book_rounded,
+      title: guide.title,
+      guideProgress: '第 ${index + 1} / ${steps.length} 步',
+      detail: step.text,
+      guideSpeech: step.speech,
+      guideCues: step.cues,
+      networkForMessage: guide.id == 'message_troubleshoot',
+      guideNetworkAware: const {
+        'wifi_connect',
+        'wifi_troubleshoot',
+        'airplane_mode',
+        'mobile_data',
+        'message_troubleshoot',
+      }.contains(guide.id),
+      buttons: [
+        if (!last)
+          OutcomeButton(
+            icon: Icons.arrow_forward_rounded,
+            label: '下一步',
+            onPressed: () async => _guideStep(guide, platform, index + 1),
+          )
+        else
+          OutcomeButton(
+            icon: Icons.check_rounded,
+            label: '完成',
+            onPressed: () async => _info(Icons.check_rounded, '教學完成'),
+          ),
+        _cancelIntent,
+      ],
+    );
+  }
+
+  AssistantOutcome _intentChoices(
+    String heard,
+    List<IntentCandidate> candidates,
+    OutcomeButton? relatedGuides, {
+    bool teach = true,
+  }) {
+    final offered = candidates.map((c) => c.intent).toList();
+    if (candidates.isNotEmpty && candidates.first.exact) {
+      final intent = candidates.first.intent;
+      return AssistantOutcome(
+        tone: OutcomeTone.info,
+        intentPrompt: true,
+        icon: Icons.help_outline_rounded,
+        title: '要${intent.label}嗎？',
+        heard: heard,
+        buttons: [
+          OutcomeButton(
+            icon: Icons.check_rounded,
+            label: '確認',
+            onPressed: () => _run(intent.command),
+          ),
+          OutcomeButton(
+            icon: Icons.list_alt_rounded,
+            label: '選擇其他操作',
+            kind: ButtonKind.quiet,
+            onPressed: () async => _intentMenu(heard, offered),
+          ),
+          _cancelIntent,
+        ],
+      );
+    }
+    return AssistantOutcome(
+      tone: OutcomeTone.info,
+      intentPrompt: true,
+      icon: Icons.hearing_rounded,
+      title: offered.isEmpty ? '這句我還不會' : '你是想做這个嗎？',
+      heard: heard,
+      buttons: [
+        for (final intent in offered)
+          OutcomeButton(
+            icon: Icons.check_circle_outline,
+            label: intent.label,
+            onPressed: () async => _reviewIntent(heard, intent, offered),
+          ),
+        ?relatedGuides,
+        if (teach)
+          OutcomeButton(
+            icon: Icons.list_alt_rounded,
+            label: '選擇其他操作',
+            kind: ButtonKind.quiet,
+            onPressed: () async => _intentMenu(heard, offered),
+          ),
+        _cancelIntent,
+      ],
+    );
+  }
+
+  OutcomeButton get _cancelIntent => OutcomeButton(
+    icon: Icons.close_rounded,
+    label: '取消',
+    kind: ButtonKind.quiet,
+    onPressed: () async => _info(Icons.close_rounded, '已取消'),
+  );
+
+  AssistantOutcome _intentMenu(
+    String heard,
+    List<LearnedIntent> offered, {
+    List<LearnedIntent>? options,
+  }) => AssistantOutcome(
+    tone: OutcomeTone.info,
+    intentPrompt: true,
+    intentBack: outcome,
+    icon: Icons.list_alt_rounded,
+    title: '你想做啥物？',
+    heard: heard,
+    buttons: [
+      if (options == null) ...[
+        for (final (label, group) in [
+          ('音量', LearnedIntent.values.sublist(0, 2)),
+          ('螢幕與文字', LearnedIntent.values.sublist(2, 7)),
+          ('時間與天氣', LearnedIntent.values.sublist(7)),
+        ])
+          OutcomeButton(
+            icon: Icons.chevron_right,
+            label: label,
+            onPressed: () async => _intentMenu(heard, offered, options: group),
+          ),
+      ] else
+        for (final intent in options)
+          OutcomeButton(
+            icon: Icons.check_circle_outline,
+            label: intent.label,
+            onPressed: () async => _reviewIntent(heard, intent, offered),
+          ),
+      _cancelIntent,
+    ],
+  );
+
+  AssistantOutcome _reviewIntent(
+    String heard,
+    LearnedIntent intent,
+    List<LearnedIntent> offered,
+  ) => AssistantOutcome(
+    tone: OutcomeTone.info,
+    intentPrompt: true,
+    intentBack: outcome,
+    icon: Icons.help_outline_rounded,
+    title: '要${intent.label}嗎？',
+    detail: learningEnabled ? '記住後，下次講這句就會推薦這個操作。' : null,
+    heard: heard,
+    buttons: [
+      if (learningEnabled)
+        OutcomeButton(
+          icon: Icons.bookmark_add_rounded,
+          label: '記住並執行',
+          onPressed: () async {
+            if (!learningEnabled) {
+              return _info(Icons.info_outline, '學習已關閉，請重新操作');
+            }
+            try {
+              if (!await intentLearning!.remember(
+                heard,
+                intent,
+                sounds,
+                alternatives: offered,
+                enabled: () => !_disposed && learningEnabled,
+              )) {
+                return _info(Icons.info_outline, '未記住這句指令');
+              }
+            } catch (_) {
+              return _problem(Icons.error_outline, '無法記住這句指令', detail: '請再試一次');
+            }
+            return _run(intent.command);
+          },
+        ),
+      OutcomeButton(
+        icon: Icons.check_rounded,
+        label: '只執行這次',
+        onPressed: () => _run(intent.command),
+      ),
+      _cancelIntent,
+    ],
+  );
+
+  /// Return to the actual preceding intent screen, without executing or
+  /// learning anything. At the root, return to the microphone.
+  void backIntent(AssistantOutcome current) {
+    if (_disposed ||
+        working ||
+        !current.intentPrompt ||
+        !identical(outcome, current)) {
+      return;
+    }
+    outcome = current.intentBack;
+    _notify();
+    unawaited(refreshGuideNetwork());
   }
 
   /// Catches up with the light after it was switched outside the app, for
@@ -383,6 +1140,8 @@ class AssistantController extends ChangeNotifier {
   Future<void> _work(OutcomeStep step, {bool fresh = false}) async {
     if (_disposed || working) return;
     working = true;
+    _networkCheckSerial++;
+    guideNetworkChecking = false;
     if (fresh) {
       outcome = null;
       _attempt = null;
@@ -400,6 +1159,9 @@ class AssistantController extends ChangeNotifier {
     } finally {
       working = false;
       _notify();
+      if (outcome?.guideNetworkAware == true && outcome?.diagnosis == null) {
+        await refreshGuideNetwork();
+      }
     }
   }
 
@@ -546,10 +1308,23 @@ class AssistantController extends ChangeNotifier {
             }.contains(command.app) ||
         command is SendMessageCommand && command.viaLine;
     if (needsNetwork && await actions.isOffline()) {
-      return _problem(
-        Icons.wifi_off_rounded,
-        '手機目前沒有網路連線',
-        detail: '請連上 Wi-Fi 或開啟行動數據後再試一次',
+      return AssistantOutcome(
+        tone: OutcomeTone.problem,
+        icon: Icons.wifi_off_rounded,
+        title: '手機目前沒有網路連線',
+        detail: '可能是飛航模式或上網功能關掉了，先檢查看看。',
+        heard: _heard,
+        buttons: [
+          OutcomeButton(
+            icon: Icons.wifi_find_rounded,
+            label: '檢查網路',
+            onPressed: () => _startNetworkDiagnosis(
+              forMessage:
+                  command is SendMessageCommand && command.viaLine ||
+                  command is OpenAppCommand && command.app == PhoneApp.line,
+            ),
+          ),
+        ],
       );
     }
     switch (command) {

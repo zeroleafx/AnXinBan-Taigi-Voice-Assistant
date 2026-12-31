@@ -369,6 +369,9 @@ VoiceCommand parseVoiceCommand(String transcript, {bool torchOn = false}) {
     if (query.isNotEmpty) return VideoSearchCommand(query);
   }
 
+  // A known app followed by additional statement context is not the name
+  // of a different app. Let semantic retrieval handle the unresolved text.
+  if (_knownAppMentionAtStart(text)) return const UnknownCommand();
   for (final (pattern, certain) in _openNamed) {
     final name = pattern.firstMatch(bare)?.group(1);
     if (name != null) return OpenNamedAppCommand(name, certain: certain);
@@ -588,6 +591,8 @@ typedef _Fix = ({int start, int end, List<int> word, int cost});
 
 /// Off wins over on, so "不要開" switches off. Null when neither is said.
 bool? _switchTo(String text) {
+  // "開關" is the switch itself, not a wish to turn it off.
+  text = text.replaceAll('開關', '');
   if (_switchOffWords.any(text.contains)) return false;
   if (_switchOnWords.any(text.contains)) return true;
   return null;
@@ -648,13 +653,42 @@ String? spokenDigits(String text) {
   return out.length >= 3 ? out.toString() : null;
 }
 
+String _appRequest(String text) =>
+    _bare(text).replaceFirst(RegExp(r'^(?:我想要|我想欲|我想|我要|我欲|想要|想欲|欲|要)'), '');
+
+bool _knownAppMentionAtStart(String text) {
+  final request = _appRequest(text);
+  for (final aliases in _apps.values) {
+    for (final alias in aliases) {
+      final name = RegExp.escape(alias);
+      if (RegExp('^(?:$_openVerbs)(?:一下)?(?:我的)?$name').hasMatch(request)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 PhoneApp? _findApp(String text, Iterable<PhoneApp> apps) {
+  // A mention inside a longer statement is not an open-app request.
+  // Strip conversational wrappers, then require whole-command coverage.
+  final request = _appRequest(text);
   for (final app in apps) {
     for (final alias in _apps[app]!) {
       final name = RegExp.escape(alias);
-      if (text == alias ||
-          RegExp('(?:$_openVerbs)(?:一下)?(?:我的)?$name').hasMatch(text) ||
-          RegExp('$name(?:打開|開啟|開起來|開)').hasMatch(text)) {
+      if (request == alias ||
+          RegExp('^(?:$_openVerbs)(?:一下)?(?:我的)?$name(?:一下)?\$')
+              .hasMatch(request) ||
+          RegExp('^$name(?:打開|開啟|開起來|開)(?:一下)?\$').hasMatch(request)) {
+        return app;
+      }
+      // Preserve explicit LINE call requests, rather than dialing the person
+      // through the regular phone app.
+      if (app == PhoneApp.line &&
+          RegExp(
+            '^(?:$_openVerbs)(?:一下)?(?:我的)?$name'
+            r'(?:(?:打給|打予|打電話給|打電話予).+|(?:跟|和|佮|給|予).+(?:講|說|打|通)電話|(?:講|說|打|通)電話)$',
+          ).hasMatch(request)) {
         return app;
       }
     }
@@ -742,12 +776,18 @@ VoiceCommand? _parseCall(String text) {
 /// Returns the destination, an empty string for "open navigation", or null
 /// when the text is not about going somewhere.
 String? _parsePlace(String text) {
-  final match = _navigateTo.firstMatch(text) ?? _howToGet.firstMatch(text);
+  final request = _bare(text);
+  final match =
+      _navigateTo.firstMatch(request) ?? _howToGet.firstMatch(request);
   if (match == null) return null;
   final place = _trim(match.group(1)!, leading: _placeLead);
   if (_notPlaces.any(place.startsWith)) return null;
   // "我在哪裡" asks where the speaker is; it is not a trip to "我".
-  if (_people.contains(place)) return null;
+  if (_people.contains(place) || _unspecifiedDestinations.contains(place)) {
+    return null;
+  }
+  // "音量鍵在哪" and "愛按佗位" look for something on the phone.
+  if (_onThePhone.hasMatch(place)) return null;
   return place;
 }
 
@@ -945,11 +985,28 @@ final _dialDigits = RegExp(r'(?:打|撥)(?:一下)?([0-9零〇○洞一么幺二
 /// Words before a person's name that are not part of it: "打給我女兒".
 const _nameLead = ['給', '予', '乎', '互', '一下', '我們的', '我的', '我們', '我'];
 
+// A travel command must start at the beginning of the request (after the
+// polite wrapper), not at an embedded "要去" inside a phone-help question.
 final _navigateTo = RegExp(
-  r'(?:帶我去|帶我到|載我去|載我到|導航到|導航去|導航至|導航|我想要去|我想欲去|我要去|我欲去|我想去|欲去|要去)(.*)$',
+  r'^(?:(?:打開|開啟|開|用|使用)(?:google地圖|googlemaps|地圖)(?:再)?)?'
+  r'(?:帶我去|帶我到|載我去|載我到|(?:打開|開啟|開)?導航(?:到|去|至)?|我想要去|我想欲去|我要去|我欲去|我想去|欲去|要去)(.*)$',
 );
+const _unspecifiedDestinations = {
+  '哪裡',
+  '哪兒',
+  '哪',
+  '哪個地方',
+  '佗位',
+  '叨位',
+  '什麼地方',
+  '啥物所在',
+};
 final _howToGet = RegExp(
   r'(.+?)(?:要)?(?:怎麼走|怎麼去|怎樣走|怎樣去|按怎行|按怎去|在哪裡|在哪|佇佗位|佗位)$',
+);
+final _onThePhone = RegExp(
+  r'(?:按|撳|開關|按鈕|按鍵|鍵|圖案|設定|音量|亮度|字體|手電筒|藍牙|飛航模式|截圖|'
+  r'相簿|相片|照片|檔案|空間|麥克風|視訊|app|line|wifi)$',
 );
 const _placeLead = ['去', '到', '我要', '我想', '請問', '請', '幫我'];
 const _notPlaces = [

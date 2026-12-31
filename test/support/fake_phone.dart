@@ -1,5 +1,6 @@
 import 'package:an_xin_ban/contact_matcher.dart';
 import 'package:an_xin_ban/phone_actions.dart';
+import 'package:an_xin_ban/guide_network.dart';
 import 'package:an_xin_ban/place.dart';
 import 'package:an_xin_ban/voice_command.dart';
 
@@ -27,8 +28,18 @@ class FakePhone implements PhoneActions {
   ContactEntry? picked;
   LocationResult location = const LocationFound(home);
   bool offline = false;
+  NetworkSnapshot? networkOverride;
   @override
-  Future<bool> isOffline() async => offline;
+  Future<NetworkSnapshot> networkSnapshot() async =>
+      networkOverride ??
+      (
+        link: offline ? NetworkLink.none : NetworkLink.wifi,
+        airplaneMode: null,
+        wifiEnabled: null,
+      );
+  @override
+  Future<bool> isOffline() async =>
+      (await networkSnapshot()).link == NetworkLink.none;
 
   bool hasLine = true;
   bool canDial = true;

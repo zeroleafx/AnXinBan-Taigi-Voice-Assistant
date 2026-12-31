@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'accessibility_controls.dart';
 import 'app_theme.dart';
 import 'call_feedback.dart';
+import 'intent_learning.dart';
 import 'confirmation_dialog.dart';
 import 'emergency_store.dart';
 import 'family_cloud.dart';
@@ -24,7 +25,7 @@ final allowLearning = ValueNotifier(false);
 
 const policy = <String, String>{
   '語音與相機': '安心 BAN 在手機辨識語音，保留最近一段錄音供重播或重新辨識。放大鏡只做即時預覽。下載語音模型時會連線至模型供應站。',
-  '通訊錄與撥號': '查找聯絡人時會讀取通訊錄。手動記住的稱謂存在手機。開啟學習後，本機最多保留 100 筆撥號選擇與確認紀錄，用來排序候選人及改善發音比對。明確修改並儲存或家人核准的發音誤差以金鑰雜湊識別碼記錄，關閉不會清除歷史。',
+  '通訊錄與撥號': '查找聯絡人時會讀取通訊錄。手動記住的稱謂存在手機。開啟學習後，本機最多保留 100 筆撥號選擇與確認紀錄，用來排序候選人及改善發音比對。明確修改並儲存或家人核准的發音誤差以金鑰雜湊識別碼記錄，關閉不會清除歷史。明確選擇記住操作時，最多保存 80 筆短語與本機意圖分類權重於安全儲存空間，不上傳雲端。',
   '帳號與配對': '家人用 Google 登入，配對的長輩使用匿名帳號。Supabase 處理登入識別資料、配對、家人發布的聯絡人、地址、提醒、偏好與你送出的稱謂請求（含姓名和電話）。家人修正並發布的稱謂暫存於 Supabase，長輩端確認交付後刪除，每個配對最多 100 筆，超過 90 天不納入學習。配對裝置會保留同步副本。',
   '位置與求助': '單次通知只分享一次位置，家人可查看最近 24 小時的通知。另行開啟即時共享後，安心 BAN 會在背景或鎖定時持續把位置傳到 Supabase，供已配對家人查看，直到時間到或你停止。斷線時雲端可能仍有最後位置。家人未必即時看到通知，本服務不會派遣救援。',
   '其他應用程式': '地圖圖磚由 OpenStreetMap 提供。使用地圖、簡訊、LINE 或搜尋時，目的地、位置、收件人或查詢內容可能交由你開啟的服務處理。你可在系統設定撤回相機、定位、麥克風和通訊錄權限。',
@@ -142,6 +143,7 @@ Future<void> _cleanDevice(String id) async {
   await DeviceEmergencyStore().save(null);
   await RecordingStorage().clear();
   for (final profile in {id, 'local'}) {
+    await IntentLearning.device(profile).clear();
     for (final key in [
       'call_aliases_v1.$profile',
       'call_feedback_v1.$profile',
@@ -184,10 +186,12 @@ class PrivacyButton extends StatelessWidget {
     super.key,
     this.location,
     this.feedback,
+    this.intentLearning,
     this.enabled = true,
   });
   final LiveLocation? location;
   final CallFeedback? feedback;
+  final IntentLearning? intentLearning;
   final bool enabled;
   @override
   Widget build(BuildContext context) => IconButton(
@@ -200,6 +204,7 @@ class PrivacyButton extends StatelessWidget {
                 role: role,
                 location: location,
                 feedback: feedback,
+                intentLearning: intentLearning,
               ),
             ),
           )
@@ -215,10 +220,12 @@ class PrivacyPage extends StatefulWidget {
     this.accept,
     this.location,
     this.feedback,
+    this.intentLearning,
   });
   final VoidCallback? accept;
   final LiveLocation? location;
   final CallFeedback? feedback;
+  final IntentLearning? intentLearning;
   @override
   State<PrivacyPage> createState() => _PrivacyState();
 }
@@ -330,11 +337,13 @@ class _PrivacyState extends State<PrivacyPage> {
       builder: (_) => const ConfirmationDialog(
         icon: Icons.history_rounded,
         title: '清除排序學習紀錄？',
-        description: '清除這個帳號在本機的撥號偏好與發音學習，保留已記住的稱謂。清除後無法復原。',
+        description: '清除這個帳號在本機的撥號偏好、發音與操作指令學習，保留已記住的稱謂。清除後無法復原。',
       ),
     );
     if (!mounted || confirmed != true) return;
     await (widget.feedback ?? CallFeedback.device(id ?? 'local')).clear();
+    await (widget.intentLearning ?? IntentLearning.device(id ?? 'local'))
+        .clear();
     message('已清除學習紀錄');
   });
 
@@ -435,13 +444,13 @@ class _PrivacyState extends State<PrivacyPage> {
         valueListenable: allowLearning,
         builder: (_, value, _) => SwitchListTile(
           contentPadding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
-          title: const Text('允許本機學習撥號偏好', style: _label),
+          title: const Text('允許本機個人化學習', style: _label),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               widget.role == PrivacyRole.elder
-                  ? '依你選過的聯絡人調整排序。家人端也要開啟才會生效。'
-                  : '依你選過的聯絡人與修正的稱謂改善比對，紀錄只存在這支手機。',
+                  ? '改善聯絡人比對與操作指令。家人端也要開啟才會生效。'
+                  : '改善聯絡人比對與已確認的操作指令，紀錄只存在這支手機。',
               style: _note,
             ),
           ),

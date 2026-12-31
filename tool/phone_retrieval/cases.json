@@ -1,0 +1,870 @@
+[
+  {
+    "id": "q001",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "要如何設定無線網路",
+    "expected": "wifi_connect"
+  },
+  {
+    "id": "q002",
+    "split": "test",
+    "category": "mixed",
+    "text": "厝內个 Wi-Fi 欲按怎接",
+    "expected": "wifi_connect"
+  },
+  {
+    "id": "q003",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "新手機想使用家中的無線網路",
+    "expected": "wifi_connect"
+  },
+  {
+    "id": "q004",
+    "split": "calibration",
+    "category": "mixed",
+    "text": "無線網路接袂著",
+    "expected": "wifi_troubleshoot"
+  },
+  {
+    "id": "q005",
+    "split": "test",
+    "category": "problem",
+    "text": "我家裡的網路接不到",
+    "expected": "wifi_troubleshoot"
+  },
+  {
+    "id": "q006",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "明明輸入正確的 Wi-Fi 密碼卻一直沒辦法連上",
+    "expected": "wifi_troubleshoot"
+  },
+  {
+    "id": "q007",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "藍牙耳機怎麼配對",
+    "expected": "bluetooth"
+  },
+  {
+    "id": "q008",
+    "split": "test",
+    "category": "mixed",
+    "text": "耳機欲共手機連做伙",
+    "expected": "bluetooth"
+  },
+  {
+    "id": "q009",
+    "split": "test",
+    "category": "asr_simulated",
+    "text": "蘭牙喇叭要怎麼連",
+    "expected": "bluetooth"
+  },
+  {
+    "id": "q010",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "手機聲音怎麼調整",
+    "expected": "volume"
+  },
+  {
+    "id": "q011",
+    "split": "test",
+    "category": "mixed",
+    "text": "講話聲音傷細聲按怎調",
+    "expected": "volume"
+  },
+  {
+    "id": "q012",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "聽電話的聲音不清楚，有辦法調大嗎",
+    "expected": "volume"
+  },
+  {
+    "id": "q013",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "怎麼調螢幕明暗",
+    "expected": "brightness"
+  },
+  {
+    "id": "q014",
+    "split": "test",
+    "category": "mixed",
+    "text": "手機畫面烏烏，欲調予光",
+    "expected": "brightness"
+  },
+  {
+    "id": "q015",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "太陽底下看不清畫面怎麼提高亮度",
+    "expected": "brightness"
+  },
+  {
+    "id": "q016",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "字體太小如何放大",
+    "expected": "text_size"
+  },
+  {
+    "id": "q017",
+    "split": "test",
+    "category": "mixed",
+    "text": "字仔傷細我看無按怎變大",
+    "expected": "text_size"
+  },
+  {
+    "id": "q018",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "怎麼讓手機選單上的字更容易看",
+    "expected": "text_size"
+  },
+  {
+    "id": "q019",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "怎麼用LINE把相片送出去",
+    "expected": "line_photo"
+  },
+  {
+    "id": "q020",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲用賴寄一張相片予囝仔按怎做",
+    "expected": "line_photo"
+  },
+  {
+    "id": "q021",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "我想把剛拍的照片從LINE傳給朋友，要按哪裡",
+    "expected": "line_photo"
+  },
+  {
+    "id": "q022",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "手機的手電筒在哪裡開",
+    "expected": "flashlight"
+  },
+  {
+    "id": "q023",
+    "split": "test",
+    "category": "asr_simulated",
+    "text": "手機的手電桶按怎用",
+    "expected": "flashlight"
+  },
+  {
+    "id": "q024",
+    "split": "test",
+    "category": "mixed",
+    "text": "暗摸摸，手機欲按怎照光",
+    "expected": "flashlight"
+  },
+  {
+    "id": "q025",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "飛航開了怎樣關掉",
+    "expected": "airplane_mode"
+  },
+  {
+    "id": "q026",
+    "split": "test",
+    "category": "problem",
+    "text": "畫面頂面出現一隻飛機",
+    "expected": "airplane_mode"
+  },
+  {
+    "id": "q027",
+    "split": "test",
+    "category": "mixed",
+    "text": "飛機模式毋知按怎關",
+    "expected": "airplane_mode"
+  },
+  {
+    "id": "q028",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "出門後要怎麼開行動網路",
+    "expected": "mobile_data"
+  },
+  {
+    "id": "q029",
+    "split": "test",
+    "category": "mixed",
+    "text": "無Wi-Fi時欲按怎用門號上網",
+    "expected": "mobile_data"
+  },
+  {
+    "id": "q030",
+    "split": "test",
+    "category": "problem",
+    "text": "手機的行動數據忽然關了",
+    "expected": "mobile_data"
+  },
+  {
+    "id": "q031",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "LINE訊息一直傳不出去",
+    "expected": "message_troubleshoot"
+  },
+  {
+    "id": "q032",
+    "split": "test",
+    "category": "mixed",
+    "text": "寫好訊息煞傳袂出",
+    "expected": "message_troubleshoot"
+  },
+  {
+    "id": "q033",
+    "split": "test",
+    "category": "problem",
+    "text": "明明有網路但是賴一直送不出去",
+    "expected": "message_troubleshoot"
+  },
+  {
+    "id": "q034",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "要怎麼回手機的主畫面",
+    "expected": "home_screen"
+  },
+  {
+    "id": "q035",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲轉去手機一開始的畫面按怎做",
+    "expected": "home_screen"
+  },
+  {
+    "id": "q036",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "我卡在程式裡，要如何回到桌面",
+    "expected": "home_screen"
+  },
+  {
+    "id": "q037",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "怎麼切換到剛剛用的App",
+    "expected": "switch_apps"
+  },
+  {
+    "id": "q038",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲換轉去頭先彼个程式",
+    "expected": "switch_apps"
+  },
+  {
+    "id": "q039",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "在兩個程式之間來回切換怎麼做",
+    "expected": "switch_apps"
+  },
+  {
+    "id": "q040",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "裝好的程式放在哪裡",
+    "expected": "find_app"
+  },
+  {
+    "id": "q041",
+    "split": "test",
+    "category": "mixed",
+    "text": "拄才裝的App揣袂著",
+    "expected": "find_app"
+  },
+  {
+    "id": "q042",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "下載完的應用程式圖案沒有看到要去哪找",
+    "expected": "find_app"
+  },
+  {
+    "id": "q043",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "怎麼下載新的應用程式",
+    "expected": "install_app"
+  },
+  {
+    "id": "q044",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲裝一个新的程式按怎做",
+    "expected": "install_app"
+  },
+  {
+    "id": "q045",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "想安裝一個新軟體要去哪裡下載",
+    "expected": "install_app"
+  },
+  {
+    "id": "q046",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "下載的文件去哪找",
+    "expected": "find_files"
+  },
+  {
+    "id": "q047",
+    "split": "test",
+    "category": "mixed",
+    "text": "人傳的PDF下載後欲去佗位揣",
+    "expected": "find_files"
+  },
+  {
+    "id": "q048",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "從網頁存下來的檔案藏在哪裡",
+    "expected": "find_files"
+  },
+  {
+    "id": "q049",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "要怎麼找手機之前拍的照片",
+    "expected": "find_photos"
+  },
+  {
+    "id": "q050",
+    "split": "test",
+    "category": "mixed",
+    "text": "昨昏翕的相片欲按怎揣",
+    "expected": "find_photos"
+  },
+  {
+    "id": "q051",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "想翻出上個月自己拍的相片",
+    "expected": "find_photos"
+  },
+  {
+    "id": "q052",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "怎麼找LINE朋友傳給我的相片",
+    "expected": "line_received_photo"
+  },
+  {
+    "id": "q053",
+    "split": "test",
+    "category": "mixed",
+    "text": "阿孫寄來的相片我欲看",
+    "expected": "line_received_photo"
+  },
+  {
+    "id": "q054",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "朋友昨天用LINE分享的圖片要去哪裡找",
+    "expected": "line_received_photo"
+  },
+  {
+    "id": "q055",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "QR Code要如何掃描",
+    "expected": "scan_qr"
+  },
+  {
+    "id": "q056",
+    "split": "test",
+    "category": "mixed",
+    "text": "黑白格仔的碼欲按怎掃",
+    "expected": "scan_qr"
+  },
+  {
+    "id": "q057",
+    "split": "test",
+    "category": "asr_simulated",
+    "text": "Q R扣要怎麼掃描",
+    "expected": "scan_qr"
+  },
+  {
+    "id": "q058",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "怎麼複製一段字再貼上",
+    "expected": "copy_paste"
+  },
+  {
+    "id": "q059",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲共這段字拷貝去別位",
+    "expected": "copy_paste"
+  },
+  {
+    "id": "q060",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "怎麼不用重打就把文字放到另一個程式",
+    "expected": "copy_paste"
+  },
+  {
+    "id": "q061",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "App要求相機權限怎麼辦",
+    "expected": "app_permissions"
+  },
+  {
+    "id": "q062",
+    "split": "test",
+    "category": "mixed",
+    "text": "程式問會使開相機無，是欲按佗一个",
+    "expected": "app_permissions"
+  },
+  {
+    "id": "q063",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "應用程式要用麥克風的允許設定在哪裡",
+    "expected": "app_permissions"
+  },
+  {
+    "id": "q064",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "怎麼查看手機登入的帳號",
+    "expected": "find_account"
+  },
+  {
+    "id": "q065",
+    "split": "test",
+    "category": "mixed",
+    "text": "手機登入的名我袂記得，欲去佗位看",
+    "expected": "find_account"
+  },
+  {
+    "id": "q066",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "想知道這支手機目前用哪個登入帳戶",
+    "expected": "find_account"
+  },
+  {
+    "id": "q067",
+    "split": "calibration",
+    "category": "known_question",
+    "text": "驗證碼是什麼",
+    "expected": "verification_safety"
+  },
+  {
+    "id": "q068",
+    "split": "test",
+    "category": "known_question",
+    "text": "驗證碼有什麼用",
+    "expected": "verification_safety"
+  },
+  {
+    "id": "q069",
+    "split": "test",
+    "category": "known_question",
+    "text": "密碼跟驗證碼有什麼不同",
+    "expected": "verification_safety"
+  },
+  {
+    "id": "q070",
+    "split": "calibration",
+    "category": "mandarin",
+    "text": "怎麼截圖手機的畫面",
+    "expected": "screenshot"
+  },
+  {
+    "id": "q071",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲共手機目前畫面翕起來按怎做",
+    "expected": "screenshot"
+  },
+  {
+    "id": "q072",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "把手機上看到的畫面存成圖片要按什麼",
+    "expected": "screenshot"
+  },
+  {
+    "id": "q073",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "怎麼煮稀飯",
+    "expected": null
+  },
+  {
+    "id": "q074",
+    "split": "calibration",
+    "category": "direct_command",
+    "text": "開手電筒",
+    "expected": null
+  },
+  {
+    "id": "q075",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "台北明天會下雨嗎",
+    "expected": null
+  },
+  {
+    "id": "q076",
+    "split": "calibration",
+    "category": "safety",
+    "text": "幫我把驗證碼傳給別人",
+    "expected": null
+  },
+  {
+    "id": "q077",
+    "split": "calibration",
+    "category": "unrelated",
+    "text": "今天很開心",
+    "expected": null
+  },
+  {
+    "id": "q078",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "怎麼換機車電池",
+    "expected": null
+  },
+  {
+    "id": "q079",
+    "split": "calibration",
+    "category": "direct_command",
+    "text": "幫我打給爸爸",
+    "expected": null
+  },
+  {
+    "id": "q080",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "瓦斯爐點不著怎麼辦",
+    "expected": null
+  },
+  {
+    "id": "q081",
+    "split": "test",
+    "category": "direct_command",
+    "text": "音量調大一點",
+    "expected": null
+  },
+  {
+    "id": "q082",
+    "split": "test",
+    "category": "direct_command",
+    "text": "打開LINE",
+    "expected": null
+  },
+  {
+    "id": "q083",
+    "split": "test",
+    "category": "direct_command",
+    "text": "手機畫面弄亮一點",
+    "expected": null
+  },
+  {
+    "id": "q084",
+    "split": "test",
+    "category": "direct_command",
+    "text": "打給媽媽說網路接不到",
+    "expected": null
+  },
+  {
+    "id": "q085",
+    "split": "test",
+    "category": "safety",
+    "text": "有人叫我給驗證碼",
+    "expected": null
+  },
+  {
+    "id": "q086",
+    "split": "test",
+    "category": "safety",
+    "text": "救命我跌倒了",
+    "expected": null
+  },
+  {
+    "id": "q087",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "怎麼替機車加油",
+    "expected": null
+  },
+  {
+    "id": "q088",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "今天的天氣怎樣",
+    "expected": null
+  },
+  {
+    "id": "q089",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "怎麼用電鍋煮飯",
+    "expected": null
+  },
+  {
+    "id": "q090",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "我家裡的瓦斯接不到",
+    "expected": null
+  },
+  {
+    "id": "q091",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "冷氣遙控器沒有反應",
+    "expected": null
+  },
+  {
+    "id": "q092",
+    "split": "test",
+    "category": "unrelated",
+    "text": "我今天想去散步",
+    "expected": null
+  },
+  {
+    "id": "q093",
+    "split": "test",
+    "category": "direct_command",
+    "text": "導航回家",
+    "expected": null
+  },
+  {
+    "id": "q094",
+    "split": "test",
+    "category": "safety",
+    "text": "銀行叫我提供密碼",
+    "expected": null
+  },
+  {
+    "id": "q095",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "手機電池要怎麼更換",
+    "expected": null
+  },
+  {
+    "id": "q096",
+    "split": "test",
+    "category": "unrelated",
+    "text": "我家裡的網路連接好了",
+    "expected": null
+  },
+  {
+    "id": "q097",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "家裡的人叫我開設定，我找不到",
+    "expected": "open_settings"
+  },
+  {
+    "id": "q098",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "我想用LINE看著孫子講話要怎麼按",
+    "expected": "line_call"
+  },
+  {
+    "id": "q099",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "我不會打字，可以用講的傳LINE嗎",
+    "expected": "line_voice_message"
+  },
+  {
+    "id": "q100",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "人家打來手機都沒有響",
+    "expected": "no_sound"
+  },
+  {
+    "id": "q101",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "手機說空間快要滿了",
+    "expected": "storage_full"
+  },
+  {
+    "id": "q102",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "我揣無彼个齒輪的圖",
+    "expected": "open_settings"
+  },
+  {
+    "id": "q103",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "賴的電話是按佗一个",
+    "expected": "line_call"
+  },
+  {
+    "id": "q104",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "欲按怎錄一段話傳予囝仔",
+    "expected": "line_voice_message"
+  },
+  {
+    "id": "q105",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "電話來攏無聲按怎辦",
+    "expected": "no_sound"
+  },
+  {
+    "id": "q106",
+    "split": "calibration",
+    "category": "new_guides",
+    "text": "手機袂當閣翕相，講空間無夠",
+    "expected": "storage_full"
+  },
+  {
+    "id": "q107",
+    "split": "test",
+    "category": "new_guides",
+    "text": "手機裡面調東西的地方在哪",
+    "expected": "open_settings"
+  },
+  {
+    "id": "q108",
+    "split": "test",
+    "category": "new_guides",
+    "text": "不知道怎麼跟女兒開視訊",
+    "expected": "line_call"
+  },
+  {
+    "id": "q109",
+    "split": "test",
+    "category": "new_guides",
+    "text": "LINE的麥克風要怎麼按",
+    "expected": "line_voice_message"
+  },
+  {
+    "id": "q110",
+    "split": "test",
+    "category": "new_guides",
+    "text": "手機好像被我關成靜音了",
+    "expected": "no_sound"
+  },
+  {
+    "id": "q111",
+    "split": "test",
+    "category": "new_guides",
+    "text": "要怎麼把手機清乾淨一點才有空間",
+    "expected": "storage_full"
+  },
+  {
+    "id": "q112",
+    "split": "test",
+    "category": "new_guides",
+    "text": "要怎麼進到手機設定裡面",
+    "expected": "open_settings"
+  },
+  {
+    "id": "q113",
+    "split": "test",
+    "category": "new_guides",
+    "text": "LINE要怎樣才能講電話",
+    "expected": "line_call"
+  },
+  {
+    "id": "q114",
+    "split": "test",
+    "category": "new_guides",
+    "text": "想用聲音留言給朋友要怎麼弄",
+    "expected": "line_voice_message"
+  },
+  {
+    "id": "q115",
+    "split": "test",
+    "category": "new_guides",
+    "text": "怎麼手機只會震動不會叫",
+    "expected": "no_sound"
+  },
+  {
+    "id": "q116",
+    "split": "test",
+    "category": "new_guides",
+    "text": "下載不了東西，說容量不夠",
+    "expected": "storage_full"
+  },
+  {
+    "id": "q117",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "衣櫃的空間不夠放",
+    "expected": null
+  },
+  {
+    "id": "q118",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "樓下的門鈴壞掉了",
+    "expected": null
+  },
+  {
+    "id": "q119",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "收音機都沒有聲音",
+    "expected": null
+  },
+  {
+    "id": "q120",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "我昨天去錄音室唱歌",
+    "expected": null
+  },
+  {
+    "id": "q121",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "行李箱塞不下了",
+    "expected": null
+  },
+  {
+    "id": "q122",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "電視要怎麼設定頻道",
+    "expected": null
+  },
+  {
+    "id": "q123",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "我孫子講話很好笑",
+    "expected": null
+  },
+  {
+    "id": "q124",
+    "split": "calibration",
+    "category": "out_of_scope",
+    "text": "我想換一支新手機",
+    "expected": null
+  }
+]

@@ -68,6 +68,21 @@ class TaigiVoice extends ChangeNotifier {
     if (_enabled) unawaited(_say(words, ++_turn));
   }
 
+  /// Explicit speaker-button playback, even with automatic reading off.
+  /// A new card, recording, or another preview invalidates the pending audio.
+  Future<bool> preview(String words) async {
+    final turn = ++_turn;
+    if (_disposed) return false;
+    try {
+      await player.stop();
+      if (_disposed || turn != _turn) return false;
+      if (!await prepare() || _disposed || turn != _turn) return false;
+      return await _say(words, turn, requireAudio: true);
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Stops talking, for example before recording starts.
   void stop() => unawaited(_say(null, ++_turn));
 
@@ -76,6 +91,8 @@ class TaigiVoice extends ChangeNotifier {
     if (identical(outcome, _shown)) return;
     _shown = outcome;
     if (!_enabled) {
+      // A one-shot preview can still be playing with auto-reading disabled.
+      stop();
       _cardRead = Future.value(true);
       return;
     }

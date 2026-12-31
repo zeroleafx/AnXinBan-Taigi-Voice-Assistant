@@ -19,6 +19,7 @@ const locationSharingStarted = 'Í-keng hun-hióng lí ê ūi-tì--ah';
 
 /// The words to say for [outcome], or null when there is nothing to say.
 String? taigiSpeech(AssistantOutcome outcome) {
+  if (outcome.guideSpeech case final speech?) return speech;
   if (outcome.aliasPrompt case final prompt?) {
     if (prompt.identify) {
       return 'Lí beh chhōe ê sī chit ūi bô? Chhiánn kóng tio̍h, ia̍h-sī chhú-siau.';
@@ -90,11 +91,40 @@ String? taigiRecordingSpeech({
   return speechError.contains('沒有聽到') ? _noSound : _notHeard;
 }
 
+/// Spoken labels for the intent picker. These previews never execute actions.
+String? taigiIntentLabel(String label) => _intentLabels[label];
+
+const _intentLabels = {
+  '音量': 'Im-liōng',
+  '下一步': 'Ē chi̍t pō͘',
+  '完成': 'Oân-sêng',
+  '查看其他教學': 'Khòaⁿ pa̍t ê kà-sī',
+  '看看相關教學': 'Khòaⁿ siong-koan ê kà-sī',
+  '螢幕與文字': 'Pîn-bō͘ kap jī',
+  '時間與天氣': 'Sî-kan kap khì-hāu',
+  '調高音量': 'Kā im-liōng tiâu khah tōa',
+  '調低音量': 'Kā im-liōng tiâu khah sè',
+  '調高亮度': 'Kā pîn-bō͘ tiâu khah kng',
+  '調低亮度': 'Kā pîn-bō͘ tiâu khah àm',
+  '放大文字': 'Kā jī pàng khah tōa',
+  '縮小文字': 'Kā jī pàng khah sè',
+  '開啟放大鏡': 'Phah-khui hòng-tāi-kiàⁿ',
+  '查時間': 'Khòaⁿ sî-kan',
+  '查日期': 'Khòaⁿ ji̍t-kî',
+  '查天氣': 'Cha khì-hāu',
+  '選擇其他操作': 'Soán pa̍t hāng',
+  '記住並執行': 'Kì khí-lâi, koh chò',
+  '只執行這次': 'Kan-ta chit pái',
+  '確認': 'Khak-jīn',
+  '取消': 'Chhú-siau',
+};
+
 /// Every sentence this file can produce apart from times and dates, so tests
 /// can check that the voice knows all of their letters.
 @visibleForTesting
 Iterable<String> get fixedTaigiPhrases => {
   ..._fixed.values,
+  ..._intentLabels.values,
   for (final (_, words) in _patterns) words,
   _contactSaved,
   _noContact,
@@ -123,6 +153,23 @@ const _written = 'ài chhi̍h sàng-chhut';
 
 /// Card titles that never change.
 const _fixed = {
+  '教學完成': 'Í-keng oân-sêng--ah',
+  '你是想做這个嗎？': 'Lí sī beh chò chit ê bô? Chhiánn tiám siáⁿ-mi̍h beh chò.',
+  '你想做啥物？': 'Lí beh chò siáⁿ-mi̍h? Chhiánn tiám chi̍t hāng.',
+  '要調高音量嗎？': 'Lí beh kā im-liōng tiâu khah tōa bô?',
+  '要調低音量嗎？': 'Lí beh kā im-liōng tiâu khah sè bô?',
+  '要調高亮度嗎？': 'Lí beh kā pîn-bō͘ tiâu khah kng bô?',
+  '要調低亮度嗎？': 'Lí beh kā pîn-bō͘ tiâu khah àm bô?',
+  '要放大文字嗎？': 'Lí beh kā jī pàng khah tōa bô?',
+  '要縮小文字嗎？': 'Lí beh kā jī pàng khah sè bô?',
+  '要開啟放大鏡嗎？': 'Lí beh phah-khui hòng-tāi-kiàⁿ bô?',
+  '要查時間嗎？': 'Lí beh khòaⁿ sî-kan bô?',
+  '要查日期嗎？': 'Lí beh khòaⁿ ji̍t-kî bô?',
+  '要查天氣嗎？': 'Lí beh cha khì-hāu bô?',
+  '學習已關閉，請重新操作': 'Chhian-sî bô ha̍k-si̍p, chhiánn koh chhì chi̍t pái.',
+  '未記住這句指令': 'Bô kì khí-lâi chit kù ōe.',
+  '無法記住這句指令': 'Bô hoat-tō͘ kì khí-lâi chit kù ōe.',
+
   '要通知家人嗎？': 'Lí beh kā ūi-tì thoân hō͘ ka-jîn bô?',
   '已送出位置通知': 'Ūi-tì í-keng thoân chhut-khì--ah',
   '設定住家地址': 'Chhiánn siat-tēng chhù ê tē-chí',

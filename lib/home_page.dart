@@ -13,8 +13,10 @@ import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
 import 'assistant_controller.dart';
+import 'bge_guide_retrieval.dart';
 import 'call_aliases.dart';
 import 'call_feedback.dart';
+import 'intent_learning.dart';
 import 'breeze_channel.dart';
 import 'contact_matcher.dart';
 import 'emergency_store.dart';
@@ -31,6 +33,9 @@ import 'voice_command.dart';
 import 'mic_button.dart';
 import 'web_transcription.dart';
 import 'phone_actions.dart';
+import 'phone_knowledge.dart';
+import 'guide_network.dart';
+import 'guide_practice.dart';
 import 'place.dart';
 import 'recording_controller.dart';
 import 'sound_table.dart';
@@ -86,6 +91,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String get _enabledKey => 'learning_enabled.$_learningProfile';
 
   StreamSubscription<List<ConnectivityResult>>? _aliasNetwork;
+  StreamSubscription<List<ConnectivityResult>>? _guideNetworkChanges;
   String? _lastSync;
   String get _queueKey => 'alias_queue.$_learningProfile';
   late final _outbox = AliasOutbox(
@@ -142,6 +148,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (token != null && await prefs.getString(key) != token) {
       _assistant.suspendLearning();
       await _assistant.feedback?.clear();
+      await _assistant.intentLearning?.clear();
       await prefs.setString(key, token);
     }
     final enabled = row?['enabled'] as bool? ?? true;
@@ -306,6 +313,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           editAlias: widget.useFamilySettings ? null : _editAlias,
           requestAlias: widget.useFamilySettings ? _requestAlias : null,
           feedback: CallFeedback.device(profile),
+          intentLearning: IntentLearning.device(profile),
+          neuralGuides: BgeGuideRetriever(),
           onShareLocation: widget.useFamilySettings
               ? _shareLocationFromAssistant
               : null,
@@ -354,6 +363,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       unawaited(_checkWidgetOffer());
     }
     WidgetsBinding.instance.addObserver(this);
+    if (widget.assistant == null && !kIsWeb) {
+      _guideNetworkChanges = Connectivity().onConnectivityChanged.listen((_) {
+        if (mounted &&
+            WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed &&
+            _assistant.outcome?.guideNetworkAware == true) {
+          unawaited(_assistant.refreshGuideNetwork(reconsiderManual: true));
+        }
+      }, onError: (Object _) {});
+    }
     if (widget.useFamilySettings &&
         widget.assistant == null &&
         FamilyCloud.available) {
@@ -784,6 +803,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       unawaited(_model.refresh());
       // The flashlight may have been switched from the control centre.
       unawaited(_assistant.syncTorch());
+      unawaited(_assistant.refreshGuideNetwork(reconsiderManual: true));
       // The widget may have been tapped, or taken off the home screen.
       if (_homeWidget != null) {
         // A tap taken while the app was still coming back listens now.
@@ -813,6 +833,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_widgetTaps?.cancel());
     _aliasNetwork?.cancel();
+    _guideNetworkChanges?.cancel();
     _familyTimer?.cancel();
     _liveLocation?.dispose();
     _reminders.dispose();
@@ -1059,6 +1080,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         : PrivacyRole.standalone,
                     location: _liveLocation,
                     feedback: _assistant.feedback,
+                    intentLearning: _assistant.intentLearning,
                     enabled: !_busy && !_recording.isRecording,
                   ),
                   locationActive: _liveLocation?.needsStop ?? false,
@@ -1130,6 +1152,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             : PrivacyRole.standalone,
                         location: _liveLocation,
                         feedback: _assistant.feedback,
+                        intentLearning: _assistant.intentLearning,
                         enabled: !_busy && !_recording.isRecording,
                       ),
                       locationActive: _liveLocation?.needsStop ?? false,
@@ -1155,6 +1178,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     ),
                     if (result != null && result.aliasPrompt != null)
                       Expanded(child: _aliasPanel(result))
+                    else if (result != null && result.intentPrompt)
+                      Expanded(child: _intentPanel(result))
                     else ...[
                       if (_deferred &&
                           _model.phase != ModelPhase.ready &&
@@ -1458,6 +1483,273 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ],
         );
     }
+  }
+
+  int _intentPreviewSerial = 0;
+
+  Future<void> _previewIntent(AssistantOutcome result, String words) async {
+    final voice = _voice;
+    if (voice == null || _assistant.working || _recording.busy) return;
+    final serial = ++_intentPreviewSerial;
+    final played = await voice.preview(words);
+    if (!played &&
+        mounted &&
+        serial == _intentPreviewSerial &&
+        identical(_assistant.outcome, result) &&
+        !_assistant.working) {
+      showAppFeedback(context, '台語朗讀暫時無法使用，請再試一次。');
+    }
+  }
+
+  /// Follows the exercise when automatic reading is on. Otherwise it only
+  /// ends what the speaker button was still saying about the step before.
+  void _speakPractice(String? words) {
+    _intentPreviewSerial++;
+    final voice = _voice;
+    if (voice == null) return;
+    if (words != null && voice.enabled) {
+      voice.say(words);
+    } else {
+      voice.stop();
+    }
+  }
+
+  /// Deliberately outside the home screen's FittedBox: long option lists
+  /// scroll instead of making every touch target and character shrink.
+  Widget _intentPanel(AssistantOutcome result) {
+    final disabled =
+        _assistant.working ||
+        _recording.busy ||
+        (result.diagnosis != null && _assistant.guideNetworkChecking);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 56),
+                    textStyle: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  onPressed: disabled
+                      ? null
+                      : () {
+                          _intentPreviewSerial++;
+                          _voice?.stop();
+                          _assistant.backIntent(result);
+                        },
+                  icon: const Icon(Icons.arrow_back_rounded, size: 28),
+                  label: const Text('返回'),
+                ),
+                const Spacer(),
+                ?_voiceToggle(),
+              ],
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                key: ObjectKey(result),
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      result.title,
+                      style: const TextStyle(
+                        fontSize: 32,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    if (result.heard case final heard?) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        '「$heard」',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          color: AppColors.ink,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                    if (result.guideProgress case final progress?) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        progress,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.leaf,
+                        ),
+                      ),
+                    ],
+                    if (result.guideNetworkAware) ...[
+                      const SizedBox(height: 12),
+                      _GuideNetworkPanel(
+                        snapshot: _assistant.guideNetwork,
+                        checking: _assistant.guideNetworkChecking,
+                        onCheck: disabled || _assistant.guideNetworkChecking
+                            ? null
+                            : () => unawaited(
+                                _assistant.recheckGuideNetwork(result),
+                              ),
+                      ),
+                    ],
+                    if (result.detail case final detail?) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        detail,
+                        style: TextStyle(
+                          fontSize: result.guideProgress == null ? 20 : 27,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                    if (result.guideCues.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      _GuideCuePanel(cues: result.guideCues),
+                      if (result.guideProgress != null &&
+                          GuidePractice.canPractice(result.guideCues)) ...[
+                        const SizedBox(height: 12),
+                        GuidePractice(
+                          key: ObjectKey(result),
+                          cues: result.guideCues,
+                          enabled: !disabled,
+                          onSpeak: _voice == null ? null : _speakPractice,
+                          onListen: _voice == null
+                              ? null
+                              : (words) => _previewIntent(result, words),
+                        ),
+                      ],
+                    ],
+                    if (_voice != null && result.guideSpeech != null) ...[
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(60),
+                          textStyle: const TextStyle(
+                            fontSize: 23,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        icon: const Icon(Icons.volume_up_rounded, size: 28),
+                        label: const Text('再聽一次'),
+                        onPressed: disabled
+                            ? null
+                            : () => _previewIntent(result, result.guideSpeech!),
+                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    for (final button in result.buttons) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 72),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                side: const BorderSide(color: AppColors.leaf),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                foregroundColor: button.kind == ButtonKind.quiet
+                                    ? AppColors.leaf
+                                    : Colors.white,
+                                backgroundColor: button.kind == ButtonKind.quiet
+                                    ? AppColors.card
+                                    : AppColors.leaf,
+                              ),
+                              onPressed: disabled
+                                  ? null
+                                  : () {
+                                      if (!identical(
+                                        _assistant.outcome,
+                                        result,
+                                      )) {
+                                        return;
+                                      }
+                                      _intentPreviewSerial++;
+                                      _invalidateReply();
+                                      _voice?.stop();
+                                      unawaited(_assistant.press(button));
+                                    },
+                              child: Row(
+                                children: [
+                                  Icon(button.icon, size: 26),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      button.label,
+                                      style: const TextStyle(
+                                        fontSize: 24,
+                                        height: 1.2,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (_voice != null &&
+                              (button.spokenLabel ??
+                                      taigiIntentLabel(button.label)) !=
+                                  null) ...[
+                            const SizedBox(width: 10),
+                            IconButton.filledTonal(
+                              tooltip: '朗讀${button.label}',
+                              style: IconButton.styleFrom(
+                                minimumSize: const Size.square(60),
+                                backgroundColor: AppColors.celadon,
+                                foregroundColor: AppColors.leaf,
+                              ),
+                              icon: const Icon(
+                                Icons.volume_up_rounded,
+                                size: 28,
+                              ),
+                              onPressed: disabled
+                                  ? null
+                                  : () => _previewIntent(
+                                      result,
+                                      (button.spokenLabel ??
+                                          taigiIntentLabel(button.label))!,
+                                    ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(60),
+                textStyle: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: disabled ? null : _tapMic,
+              icon: const Icon(Icons.mic_rounded, size: 28),
+              label: const Text('重新講一次'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _aliasPanel(AssistantOutcome result) {
@@ -2536,4 +2828,162 @@ class _DownloadBar extends StatelessWidget {
       backgroundColor: AppColors.celadon,
     ),
   );
+}
+
+// A reference illustration, not a system control or a screenshot.
+// Text and switch position supplement color for users with low vision.
+class _GuideCuePanel extends StatelessWidget {
+  const _GuideCuePanel({required this.cues});
+  final List<GuideCue> cues;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: AppColors.card,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: AppColors.mutedTeal),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          '圖示參考（請在手機畫面操作）',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+        ),
+        for (final cue in cues) ...[
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Container(
+                width: 66,
+                height: 66,
+                decoration: BoxDecoration(
+                  color: AppColors.celadon,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(
+                  guideSymbolIcon(cue.symbol),
+                  size: 40,
+                  color: AppColors.leaf,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cue.label,
+                      style: const TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (cue.state case final state?)
+                      Row(
+                        children: [
+                          Icon(
+                            state == GuideSwitchState.on
+                                ? Icons.toggle_on
+                                : Icons.toggle_off,
+                            size: 44,
+                            color: state == GuideSwitchState.on
+                                ? AppColors.leaf
+                                : AppColors.ink,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              state == GuideSwitchState.on ? '開啟' : '關閉',
+                              style: const TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        const Text(
+          '不同手機的圖示及位置可能稍有不同。',
+          style: TextStyle(fontSize: 17, height: 1.35),
+        ),
+      ],
+    ),
+  );
+}
+
+class _GuideNetworkPanel extends StatelessWidget {
+  const _GuideNetworkPanel({
+    required this.snapshot,
+    required this.checking,
+    required this.onCheck,
+  });
+  final NetworkSnapshot snapshot;
+  final bool checking;
+  final VoidCallback? onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, icon) = checking
+        ? ('正在檢查網路…', Icons.sync_rounded)
+        : switch (snapshot.link) {
+            NetworkLink.none => ('目前沒有網路連線', Icons.wifi_off_rounded),
+            NetworkLink.wifi => ('偵測到 Wi-Fi 連線', Icons.wifi_rounded),
+            NetworkLink.cellular => ('偵測到門號網路', Icons.signal_cellular_alt),
+            NetworkLink.other => ('偵測到網路連線', Icons.language_rounded),
+            NetworkLink.unknown => ('無法確認網路狀態', Icons.help_outline_rounded),
+          };
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.mutedTeal),
+      ),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: AppColors.leaf, size: 30),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (!checking && snapshot.airplaneMode == true)
+            const Text('飛航模式：開啟', style: TextStyle(fontSize: 20)),
+          if (!checking &&
+              snapshot.link != NetworkLink.none &&
+              snapshot.link != NetworkLink.unknown)
+            const Text('是否能上網仍需確認。', style: TextStyle(fontSize: 18)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: onCheck,
+            icon: const Icon(Icons.refresh_rounded, size: 25),
+            label: const Text('重新檢查網路', style: TextStyle(fontSize: 21)),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(58),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

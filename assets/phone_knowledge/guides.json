@@ -1,0 +1,3973 @@
+{
+  "version": 1,
+  "guides": [
+    {
+      "id": "wifi_connect",
+      "title": "連接 Wi-Fi",
+      "speech": "Liân-siàⁿ bô-soàⁿ bāng-lō͘",
+      "keywords": [
+        "wifi",
+        "無線網路",
+        "無線網路連線",
+        "歪嗨",
+        "歪發",
+        "歪法",
+        "網路連線"
+      ],
+      "questions": [
+        "wifi怎麼連",
+        "wifi按怎連",
+        "怎麼連wifi",
+        "無線網路按怎連",
+        "要怎樣連網路",
+        "怎麼連網路"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/111107",
+        "https://support.google.com/android/answer/12759978?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "點選 Wi-Fi，確認開關已打開。",
+            "speech": "Tiám bô-soàⁿ bāng-lō͘, khòaⁿ khui-koan kám í-keng khui--ah.",
+            "cues": [
+              {
+                "symbol": "wifi",
+                "label": "Wi-Fi（家裡的無線網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "選擇你認得的網路名稱。",
+            "speech": "Soán lí bat ê bāng-lō͘ miâ.",
+            "cues": [
+              {
+                "symbol": "wifi",
+                "label": "選擇家裡的網路"
+              }
+            ]
+          },
+          {
+            "text": "需要密碼時，請在手機的 Wi-Fi 畫面輸入。不要把密碼講出來。",
+            "speech": "Su-iàu bi̍t-bé ê sî, tī chhiú-ki bāng-lō͘ ōe-bīn su-ji̍p. M̄-thang kā bi̍t-bé kóng chhut-lâi.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "網路密碼"
+              }
+            ]
+          },
+          {
+            "text": "看到網路名稱旁的勾號，就表示已經連上。",
+            "speech": "Khòaⁿ-tio̍h bāng-lō͘ miâ piⁿ-á ū kau-hō, tō sī í-keng liân-siàⁿ--ah.",
+            "cues": [
+              {
+                "symbol": "check",
+                "label": "已連線"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "找「網路與網際網路」、「連接」或 Wi-Fi，打開 Wi-Fi。",
+            "speech": "Chhōe bāng-lō͘, ia̍h-sī liân-siàⁿ, phah-khui bô-soàⁿ bāng-lō͘.",
+            "cues": [
+              {
+                "symbol": "wifi",
+                "label": "Wi-Fi（家裡的無線網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "選擇你認得的網路名稱。",
+            "speech": "Soán lí bat ê bāng-lō͘ miâ.",
+            "cues": [
+              {
+                "symbol": "wifi",
+                "label": "選擇家裡的網路"
+              }
+            ]
+          },
+          {
+            "text": "需要密碼時，請在手機的 Wi-Fi 畫面輸入。不要把密碼講出來。",
+            "speech": "Su-iàu bi̍t-bé ê sî, tī chhiú-ki bāng-lō͘ ōe-bīn su-ji̍p. M̄-thang kā bi̍t-bé kóng chhut-lâi.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "網路密碼"
+              }
+            ]
+          },
+          {
+            "text": "確認畫面顯示已連線。",
+            "speech": "Khak-jīn ōe-bīn hián-sī í-keng liân-siàⁿ.",
+            "cues": [
+              {
+                "symbol": "check",
+                "label": "已連線"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "wifi",
+          "connect"
+        ],
+        [
+          "network",
+          "connect"
+        ],
+        [
+          "wifi",
+          "enable"
+        ]
+      ]
+    },
+    {
+      "id": "wifi_troubleshoot",
+      "title": "Wi-Fi 連不上",
+      "speech": "Bô-soàⁿ bāng-lō͘ liân bē tio̍h",
+      "keywords": [
+        "wifi連不上",
+        "wifi無法連線",
+        "wifi袂連",
+        "連不上網路",
+        "網路不能用",
+        "無法上網",
+        "不能上網",
+        "網路沒連線",
+        "沒有網路",
+        "無網路",
+        "網路壞掉",
+        "無法連線"
+      ],
+      "questions": [
+        "wifi連不上怎麼辦",
+        "手機沒有網路",
+        "為什麼wifi連不上",
+        "無法上網怎麼辦"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/111786",
+        "https://support.google.com/android/answer/9075847?hl=zh-hk"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "若不在飛機上且允許上網，確認飛航模式已關閉，Wi-Fi 已開啟。",
+            "speech": "Nā bô tī hoe-ki téng, ē-tàng chiūⁿ-bāng, khak-jīn pue-hâng bô͘-sek í-keng koaiⁿ, bô-soàⁿ bāng-lō͘ í-keng khui.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）",
+                "state": "off"
+              },
+              {
+                "symbol": "wifi",
+                "label": "Wi-Fi（家裡的無線網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "選擇你認得的 Wi-Fi，再試一次。",
+            "speech": "Soán lí bat ê bāng-lō͘, koh chhì chi̍t pái.",
+            "cues": [
+              {
+                "symbol": "wifi",
+                "label": "選擇熟悉的網路"
+              }
+            ]
+          },
+          {
+            "text": "如果仍然不能上網，請家人或網路管理者協助。",
+            "speech": "Nā koh bē-tàng chiūⁿ-bāng, chhiánn ka-jîn ia̍h-sī koán-lí bāng-lō͘ ê lâng pang-bâng.",
+            "cues": [
+              {
+                "symbol": "people",
+                "label": "請家人幫忙"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "若不在飛機上且允許上網，確認飛航模式已關閉，Wi-Fi 已開啟。",
+            "speech": "Nā bô tī hoe-ki téng, ē-tàng chiūⁿ-bāng, khak-jīn pue-hâng bô͘-sek í-keng koaiⁿ, bô-soàⁿ bāng-lō͘ í-keng khui.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）",
+                "state": "off"
+              },
+              {
+                "symbol": "wifi",
+                "label": "Wi-Fi（家裡的無線網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "重新選擇你認得的網路，確認連線狀態。",
+            "speech": "Koh soán lí bat ê bāng-lō͘, khòaⁿ liân-siàⁿ ê chōng-thài.",
+            "cues": [
+              {
+                "symbol": "wifi",
+                "label": "選擇熟悉的網路"
+              }
+            ]
+          },
+          {
+            "text": "仍然不能上網時，可以請家人檢查路由器。",
+            "speech": "Nā koh bē-tàng chiūⁿ-bāng, chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "people",
+                "label": "請家人幫忙"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "wifi",
+          "fault"
+        ],
+        [
+          "network",
+          "fault"
+        ]
+      ]
+    },
+    {
+      "id": "bluetooth",
+      "title": "連接藍牙",
+      "speech": "Liân-siàⁿ nâ-gê",
+      "keywords": [
+        "藍牙",
+        "藍芽",
+        "藍牙耳機",
+        "無線耳機",
+        "藍芽耳機"
+      ],
+      "questions": [
+        "藍牙怎麼連",
+        "藍牙按怎用",
+        "怎麼配對耳機",
+        "耳機怎麼連"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/105108",
+        "https://support.google.com/android/answer/9417604?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "進入「藍牙」，打開藍牙開關。",
+            "speech": "Tiám nâ-gê, phah-khui nâ-gê khui-koan.",
+            "cues": [
+              {
+                "symbol": "bluetooth",
+                "label": "藍牙（連接無線耳機）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "讓耳機或配件進入配對模式，再點選它的名稱。",
+            "speech": "Hō͘ hī-ki ia̍h-sī phòe-kiāⁿ chìn-ji̍p phòe-tùi bô͘-sek, koh tiám i ê miâ.",
+            "cues": [
+              {
+                "symbol": "bluetooth",
+                "label": "選擇耳機名稱"
+              }
+            ]
+          },
+          {
+            "text": "確認配件顯示已連線。",
+            "speech": "Khak-jīn phòe-kiāⁿ í-keng liân-siàⁿ.",
+            "cues": [
+              {
+                "symbol": "check",
+                "label": "已連線"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "找「藍牙」或「已連結的裝置」，開啟藍牙。",
+            "speech": "Chhōe nâ-gê ia̍h-sī í-keng liân-kiat ê chong-tì, phah-khui nâ-gê.",
+            "cues": [
+              {
+                "symbol": "bluetooth",
+                "label": "藍牙（連接無線耳機）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "讓配件進入配對模式，選擇新增裝置並點選配件名稱。",
+            "speech": "Hō͘ phòe-kiāⁿ chìn-ji̍p phòe-tùi bô͘-sek, soán sin-chong-tì, koh tiám i ê miâ.",
+            "cues": [
+              {
+                "symbol": "bluetooth",
+                "label": "選擇耳機名稱"
+              }
+            ]
+          },
+          {
+            "text": "依照配件提示完成配對。",
+            "speech": "Chiàu phòe-kiāⁿ ê thê-sī oân-sêng phòe-tùi.",
+            "cues": [
+              {
+                "symbol": "check",
+                "label": "已連線"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "bluetooth",
+          "connect"
+        ],
+        [
+          "bluetooth",
+          "enable"
+        ]
+      ]
+    },
+    {
+      "id": "volume",
+      "title": "調整手機音量",
+      "speech": "Tiâu chhiú-ki ê im-liōng",
+      "keywords": [
+        "音量",
+        "聲音太小",
+        "傷細聲",
+        "鈴聲",
+        "聲音"
+      ],
+      "questions": [
+        "音量怎麼調",
+        "音量按怎調",
+        "聲音怎麼調大"
+      ],
+      "embedding_examples": [
+        "聲音小到聽不清楚，要到哪個設定調大",
+        "這支手機講話的聲音很輕，不知道在哪調",
+        "手機聲音大小的控制在哪裡"
+      ],
+      "sources": [
+        "https://support.apple.com/guide/iphone/adjust-the-volume-iphb71f9b54d/ios",
+        "https://support.google.com/accessibility/android/answer/16323943?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "播放一段影片或聲音，按手機上的音量加號。",
+            "speech": "Pò chi̍t tōaⁿ iáⁿ-phìⁿ ia̍h-sī siaⁿ-im, tiám chhiú-ki ê im-liōng ke-hō.",
+            "cues": [
+              {
+                "symbol": "volume",
+                "label": "手機側邊的音量 + 鍵"
+              }
+            ]
+          },
+          {
+            "text": "慢慢按音量按鈕，調到聽得清楚即可。",
+            "speech": "Bān-bān tiám im-liōng àn-liú, tiâu kàu thiaⁿ ē chheng-chhó to̍h hó.",
+            "cues": [
+              {
+                "symbol": "volume",
+                "label": "音量加減鍵"
+              }
+            ]
+          },
+          {
+            "text": "若是來電沒鈴聲，檢查是否啟用了靜音模式。",
+            "speech": "Nā lâi-tiān bô lêng-siaⁿ, khòaⁿ kám sī chēng-im bô͘-sek.",
+            "cues": [
+              {
+                "symbol": "volume",
+                "label": "鈴聲／靜音"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "播放聲音時，按手機上的音量加號。",
+            "speech": "Pò siaⁿ-im ê sî, tiám chhiú-ki ê im-liōng ke-hō.",
+            "cues": [
+              {
+                "symbol": "volume",
+                "label": "手機側邊的音量 + 鍵"
+              }
+            ]
+          },
+          {
+            "text": "如果出現音量面板，確認調整的是媒體音量。",
+            "speech": "Nā ū im-liōng ōe-bīn, khak-jīn sī mûi-thé im-liōng.",
+            "cues": [
+              {
+                "symbol": "slider",
+                "label": "音量滑桿"
+              }
+            ]
+          },
+          {
+            "text": "若是來電沒鈴聲，檢查鈴聲音量與靜音設定。",
+            "speech": "Nā lâi-tiān bô lêng-siaⁿ, khòaⁿ lêng-siaⁿ im-liōng kap chēng-im siat-tēng.",
+            "cues": [
+              {
+                "symbol": "volume",
+                "label": "鈴聲／靜音"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "volume",
+          "adjust"
+        ],
+        [
+          "volume",
+          "learn"
+        ]
+      ]
+    },
+    {
+      "id": "brightness",
+      "title": "調整螢幕亮度",
+      "speech": "Tiâu pîn-bō͘ ê liāng-tō͘",
+      "keywords": [
+        "亮度",
+        "螢幕太暗",
+        "螢幕太亮",
+        "畫面太暗",
+        "畫面太亮",
+        "螢幕亮度"
+      ],
+      "questions": [
+        "亮度怎麼調",
+        "螢幕暗暗怎麼辦",
+        "螢幕怎麼調亮",
+        "螢幕按怎較光"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/guide/iphone/iph60ba71065/ios",
+        "https://support.google.com/android/answer/9083864"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "找「螢幕顯示與亮度」或「外觀」。",
+            "speech": "Chhōe pîn-bō͘ hián-sī kap liāng-tō͘, ia̍h-sī gōa-koan.",
+            "cues": [
+              {
+                "symbol": "brightness",
+                "label": "螢幕顯示與亮度"
+              }
+            ]
+          },
+          {
+            "text": "拖動亮度滑桿，讓畫面亮度適合你。",
+            "speech": "Thoa liāng-tō͘ ê kut-kán, hō͘ ōe-bīn ê kng tō͘ ha̍p lí.",
+            "cues": [
+              {
+                "symbol": "slider",
+                "label": "亮度滑桿（小太陽）"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "從螢幕上方往下滑兩次，展開快速設定。",
+            "speech": "Tùi pîn-bō͘ téng-bīn ǹg ē kut nn̄g pái, phah-khui khoài-sok siat-tēng.",
+            "cues": [
+              {
+                "symbol": "swipeDown",
+                "label": "從頂端往下滑兩次"
+              }
+            ]
+          },
+          {
+            "text": "找到有太陽圖示的亮度滑桿。",
+            "speech": "Chhōe ū ji̍t-thâu tô͘-sī ê liāng-tō͘ kut-kán.",
+            "cues": [
+              {
+                "symbol": "brightness",
+                "label": "小太陽"
+              }
+            ]
+          },
+          {
+            "text": "慢慢拖動滑桿到舒服的亮度。",
+            "speech": "Bān-bān thoa kut-kán kàu lí kah-ì ê liāng-tō͘.",
+            "cues": [
+              {
+                "symbol": "slider",
+                "label": "亮度滑桿"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "brightness",
+          "adjust"
+        ],
+        [
+          "brightness",
+          "learn"
+        ]
+      ]
+    },
+    {
+      "id": "text_size",
+      "title": "放大手機文字",
+      "speech": "Pàng tōa chhiú-ki ê jī",
+      "keywords": [
+        "字體",
+        "文字大小",
+        "字型",
+        "字太小",
+        "字看不清楚",
+        "放大文字",
+        "放大字"
+      ],
+      "questions": [
+        "字體怎麼放大",
+        "字太小怎麼辦",
+        "手機字按怎變大"
+      ],
+      "embedding_examples": [
+        "讀手機文字要把螢幕貼近眼睛",
+        "看聊天內容時得湊近螢幕才能讀清楚",
+        "讀一段訊息要瞇眼才看得清楚",
+        "看手機上的字要拿得很近才看得到",
+        "看手機文字很吃力，想讓字變大"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/guide/iphone/iphd6804774e/ios",
+        "https://support.google.com/accessibility/answer/11183305?hl=zh-Tant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "找「螢幕顯示與亮度」或「外觀」，再找文字大小。",
+            "speech": "Chhōe pîn-bō͘ hián-sī kap liāng-tō͘, ia̍h-sī gōa-koan, koh chhōe jī ê tōa-sè.",
+            "cues": [
+              {
+                "symbol": "textSize",
+                "label": "文字大小"
+              }
+            ]
+          },
+          {
+            "text": "往右移動滑桿，直到文字夠大。部分 App 不一定會跟著變大。",
+            "speech": "Kut-kán ǹg chiàⁿ-pêng thoa, kàu jī tōa-sè ha̍p lí. Ū ê thêng-sek bô it-tēng tè tōa.",
+            "cues": [
+              {
+                "symbol": "slider",
+                "label": "往右拉讓字變大"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "在設定的搜尋欄找「字體大小」或「字型大小」。",
+            "speech": "Tī siat-tēng ê chhiau-chhōe lân chhōe jī ê tōa-sè.",
+            "cues": [
+              {
+                "symbol": "search",
+                "label": "搜尋字體大小"
+              }
+            ]
+          },
+          {
+            "text": "拖動滑桿並查看預覽，調到看得清楚為止。",
+            "speech": "Thoa kut-kán koh khòaⁿ ī-lám, tiâu kàu khòaⁿ ē chheng-chhó.",
+            "cues": [
+              {
+                "symbol": "textSize",
+                "label": "調整字的大小"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "textsize",
+          "adjust"
+        ],
+        [
+          "textsize",
+          "learn"
+        ]
+      ]
+    },
+    {
+      "id": "line_photo",
+      "title": "用 LINE 傳照片",
+      "speech": "Iōng Lài thoân siòng-phìⁿ",
+      "keywords": [
+        "傳照片",
+        "傳相片",
+        "傳圖片",
+        "傳相",
+        "傳圖",
+        "寄相片",
+        "寄照片",
+        "line照片"
+      ],
+      "questions": [
+        "line怎麼傳相片",
+        "用賴怎麼傳照片",
+        "line按怎傳照片",
+        "line怎麼傳圖片"
+      ],
+      "sources": [
+        "https://help.line.me/line/smartphone?contentId=10002545&lang=zh-Hant"
+      ],
+      "steps": {
+        "common": [
+          {
+            "text": "打開 LINE，選擇要傳給的家人或朋友的聊天室。",
+            "speech": "Phah-khui Lài, soán lí beh thoân hō͘ ê ka-jîn ia̍h-sī pêng-iú ê liâu-thian-sek.",
+            "cues": [
+              {
+                "symbol": "message",
+                "label": "LINE 聊天訊息"
+              }
+            ]
+          },
+          {
+            "text": "找聊天畫面下方的照片圖示，點一下。",
+            "speech": "Chhōe liâu-thian ōe-bīn ē-bīn ê siòng-phìⁿ tô͘-sī, tiám chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "照片圖案"
+              }
+            ]
+          },
+          {
+            "text": "選擇要分享的照片。",
+            "speech": "Soán lí beh hun-hióng ê siòng-phìⁿ.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "選擇照片"
+              }
+            ]
+          },
+          {
+            "text": "確認收件人與照片都正確，再點傳送圖示。",
+            "speech": "Khak-jīn siu-kiāⁿ-jîn kap siòng-phìⁿ lóng tio̍h, koh tiám thoân-sàng tô͘-sī.",
+            "cues": [
+              {
+                "symbol": "send",
+                "label": "傳送（箭頭圖案）"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "photo",
+          "send"
+        ],
+        [
+          "line",
+          "photo",
+          "send"
+        ]
+      ]
+    },
+    {
+      "id": "flashlight",
+      "title": "使用手電筒",
+      "speech": "Iōng chhiú-tiān-tâng",
+      "keywords": [
+        "手電筒",
+        "手電仔",
+        "電筒",
+        "電火",
+        "閃光燈"
+      ],
+      "questions": [
+        "手電筒怎麼開",
+        "手電筒按怎開",
+        "怎麼關手電筒"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/105001",
+        "https://support.google.com/android/answer/9083864"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "從右上角往下滑開啟控制中心；有主畫面按鈕的機型從底部向上滑。",
+            "speech": "Tùi chiàⁿ téng-kak ǹg ē kut, nā ū chú ōe-bīn àn-liú, tō tùi ē-bīn ǹg téng kut.",
+            "cues": [
+              {
+                "symbol": "swipeDown",
+                "label": "右上角往下滑"
+              },
+              {
+                "symbol": "swipeUp",
+                "label": "有主畫面鍵：底部往上滑"
+              }
+            ]
+          },
+          {
+            "text": "點手電筒圖示開燈，再點一次就能關掉。",
+            "speech": "Tiám chhiú-tiān-tâng tô͘-sī khui tiān-hóe, koh tiám chi̍t ē tō ē-tàng khìm-tiāu.",
+            "cues": [
+              {
+                "symbol": "flashlight",
+                "label": "手電筒圖案"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "從螢幕上方往下滑兩次，展開快速設定。",
+            "speech": "Tùi pîn-bō͘ téng-bīn ǹg ē kut nn̄g pái, phah-khui khoài-sok siat-tēng.",
+            "cues": [
+              {
+                "symbol": "swipeDown",
+                "label": "從頂端往下滑兩次"
+              }
+            ]
+          },
+          {
+            "text": "找到手電筒圖示，點一下開燈，再點一次關燈。",
+            "speech": "Chhōe chhiú-tiān-tâng tô͘-sī, tiám chi̍t ē khui tiān-hóe, koh tiám chi̍t ē khìm-tiāu.",
+            "cues": [
+              {
+                "symbol": "flashlight",
+                "label": "手電筒圖案"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "flashlight",
+          "enable"
+        ],
+        [
+          "flashlight",
+          "learn"
+        ]
+      ]
+    },
+    {
+      "id": "airplane_mode",
+      "title": "不小心開到飛航模式",
+      "speech": "Pue-hâng bô͘-sek",
+      "keywords": [
+        "飛航模式",
+        "飛航",
+        "飛機模式",
+        "開到飛航",
+        "小飛機"
+      ],
+      "questions": [
+        "不小心開到飛航",
+        "不小心開到飛航模式",
+        "飛航模式怎麼關",
+        "飛航模式開了"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/108785",
+        "https://support.apple.com/zh-tw/109323",
+        "https://support.google.com/googleplay/answer/2651367?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，找齒輪圖案的「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "設定裡找「飛航模式」。",
+            "speech": "Tī siat-tēng chhōe pue-hâng bô͘-sek.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）"
+              }
+            ]
+          },
+          {
+            "text": "看看畫面上方有沒有小飛機。如果不在飛機上，而且允許上網，才關掉誤開的飛航模式。",
+            "speech": "Khòaⁿ chhiú-ki téng-bīn kám ū hoe-ki. Nā bô tī hoe-ki téng, ē-tàng chiūⁿ-bāng, chiah kā pue-hâng bô͘-sek koaiⁿ--tiāu.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）",
+                "state": "off"
+              }
+            ]
+          },
+          {
+            "text": "回到原本的 App，看看能不能上網。如果還是不行，請家人幫忙。",
+            "speech": "Tńg khì goân-pún ê thêng-sek, khòaⁿ kám ē-tàng chiūⁿ-bāng. Nā koh bē-tàng, chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "check",
+                "label": "確認能否上網"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "回到手機主畫面，找齒輪圖案的「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "設定裡找「網路和網際網路」或「連線」，再找「飛航模式」。",
+            "speech": "Tī siat-tēng chhōe pue-hâng bô͘-sek.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）"
+              }
+            ]
+          },
+          {
+            "text": "看看畫面上方有沒有小飛機。如果不在飛機上，而且允許上網，才關掉誤開的飛航模式。",
+            "speech": "Khòaⁿ chhiú-ki téng-bīn kám ū hoe-ki. Nā bô tī hoe-ki téng, ē-tàng chiūⁿ-bāng, chiah kā pue-hâng bô͘-sek koaiⁿ--tiāu.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）",
+                "state": "off"
+              }
+            ]
+          },
+          {
+            "text": "回到原本的 App，看看能不能上網。如果還是不行，請家人幫忙。",
+            "speech": "Tńg khì goân-pún ê thêng-sek, khòaⁿ kám ē-tàng chiūⁿ-bāng. Nā koh bē-tàng, chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "check",
+                "label": "確認能否上網"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "airplane",
+          "enable"
+        ],
+        [
+          "airplane",
+          "learn"
+        ],
+        [
+          "airplane",
+          "fault"
+        ]
+      ]
+    },
+    {
+      "id": "mobile_data",
+      "title": "手機門號的網路沒開",
+      "speech": "Chhiú-ki bāng-lō͘ bô khui",
+      "keywords": [
+        "行動數據",
+        "行動網路",
+        "關掉網路",
+        "網路關掉",
+        "數據沒開",
+        "網路沒開",
+        "手機網路關了"
+      ],
+      "questions": [
+        "關掉網路",
+        "行動數據沒開",
+        "不小心關掉網路",
+        "行動數據怎麼開"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/108785",
+        "https://support.apple.com/zh-tw/109323",
+        "https://support.google.com/googleplay/answer/2651367?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，找齒輪圖案的「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "在「設定」裡點「行動服務」，再找「行動數據」。",
+            "speech": "Tī siat-tēng chhōe hêng-tōng sò͘-kù.",
+            "cues": [
+              {
+                "symbol": "cellular",
+                "label": "行動數據（門號的網路）"
+              }
+            ]
+          },
+          {
+            "text": "沒有家裡的 Wi-Fi 時，如果門號有上網服務且你願意使用，才打開行動數據。可能會產生費用。",
+            "speech": "Nā bô bô-soàⁿ bāng-lō͘, lí ū chiūⁿ-bāng ê ho̍k-bū, lí goān-ì, chiah phah-khui hêng-tōng sò͘-kù. Khó-lêng tio̍h ài chîⁿ.",
+            "cues": [
+              {
+                "symbol": "cellular",
+                "label": "行動數據（門號的網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "回到原本的 App，看看能不能上網。如果還是不行，請家人幫忙。",
+            "speech": "Tńg khì goân-pún ê thêng-sek, khòaⁿ kám ē-tàng chiūⁿ-bāng. Nā koh bē-tàng, chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "check",
+                "label": "確認能否上網"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "回到手機主畫面，找齒輪圖案的「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "在「設定」裡找「網路和網際網路」或「連線」，再找「行動數據」。",
+            "speech": "Tī siat-tēng chhōe hêng-tōng sò͘-kù.",
+            "cues": [
+              {
+                "symbol": "cellular",
+                "label": "行動數據（門號的網路）"
+              }
+            ]
+          },
+          {
+            "text": "沒有家裡的 Wi-Fi 時，如果門號有上網服務且你願意使用，才打開行動數據。可能會產生費用。",
+            "speech": "Nā bô bô-soàⁿ bāng-lō͘, lí ū chiūⁿ-bāng ê ho̍k-bū, lí goān-ì, chiah phah-khui hêng-tōng sò͘-kù. Khó-lêng tio̍h ài chîⁿ.",
+            "cues": [
+              {
+                "symbol": "cellular",
+                "label": "行動數據（門號的網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "回到原本的 App，看看能不能上網。如果還是不行，請家人幫忙。",
+            "speech": "Tńg khì goân-pún ê thêng-sek, khòaⁿ kám ē-tàng chiūⁿ-bāng. Nā koh bē-tàng, chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "check",
+                "label": "確認能否上網"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "cellular",
+          "enable"
+        ],
+        [
+          "cellular",
+          "fault"
+        ],
+        [
+          "cellular",
+          "learn"
+        ],
+        [
+          "network",
+          "enable"
+        ]
+      ]
+    },
+    {
+      "id": "message_troubleshoot",
+      "title": "檢查網路與訊息傳送",
+      "speech": "Khòaⁿ bāng-lō͘ kap sìn-sit",
+      "keywords": [
+        "傳不出去",
+        "傳袂出去",
+        "傳送失敗",
+        "沒辦法傳",
+        "無法傳",
+        "不能傳",
+        "傳袂出",
+        "訊息送不出去"
+      ],
+      "questions": [
+        "沒辦法傳東西",
+        "LINE傳不出去",
+        "傳訊息傳不出去",
+        "關掉網路沒辦法傳東西",
+        "照片傳不出去",
+        "LINE傳送失敗"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/108785",
+        "https://support.apple.com/zh-tw/109323",
+        "https://support.google.com/googleplay/answer/2651367?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，找齒輪圖案的「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "設定裡找「飛航模式」。",
+            "speech": "Tī siat-tēng chhōe pue-hâng bô͘-sek.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）"
+              }
+            ]
+          },
+          {
+            "text": "看看畫面上方有沒有小飛機。如果不在飛機上，而且允許上網，才關掉誤開的飛航模式。",
+            "speech": "Khòaⁿ chhiú-ki téng-bīn kám ū hoe-ki. Nā bô tī hoe-ki téng, ē-tàng chiūⁿ-bāng, chiah kā pue-hâng bô͘-sek koaiⁿ--tiāu.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）",
+                "state": "off"
+              }
+            ]
+          },
+          {
+            "text": "在設定找 Wi-Fi，打開後選你認得的網路，例如家裡的網路。",
+            "speech": "Tī siat-tēng chhōe bô-soàⁿ bāng-lō͘, phah-khui, soán lí bat ê bāng-lō͘.",
+            "cues": [
+              {
+                "symbol": "wifi",
+                "label": "Wi-Fi（家裡的無線網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "在「設定」裡點「行動服務」，再找「行動數據」。",
+            "speech": "Tī siat-tēng chhōe hêng-tōng sò͘-kù.",
+            "cues": [
+              {
+                "symbol": "cellular",
+                "label": "行動數據（門號的網路）"
+              }
+            ]
+          },
+          {
+            "text": "沒有家裡的 Wi-Fi 時，如果門號有上網服務且你願意使用，才打開行動數據。可能會產生費用。",
+            "speech": "Nā bô bô-soàⁿ bāng-lō͘, lí ū chiūⁿ-bāng ê ho̍k-bū, lí goān-ì, chiah phah-khui hêng-tōng sò͘-kù. Khó-lêng tio̍h ài chîⁿ.",
+            "cues": [
+              {
+                "symbol": "cellular",
+                "label": "行動數據（門號的網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "回到 LINE，先看訊息是否已送出。確認沒有送出才手動重試。",
+            "speech": "Tńg khì Lài, khòaⁿ sìn-sit kám í-keng thoân chhut-khì. Khak-jīn iáu-bē thoân chiah koh chhì.",
+            "cues": [
+              {
+                "symbol": "message",
+                "label": "LINE 聊天訊息"
+              },
+              {
+                "symbol": "send",
+                "label": "確認沒送出才重試"
+              }
+            ]
+          },
+          {
+            "text": "如果仍不能傳訊息，請家人幫忙。一般電話簡訊也要檢查門號訊號。",
+            "speech": "Nā koh bē-tàng thoân sìn-sit, chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "people",
+                "label": "請家人幫忙"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "回到手機主畫面，找齒輪圖案的「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "設定裡找「網路和網際網路」或「連線」，再找「飛航模式」。",
+            "speech": "Tī siat-tēng chhōe pue-hâng bô͘-sek.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）"
+              }
+            ]
+          },
+          {
+            "text": "看看畫面上方有沒有小飛機。如果不在飛機上，而且允許上網，才關掉誤開的飛航模式。",
+            "speech": "Khòaⁿ chhiú-ki téng-bīn kám ū hoe-ki. Nā bô tī hoe-ki téng, ē-tàng chiūⁿ-bāng, chiah kā pue-hâng bô͘-sek koaiⁿ--tiāu.",
+            "cues": [
+              {
+                "symbol": "airplane",
+                "label": "飛航模式（飛機圖案）",
+                "state": "off"
+              }
+            ]
+          },
+          {
+            "text": "在設定找 Wi-Fi，打開後選你認得的網路，例如家裡的網路。",
+            "speech": "Tī siat-tēng chhōe bô-soàⁿ bāng-lō͘, phah-khui, soán lí bat ê bāng-lō͘.",
+            "cues": [
+              {
+                "symbol": "wifi",
+                "label": "Wi-Fi（家裡的無線網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "在「設定」裡找「網路和網際網路」或「連線」，再找「行動數據」。",
+            "speech": "Tī siat-tēng chhōe hêng-tōng sò͘-kù.",
+            "cues": [
+              {
+                "symbol": "cellular",
+                "label": "行動數據（門號的網路）"
+              }
+            ]
+          },
+          {
+            "text": "沒有家裡的 Wi-Fi 時，如果門號有上網服務且你願意使用，才打開行動數據。可能會產生費用。",
+            "speech": "Nā bô bô-soàⁿ bāng-lō͘, lí ū chiūⁿ-bāng ê ho̍k-bū, lí goān-ì, chiah phah-khui hêng-tōng sò͘-kù. Khó-lêng tio̍h ài chîⁿ.",
+            "cues": [
+              {
+                "symbol": "cellular",
+                "label": "行動數據（門號的網路）",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "回到 LINE，先看訊息是否已送出。確認沒有送出才手動重試。",
+            "speech": "Tńg khì Lài, khòaⁿ sìn-sit kám í-keng thoân chhut-khì. Khak-jīn iáu-bē thoân chiah koh chhì.",
+            "cues": [
+              {
+                "symbol": "message",
+                "label": "LINE 聊天訊息"
+              },
+              {
+                "symbol": "send",
+                "label": "確認沒送出才重試"
+              }
+            ]
+          },
+          {
+            "text": "如果仍不能傳訊息，請家人幫忙。一般電話簡訊也要檢查門號訊號。",
+            "speech": "Nā koh bē-tàng thoân sìn-sit, chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "people",
+                "label": "請家人幫忙"
+              }
+            ]
+          }
+        ]
+      },
+      "semantic": [
+        [
+          "line",
+          "fault"
+        ],
+        [
+          "message",
+          "fault"
+        ],
+        [
+          "photo",
+          "fault"
+        ]
+      ]
+    },
+    {
+      "id": "home_screen",
+      "title": "回到手機主畫面",
+      "speech": "Tńg khì chhiú-ki chú ōe-bīn",
+      "keywords": [
+        "回主畫面",
+        "回桌面",
+        "回首頁",
+        "手機桌面",
+        "主畫面怎麼回"
+      ],
+      "questions": [
+        "怎麼回到主畫面",
+        "手機怎麼回桌面",
+        "手機首頁按怎回"
+      ],
+      "semantic": [
+        [
+          "home",
+          "return"
+        ],
+        [
+          "home",
+          "find"
+        ],
+        [
+          "home",
+          "learn"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/118408",
+        "https://support.google.com/android/answer/9079646?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "有圓形主畫面按鈕的手機按一下；沒有的話，從畫面最底端往上滑一下再放開。",
+            "speech": "Ū chú ōe-bīn àn-liú ê chhiú-ki, tiám chi̍t ē. Nā bô, tùi ē-bīn ǹg téng kut chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "home",
+                "label": "主畫面（首頁）"
+              },
+              {
+                "symbol": "swipeUp",
+                "label": "從螢幕底部往上滑"
+              }
+            ]
+          },
+          {
+            "text": "看到平常的 App 圖案，就回到主畫面了。",
+            "speech": "Khòaⁿ-tio̍h pêng-siông ê thêng-sek tô͘, tō tńg khì chú ōe-bīn--ah.",
+            "cues": [
+              {
+                "symbol": "apps",
+                "label": "最近使用的 App"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "如果底下有首頁按鈕，點一下。使用手勢操作的手機，從最底端往上滑一下。",
+            "speech": "Nā ū chú ōe-bīn àn-liú, tiám chi̍t ē. Nā bô, tùi ē-bīn ǹg téng kut chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "home",
+                "label": "主畫面（首頁）"
+              },
+              {
+                "symbol": "swipeUp",
+                "label": "從螢幕底部往上滑"
+              }
+            ]
+          },
+          {
+            "text": "看到平常的 App 圖案，就回到主畫面了。",
+            "speech": "Khòaⁿ-tio̍h pêng-siông ê thêng-sek tô͘, tō tńg khì chú ōe-bīn--ah.",
+            "cues": [
+              {
+                "symbol": "apps",
+                "label": "最近使用的 App"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "switch_apps",
+      "title": "切換原本的 App",
+      "speech": "Koh khì goân-pún ê thêng-sek",
+      "keywords": [
+        "切換app",
+        "切換程式",
+        "切回app",
+        "回原本app",
+        "切換畫面",
+        "切回去"
+      ],
+      "questions": [
+        "app怎麼切換",
+        "怎麼切回原本的app",
+        "怎麼回到剛剛的程式"
+      ],
+      "semantic": [
+        [
+          "app",
+          "switch"
+        ],
+        [
+          "app",
+          "return",
+          "switch"
+        ],
+        [
+          "switch",
+          "learn"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/118408",
+        "https://support.google.com/android/answer/9079646?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "有圓形主畫面按鈕的手機連按兩下；沒有的話，從最底端往上滑到中間停一下。",
+            "speech": "Ū chú ōe-bīn àn-liú, tiám nn̄g ē. Nā bô, tùi ē-bīn ǹg téng kut, tī tiong-ng pha̍uh chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "apps",
+                "label": "最近使用的 App"
+              },
+              {
+                "symbol": "swipeUp",
+                "label": "從螢幕底部往上滑"
+              }
+            ]
+          },
+          {
+            "text": "左右滑動小畫面，找到剛才用的 App，再點一下。",
+            "speech": "Kut tó-pêng ia̍h-sī chiàⁿ-pêng, chhōe tú-chiah iōng ê thêng-sek, koh tiám chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "apps",
+                "label": "最近使用的 App"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "有最近使用的 App 按鈕就點一下；用手勢的手機從底端往上滑並停一下。",
+            "speech": "Nā ū chòe-kīn iōng ê thêng-sek àn-liú, tiám chi̍t ē. Nā bô, tùi ē-bīn ǹg téng kut, pha̍uh chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "apps",
+                "label": "最近使用的 App"
+              },
+              {
+                "symbol": "swipeUp",
+                "label": "從螢幕底部往上滑"
+              }
+            ]
+          },
+          {
+            "text": "左右滑動小畫面，找到剛才用的 App，再點一下。",
+            "speech": "Kut tó-pêng ia̍h-sī chiàⁿ-pêng, chhōe tú-chiah iōng ê thêng-sek, koh tiám chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "apps",
+                "label": "最近使用的 App"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "find_app",
+      "title": "找不到已安裝的 App",
+      "speech": "Chhōe bē tio̍h thêng-sek",
+      "keywords": [
+        "找不到app",
+        "找app",
+        "找程式",
+        "app不見",
+        "程式不見",
+        "安裝好的app"
+      ],
+      "questions": [
+        "下載的app去哪裡",
+        "怎麼找已安裝的app",
+        "找不到應用程式"
+      ],
+      "semantic": [
+        [
+          "app",
+          "find"
+        ],
+        [
+          "app",
+          "download",
+          "find"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/120630",
+        "https://support.google.com/android/answer/9079646?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "有圓形主畫面按鈕的手機按一下；沒有的話，從畫面最底端往上滑一下再放開。",
+            "speech": "Ū chú ōe-bīn àn-liú ê chhiú-ki, tiám chi̍t ē. Nā bô, tùi ē-bīn ǹg téng kut chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "home",
+                "label": "主畫面（首頁）"
+              },
+              {
+                "symbol": "swipeUp",
+                "label": "從螢幕底部往上滑"
+              }
+            ]
+          },
+          {
+            "text": "從主畫面中間往下滑，打開搜尋。",
+            "speech": "Tùi chú ōe-bīn tiong-ng ǹg ē kut, phah-khui chhiau-chhōe.",
+            "cues": [
+              {
+                "symbol": "swipeDown",
+                "label": "主畫面中間往下滑"
+              },
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              }
+            ]
+          },
+          {
+            "text": "輸入 App 的名稱，有找到再點開。找不到不代表一定被刪掉。",
+            "speech": "Su-ji̍p thêng-sek ê miâ, ū chhōe tio̍h chiah phah-khui.",
+            "cues": [
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "如果底下有首頁按鈕，點一下。使用手勢操作的手機，從最底端往上滑一下。",
+            "speech": "Nā ū chú ōe-bīn àn-liú, tiám chi̍t ē. Nā bô, tùi ē-bīn ǹg téng kut chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "home",
+                "label": "主畫面（首頁）"
+              },
+              {
+                "symbol": "swipeUp",
+                "label": "從螢幕底部往上滑"
+              }
+            ]
+          },
+          {
+            "text": "從主畫面往上滑，或點應用程式列表。",
+            "speech": "Tùi chú ōe-bīn ǹg téng kut, ia̍h-sī tiám thêng-sek ê lian-toaⁿ.",
+            "cues": [
+              {
+                "symbol": "swipeUp",
+                "label": "從螢幕底部往上滑"
+              },
+              {
+                "symbol": "apps",
+                "label": "最近使用的 App"
+              }
+            ]
+          },
+          {
+            "text": "在搜尋欄輸入 App 的名稱，有找到再點開。",
+            "speech": "Su-ji̍p thêng-sek ê miâ, ū chhōe tio̍h chiah phah-khui.",
+            "cues": [
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "install_app",
+      "title": "下載新的 App",
+      "speech": "Hā-chài sin ê thêng-sek",
+      "keywords": [
+        "下載app",
+        "安裝app",
+        "下載程式",
+        "裝app",
+        "appstore",
+        "play商店"
+      ],
+      "questions": [
+        "app怎麼下載",
+        "怎麼安裝應用程式",
+        "手機怎麼裝新程式"
+      ],
+      "semantic": [
+        [
+          "app",
+          "download"
+        ],
+        [
+          "store",
+          "download"
+        ],
+        [
+          "store",
+          "find"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/102590",
+        "https://support.google.com/googleplay/answer/113409?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "打開藍色的 App Store，點搜尋並輸入想找的 App。",
+            "speech": "Phah-khui nâ-sek ê thêng-sek tiàm, tiám chhiau-chhōe, su-ji̍p miâ.",
+            "cues": [
+              {
+                "symbol": "store",
+                "label": "App Store"
+              },
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              }
+            ]
+          },
+          {
+            "text": "免費 App 通常顯示取得。如要求付費或訂閱，不確定就先停下。",
+            "speech": "Bián-hùi ê thêng-sek khòaⁿ tio̍h chhú-tit. Nā ài chîⁿ, bô khak-tēng tō thêng--lo̍h-lâi.",
+            "cues": [
+              {
+                "symbol": "download",
+                "label": "下載項目"
+              }
+            ]
+          },
+          {
+            "text": "核對名稱及開發者，確認不需付費才安裝。不要透過陌生人傳的連結下載。",
+            "speech": "Khak-jīn miâ kap khai-hoat ê lâng, bô ài chîⁿ chiah an-chong. M̄-thang tùi seⁿ-hūn lâng ê liân-kiat hā-chài.",
+            "cues": [
+              {
+                "symbol": "store",
+                "label": "App 商店"
+              },
+              {
+                "symbol": "download",
+                "label": "下載項目"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "打開 Google Play 商店，點搜尋並輸入想找的 App。",
+            "speech": "Phah-khui thêng-sek tiàm, tiám chhiau-chhōe, su-ji̍p miâ.",
+            "cues": [
+              {
+                "symbol": "store",
+                "label": "Google Play 商店"
+              },
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              }
+            ]
+          },
+          {
+            "text": "確認是要找的 App。免費 App 通常顯示安裝。",
+            "speech": "Khak-jīn sī lí beh chhōe ê thêng-sek, tiám an-chong.",
+            "cues": [
+              {
+                "symbol": "download",
+                "label": "下載項目"
+              }
+            ]
+          },
+          {
+            "text": "核對名稱及開發者，確認不需付費才安裝。不要透過陌生人傳的連結下載。",
+            "speech": "Khak-jīn miâ kap khai-hoat ê lâng, bô ài chîⁿ chiah an-chong. M̄-thang tùi seⁿ-hūn lâng ê liân-kiat hā-chài.",
+            "cues": [
+              {
+                "symbol": "store",
+                "label": "App 商店"
+              },
+              {
+                "symbol": "download",
+                "label": "下載項目"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "find_files",
+      "title": "尋找下載的檔案",
+      "speech": "Chhōe hā-chài ê tóng-àn",
+      "keywords": [
+        "下載檔案",
+        "找檔案",
+        "找文件",
+        "檔案在哪",
+        "pdf在哪",
+        "下載項目"
+      ],
+      "questions": [
+        "下載的檔案去哪裡",
+        "怎麼找下載的檔案",
+        "手機找不到文件"
+      ],
+      "semantic": [
+        [
+          "file",
+          "find"
+        ],
+        [
+          "file",
+          "download",
+          "find"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/102440",
+        "https://support.google.com/android/answer/9110661?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "到主畫面找藍色資料夾圖案的「檔案」App。",
+            "speech": "Tī chú ōe-bīn chhōe tóng-àn thêng-sek.",
+            "cues": [
+              {
+                "symbol": "folder",
+                "label": "檔案／我的檔案"
+              }
+            ]
+          },
+          {
+            "text": "進入瀏覽，找下載項目；也可以查看 iCloud 雲碟。",
+            "speech": "Tiám liû-lám, chhōe hā-chài ê hāng-bo̍k.",
+            "cues": [
+              {
+                "symbol": "download",
+                "label": "下載項目"
+              }
+            ]
+          },
+          {
+            "text": "按照名稱或下載日期找檔案；不確定時不要刪除。",
+            "speech": "Chiàu miâ ia̍h-sī ji̍t-kî chhōe tóng-àn. Bô khak-tēng tō m̄-thang siat-tû.",
+            "cues": [
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "到主畫面找「Files」、「檔案」或「我的檔案」。",
+            "speech": "Tī chú ōe-bīn chhōe tóng-àn thêng-sek.",
+            "cues": [
+              {
+                "symbol": "folder",
+                "label": "檔案／我的檔案"
+              }
+            ]
+          },
+          {
+            "text": "進入下載或文件的分類，找剛下載的檔案。",
+            "speech": "Tiám hā-chài ê hāng-bo̍k, chhōe tú-chiah hā-chài ê tóng-àn.",
+            "cues": [
+              {
+                "symbol": "download",
+                "label": "下載項目"
+              }
+            ]
+          },
+          {
+            "text": "按照名稱或下載日期找檔案；不確定時不要刪除。",
+            "speech": "Chiàu miâ ia̍h-sī ji̍t-kî chhōe tóng-àn. Bô khak-tēng tō m̄-thang siat-tû.",
+            "cues": [
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "find_photos",
+      "title": "尋找手機裡的照片",
+      "speech": "Chhōe chhiú-ki lāi ê siòng-phìⁿ",
+      "keywords": [
+        "找照片",
+        "找相片",
+        "照片在哪",
+        "相片不見",
+        "相簿在哪",
+        "照片不見"
+      ],
+      "questions": [
+        "照片去哪裡了",
+        "手機怎麼找照片",
+        "相片在哪裡"
+      ],
+      "semantic": [
+        [
+          "photo",
+          "find"
+        ],
+        [
+          "photo",
+          "find",
+          "save"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/guide/iphone/-iph392d77d5f/ios",
+        "https://support.google.com/photos/answer/6306652?co=GENIE.Platform%3DAndroid&hl=zh-Hant-TW"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "打開彩色花朵圖案的「照片」。",
+            "speech": "Phah-khui siòng-phìⁿ thêng-sek.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "照片／相簿"
+              }
+            ]
+          },
+          {
+            "text": "先看圖庫或最近的照片，也可用放大鏡搜尋日期。",
+            "speech": "Seng khòaⁿ chòe-kīn ê siòng-phìⁿ, ia̍h-sī chhiau-chhōe ji̍t-kî.",
+            "cues": [
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              },
+              {
+                "symbol": "photo",
+                "label": "照片／相簿"
+              }
+            ]
+          },
+          {
+            "text": "如果是別人傳來但還未儲存的照片，回到原本的聊天室尋找。",
+            "speech": "Nā sī pa̍t-lâng thoân lâi, iáu-bē kì khí-lâi, tńg khì liâu-thian-sek chhōe.",
+            "cues": [
+              {
+                "symbol": "message",
+                "label": "聊天室"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "打開手機的「相簿」、「相片」或 Google 相簿。",
+            "speech": "Phah-khui chhiú-ki ê siòng-phìⁿ thêng-sek.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "照片／相簿"
+              }
+            ]
+          },
+          {
+            "text": "先看最近的照片，也可依日期找；Google 相簿搜尋可能只包含已備份照片。",
+            "speech": "Seng khòaⁿ chòe-kīn ê siòng-phìⁿ, ia̍h-sī chiàu ji̍t-kî chhōe.",
+            "cues": [
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              },
+              {
+                "symbol": "photo",
+                "label": "照片／相簿"
+              }
+            ]
+          },
+          {
+            "text": "如果還沒把別人傳來的照片儲存，回到原本的聊天室找。",
+            "speech": "Nā iáu-bē kì khí-lâi, tńg khì liâu-thian-sek chhōe.",
+            "cues": [
+              {
+                "symbol": "message",
+                "label": "聊天室"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "line_received_photo",
+      "title": "找家人傳來的照片",
+      "speech": "Chhōe ka-jîn thoân lâi ê siòng-phìⁿ",
+      "keywords": [
+        "家人傳來的照片",
+        "收到的照片",
+        "傳來的相片",
+        "line照片不見"
+      ],
+      "questions": [
+        "line收到的照片去哪裡",
+        "家人傳來的照片怎麼找",
+        "line相片怎麼存"
+      ],
+      "semantic": [
+        [
+          "photo",
+          "receive",
+          "find"
+        ],
+        [
+          "photo",
+          "receive",
+          "save"
+        ],
+        [
+          "photo",
+          "receive"
+        ],
+        [
+          "line",
+          "photo",
+          "find"
+        ],
+        [
+          "line",
+          "photo",
+          "save"
+        ]
+      ],
+      "sources": [
+        "https://help.line.me/line/smartphone/sp?contentId=20008461&lang=zh-Hant"
+      ],
+      "steps": {
+        "common": [
+          {
+            "text": "打開 LINE，進入傳照片給你的那位家人的聊天室。",
+            "speech": "Phah-khui Lài, chìn-ji̍p thoân siòng-phìⁿ hō͘ lí ê ka-jîn ê liâu-thian-sek.",
+            "cues": [
+              {
+                "symbol": "message",
+                "label": "聊天室"
+              }
+            ]
+          },
+          {
+            "text": "在聊天紀錄找相片，或從聊天室上方選單進入照片和影片。",
+            "speech": "Tī liâu-thian kì-lo̍k chhōe siòng-phìⁿ, ia̍h-sī tiám téng-bīn ê soán-toaⁿ.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "照片／相簿"
+              }
+            ]
+          },
+          {
+            "text": "點照片放大看。若已無法開啟，可請家人重新傳一張。",
+            "speech": "Tiám siòng-phìⁿ pàng tōa khòaⁿ. Nā bē-tàng phah-khui, chhiánn ka-jîn koh thoân chi̍t tiuⁿ.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "照片／相簿"
+              }
+            ]
+          },
+          {
+            "text": "想留在手機時，再依畫面選擇儲存。不要刪除原本的聊天室。",
+            "speech": "Beh kì tī chhiú-ki lāi, chiàu ōe-bīn soán kì khí-lâi. M̄-thang siat-tû liâu-thian-sek.",
+            "cues": [
+              {
+                "symbol": "download",
+                "label": "下載項目"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "scan_qr",
+      "title": "掃描 QR Code",
+      "speech": "Sàu-miâu tiâu-bé",
+      "keywords": [
+        "掃描qr",
+        "掃描條碼",
+        "掃碼",
+        "qrcode",
+        "qr圖碼",
+        "二維碼"
+      ],
+      "questions": [
+        "qrcode怎麼掃",
+        "手機怎麼掃條碼",
+        "黑白方格按怎掃"
+      ],
+      "semantic": [
+        [
+          "qr",
+          "scan"
+        ],
+        [
+          "qr",
+          "learn"
+        ],
+        [
+          "qr",
+          "camera"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/guide/iphone/iphe8bda8762/27/ios/27",
+        "https://support.google.com/camerafromgoogle/answer/12033278?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "打開相機，使用一般拍照模式。",
+            "speech": "Phah-khui siòng-ki, iōng pêng-siông phah-siòng ê bô͘-sek.",
+            "cues": [
+              {
+                "symbol": "camera",
+                "label": "相機"
+              }
+            ]
+          },
+          {
+            "text": "讓方形黑白條碼完整出現在相機畫面，不用按拍照。",
+            "speech": "Hō͘ tiâu-bé chhut-hiān tī siòng-ki ōe-bīn, m̄-bián phah-siòng.",
+            "cues": [
+              {
+                "symbol": "qr",
+                "label": "QR Code（黑白方格）"
+              }
+            ]
+          },
+          {
+            "text": "先看看出現的網址與用途。陌生的付款、登入或下載要求先不要點。",
+            "speech": "Seng khòaⁿ bāng-chí kap iōng-tô͘. Nā bô bat, m̄-thang tiám.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "打開相機，有掃描 QR 圖碼的模式就可以選。部分機型不支援。",
+            "speech": "Phah-khui siòng-ki, nā ū sàu-miâu tiâu-bé ê bô͘-sek, tiám chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "camera",
+                "label": "相機"
+              },
+              {
+                "symbol": "qr",
+                "label": "QR Code（黑白方格）"
+              }
+            ]
+          },
+          {
+            "text": "把鏡頭對準完整條碼，等畫面顯示提示。",
+            "speech": "Hō͘ siòng-ki tùi-chún tiâu-bé, tán ōe-bīn thê-sī.",
+            "cues": [
+              {
+                "symbol": "qr",
+                "label": "QR Code（黑白方格）"
+              }
+            ]
+          },
+          {
+            "text": "先看看出現的網址與用途。陌生的付款、登入或下載要求先不要點。",
+            "speech": "Seng khòaⁿ bāng-chí kap iōng-tô͘. Nā bô bat, m̄-thang tiám.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "copy_paste",
+      "title": "複製與貼上文字",
+      "speech": "Kho͘-pì kap tah siōng jī",
+      "keywords": [
+        "複製貼上",
+        "複製文字",
+        "拷貝文字",
+        "貼上文字",
+        "複製",
+        "貼上"
+      ],
+      "questions": [
+        "文字怎麼複製貼上",
+        "怎麼拷貝文字",
+        "怎麼把字貼到別的程式"
+      ],
+      "semantic": [
+        [
+          "copy",
+          "paste"
+        ],
+        [
+          "copy",
+          "learn"
+        ],
+        [
+          "paste",
+          "learn"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/guide/iphone/iph1a9cae52c/27/ios/27",
+        "https://support.google.com/gboard/answer/10742542?hl=en-CA"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "在可選取文字的地方，點兩下文字，調整反白範圍。",
+            "speech": "Tī ē-tàng soán jī ê só͘-chāi, tiám jī nn̄g ē, soán lí beh ê jī.",
+            "cues": [
+              {
+                "symbol": "touch",
+                "label": "點兩下選取文字"
+              }
+            ]
+          },
+          {
+            "text": "點一下拷貝或複製。不要複製密碼或驗證碼給別人。",
+            "speech": "Tiám kho͘-pì. M̄-thang kā bi̍t-bé hō͘ pa̍t-lâng.",
+            "cues": [
+              {
+                "symbol": "copy",
+                "label": "拷貝／複製"
+              }
+            ]
+          },
+          {
+            "text": "切換到要放文字的地方，按住輸入欄位後選貼上；先確認貼上的內容。",
+            "speech": "Khì beh pàng jī ê só͘-chāi, tiám-tiâu su-ji̍p lân, soán tah siōng.",
+            "cues": [
+              {
+                "symbol": "paste",
+                "label": "貼上"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "在可選取文字的地方，按住文字並調整選取範圍。",
+            "speech": "Tī ē-tàng soán jī ê só͘-chāi, tiám-tiâu jī, soán lí beh ê jī.",
+            "cues": [
+              {
+                "symbol": "touch",
+                "label": "長按選取文字"
+              }
+            ]
+          },
+          {
+            "text": "選擇複製。不要複製密碼或驗證碼給別人。",
+            "speech": "Tiám kho͘-pì. M̄-thang kā bi̍t-bé hō͘ pa̍t-lâng.",
+            "cues": [
+              {
+                "symbol": "copy",
+                "label": "複製"
+              }
+            ]
+          },
+          {
+            "text": "切換到要放文字的地方，按住輸入欄位後選貼上；先確認貼上的內容。",
+            "speech": "Khì beh pàng jī ê só͘-chāi, tiám-tiâu su-ji̍p lân, soán tah siōng.",
+            "cues": [
+              {
+                "symbol": "paste",
+                "label": "貼上"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "app_permissions",
+      "title": "認識 App 權限",
+      "speech": "Bat thêng-sek ê koân-hān",
+      "keywords": [
+        "相機權限",
+        "麥克風權限",
+        "app權限",
+        "允許存取",
+        "權限設定",
+        "要允許嗎"
+      ],
+      "questions": [
+        "app要求允許相機怎麼辦",
+        "權限是什麼",
+        "怎麼查看app權限"
+      ],
+      "semantic": [
+        [
+          "app",
+          "permission"
+        ],
+        [
+          "permission",
+          "learn"
+        ],
+        [
+          "allow",
+          "camera"
+        ],
+        [
+          "permission",
+          "camera"
+        ],
+        [
+          "permission",
+          "mic"
+        ],
+        [
+          "allow",
+          "mic"
+        ],
+        [
+          "permission",
+          "location"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/102515",
+        "https://support.google.com/android/answer/9431959?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "App 問你是否允許時，先看它要使用相機、位置，還是麥克風。",
+            "speech": "Thêng-sek mn̄g lí kám ún-chún, seng khòaⁿ i beh iōng siòng-ki ia̍h-sī ūi-tì.",
+            "cues": [
+              {
+                "symbol": "camera",
+                "label": "相機"
+              },
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          },
+          {
+            "text": "只允許你現在需要的功能。不認識的 App、用途不明的要求，可以先拒絕。",
+            "speech": "Chí hō͘ lí chit-má su-iàu ê kang-lêng. Bô bat ê thêng-sek, ē-tàng seng kū-chua̍t.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          },
+          {
+            "text": "要之後檢查，可以到設定的隱私權與安全性，找相應的功能。",
+            "speech": "Beh koh khòaⁿ, tī siat-tēng chhōe ún-su-koân kap an-choân.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              },
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "App 問你是否允許時，先確認要的是什麼功能。",
+            "speech": "Thêng-sek mn̄g lí kám ún-chún, seng khòaⁿ i beh iōng siáⁿ-mi̍h.",
+            "cues": [
+              {
+                "symbol": "camera",
+                "label": "相機"
+              },
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          },
+          {
+            "text": "只允許你現在需要的功能。不認識的 App、用途不明的要求，可以先拒絕。",
+            "speech": "Chí hō͘ lí chit-má su-iàu ê kang-lêng. Bô bat ê thêng-sek, ē-tàng seng kū-chua̍t.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          },
+          {
+            "text": "要之後檢查，可以到設定、應用程式，選擇該 App 的權限。",
+            "speech": "Beh koh khòaⁿ, tī siat-tēng chhōe thêng-sek ê koân-hān.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              },
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "find_account",
+      "title": "查看自己的手機帳號",
+      "speech": "Khòaⁿ ka-kī ê chhiú-ki tiùⁿ-hō",
+      "keywords": [
+        "手機帳號",
+        "apple帳號",
+        "google帳戶",
+        "帳號在哪",
+        "找帳號"
+      ],
+      "questions": [
+        "手機帳號在哪裡",
+        "怎麼查看自己的帳號",
+        "我忘記手機帳號"
+      ],
+      "semantic": [
+        [
+          "account",
+          "find"
+        ],
+        [
+          "account",
+          "forget"
+        ],
+        [
+          "account",
+          "learn"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/102627",
+        "https://support.google.com/accounts/answer/3118621?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "打開設定，看看最上方自己的姓名。",
+            "speech": "Phah-khui siat-tēng, khòaⁿ téng-bīn ka-kī ê miâ.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              },
+              {
+                "symbol": "person",
+                "label": "自己的姓名"
+              }
+            ]
+          },
+          {
+            "text": "點姓名進入登入與安全性，可以查看登入用的電子郵件或電話號碼。",
+            "speech": "Tiám ka-kī ê miâ, chìn-ji̍p teng-ji̍p kap an-choân.",
+            "cues": [
+              {
+                "symbol": "person",
+                "label": "自己的帳號"
+              }
+            ]
+          },
+          {
+            "text": "不需要把帳號、密碼或驗證碼告訴安心BAN。忘記帳號可請家人協助。",
+            "speech": "M̄-bián kā tiùⁿ-hō kap bi̍t-bé kóng chhut-lâi. Nā bē kì-tit, chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              },
+              {
+                "symbol": "people",
+                "label": "請信任的家人協助"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "打開設定，找到 Google 或帳戶設定。",
+            "speech": "Phah-khui siat-tēng, chhōe tiùⁿ-hō ê siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "點自己的名稱或頭像，確認目前登入的帳戶。",
+            "speech": "Tiám ka-kī ê miâ, khòaⁿ chit-má ê tiùⁿ-hō.",
+            "cues": [
+              {
+                "symbol": "person",
+                "label": "自己的帳號"
+              }
+            ]
+          },
+          {
+            "text": "不要將帳號、密碼或驗證碼講出來。需要協助時請信任的家人。",
+            "speech": "M̄-thang kā tiùⁿ-hō kap bi̍t-bé kóng chhut-lâi. Chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              },
+              {
+                "symbol": "people",
+                "label": "請信任的家人協助"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "verification_safety",
+      "title": "認識驗證碼與安全",
+      "speech": "Bat giām-chèng-bé kap an-choân",
+      "keywords": [
+        "驗證碼"
+      ],
+      "questions": [
+        "驗證碼是什麼",
+        "什麼是驗證碼",
+        "驗證碼是啥物",
+        "驗證碼按怎用",
+        "驗證碼怎麼用",
+        "驗證碼有什麼用",
+        "驗證碼可以給別人嗎",
+        "密碼跟驗證碼有什麼不同"
+      ],
+      "semantic": [
+        [
+          "verify",
+          "learn"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/102606",
+        "https://support.google.com/accounts/answer/3367674?hl=zh-Hant"
+      ],
+      "steps": {
+        "common": [
+          {
+            "text": "驗證碼是確認身分的短期代碼，不是給別人看的密碼。",
+            "speech": "Giām-chèng-bé sī khak-jīn sin-hūn ê bé, m̄-sī hō͘ pa̍t-lâng ê bi̍t-bé.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          },
+          {
+            "text": "只有你自己主動登入且確定是官方畫面時，才在該畫面輸入。不要唸出或轉傳驗證碼。",
+            "speech": "Ka-kī beh teng-ji̍p, khak-jīn sī chiaⁿ-sik ê ōe-bīn chiah su-ji̍p. M̄-thang kóng chhut-lâi.",
+            "cues": [
+              {
+                "symbol": "lock",
+                "label": "不要分享密碼或驗證碼"
+              }
+            ]
+          },
+          {
+            "text": "突然收到驗證碼或有人索取時，不要給對方；先請可信任的家人協助。",
+            "speech": "Nā hut-jiân siu-tio̍h giām-chèng-bé, m̄-thang hō͘ pa̍t-lâng. Chhiánn ka-jîn pang-bâng.",
+            "cues": [
+              {
+                "symbol": "people",
+                "label": "請信任的家人協助"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "screenshot",
+      "title": "拍下手機畫面（截圖）",
+      "speech": "Phah chhiú-ki ōe-bīn",
+      "keywords": [
+        "截圖",
+        "螢幕截圖",
+        "螢幕擷圖",
+        "截畫面"
+      ],
+      "questions": [
+        "手機怎麼截圖",
+        "螢幕畫面按怎截下來",
+        "我要怎麼截圖"
+      ],
+      "semantic": [
+        [
+          "screenshot",
+          "learn"
+        ],
+        [
+          "screenshot",
+          "find"
+        ],
+        [
+          "screenshot",
+          "save"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/guide/iphone/iphc872c0115/27/ios/27",
+        "https://support.google.com/android/answer/9075928?hl=zh_Hant_TW"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "停在想保留的畫面，不要截取密碼或驗證碼。",
+            "speech": "Thêng tī lí beh kì ê ōe-bīn, m̄-thang phah bi̍t-bé.",
+            "cues": [
+              {
+                "symbol": "screen",
+                "label": "目前的手機畫面"
+              }
+            ]
+          },
+          {
+            "text": "沒有主畫面按鈕的 iPhone 同時短按側邊鍵與音量加鍵；有主畫面按鈕的機型同時短按側邊鍵或頂端電源鍵與主畫面鍵。",
+            "speech": "Nā bô chú ōe-bīn àn-liú, tâng-sî tiám pian-á àn-liú kap im-liōng ke-hō. Nā ū, tiám tiān-goân kap chú ōe-bīn àn-liú.",
+            "cues": [
+              {
+                "symbol": "screen",
+                "label": "依機型同時按下兩個按鈕"
+              }
+            ]
+          },
+          {
+            "text": "之後到照片 App 的截圖分類查看。分享前先檢查有沒有私人資訊。",
+            "speech": "Khì siòng-phìⁿ thêng-sek khòaⁿ. Hun-hióng chìn-chêng khòaⁿ kám ū su-lâng chu-sìn.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "照片／相簿"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "停在想保留的畫面，不要截取密碼或驗證碼。",
+            "speech": "Thêng tī lí beh kì ê ōe-bīn, m̄-thang phah bi̍t-bé.",
+            "cues": [
+              {
+                "symbol": "screen",
+                "label": "目前的手機畫面"
+              }
+            ]
+          },
+          {
+            "text": "一般 Android 手機同時短按電源鍵與音量減鍵；部分品牌方法不同。",
+            "speech": "Tâng-sî tiám tiān-goân àn-liú kap im-liōng kiám-hō.",
+            "cues": [
+              {
+                "symbol": "screen",
+                "label": "電源鍵＋音量減鍵"
+              }
+            ]
+          },
+          {
+            "text": "之後到相簿的截圖分類查看。分享前先檢查私人資訊。",
+            "speech": "Khì siòng-phìⁿ thêng-sek khòaⁿ. Hun-hióng chìn-chêng khòaⁿ kám ū su-lâng chu-sìn.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "照片／相簿"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "open_settings",
+      "title": "找到手機的「設定」",
+      "speech": "Chhōe chhiú-ki ê siat-tēng",
+      "keywords": [
+        "找不到設定",
+        "找無設定",
+        "揣無設定",
+        "揣袂著設定",
+        "齒輪"
+      ],
+      "questions": [
+        "設定在哪",
+        "設定在哪裡",
+        "設定佇佗位",
+        "設定佗位",
+        "手機設定在哪",
+        "手機設定在哪裡",
+        "手機的設定在哪裡",
+        "手機設定佇佗位",
+        "設定要去哪裡找",
+        "設定怎麼開",
+        "設定怎麼打開",
+        "怎麼打開設定",
+        "怎麼開設定",
+        "怎麼進設定",
+        "設定按怎開",
+        "手機設定怎麼打開",
+        "手機設定按怎開",
+        "怎麼打開手機設定"
+      ],
+      "embedding_examples": [
+        "手機的設定要從哪裡進去",
+        "畫面上哪一個圖案是設定",
+        "那個灰色齒輪的程式跑去哪裡",
+        "家人叫我進設定，我不知道是哪一個"
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/guide/iphone/iph079e1fe9d/ios",
+        "https://support.apple.com/zh-tw/108324",
+        "https://support.google.com/android/answer/9079646?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，左右滑動，找灰色齒輪圖案的「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, kut tó-pêng ia̍h-sī chiàⁿ-pêng, chhōe siat-tēng ê tô͘-sī.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（灰色齒輪）"
+              }
+            ]
+          },
+          {
+            "text": "找不到的話，從主畫面中間往下滑，打開搜尋。",
+            "speech": "Nā chhōe bô, tùi chú ōe-bīn tiong-ng ǹg ē kut, phah-khui chhiau-chhōe.",
+            "cues": [
+              {
+                "symbol": "swipeDown",
+                "label": "從中間往下滑"
+              },
+              {
+                "symbol": "search",
+                "label": "搜尋（放大鏡）"
+              }
+            ]
+          },
+          {
+            "text": "輸入「設定」兩個字，再點齒輪圖案。",
+            "speech": "Su-ji̍p siat-tēng, koh tiám siat-tēng ê tô͘-sī.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "進入設定後，最上面或最下面有搜尋欄，可以直接找「音量」、「文字大小」這些功能。",
+            "speech": "Ji̍p-khì siat-tēng liáu-āu, ē-tàng iōng chhiau-chhōe, chhōe lí beh iōng ê kang-lêng.",
+            "cues": [
+              {
+                "symbol": "search",
+                "label": "在設定裡搜尋"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "從螢幕最上方往下滑兩次，看看有沒有小齒輪，有就點一下。",
+            "speech": "Tùi pîn-bō͘ téng-bīn ǹg ē kut nn̄g pái, khòaⁿ kám ū siat-tēng ê tô͘-sī, ū to̍h tiám chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "swipeDown",
+                "label": "從上方往下滑"
+              },
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "沒有的話，回到主畫面往上滑，打開所有應用程式。",
+            "speech": "Nā bô, tńg khì chú ōe-bīn, ǹg téng kut, phah-khui thêng-sek ê lia̍t-pió.",
+            "cues": [
+              {
+                "symbol": "swipeUp",
+                "label": "往上滑"
+              },
+              {
+                "symbol": "apps",
+                "label": "所有應用程式"
+              }
+            ]
+          },
+          {
+            "text": "找齒輪圖案的「設定」，點一下。",
+            "speech": "Chhōe siat-tēng ê tô͘-sī, tiám chi̍t ē.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "進入設定後可以點放大鏡，直接找「音量」、「字體大小」這些功能。",
+            "speech": "Ji̍p-khì siat-tēng liáu-āu, ē-tàng iōng chhiau-chhōe, chhōe lí beh iōng ê kang-lêng.",
+            "cues": [
+              {
+                "symbol": "search",
+                "label": "在設定裡搜尋"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "line_call",
+      "title": "用 LINE 語音、視訊通話",
+      "speech": "Iōng Lài kóng tiān-ōe, khòaⁿ sī-sìn",
+      "keywords": [
+        "視訊通話",
+        "視訊電話",
+        "line視訊",
+        "賴視訊",
+        "line通話",
+        "line電話",
+        "賴電話",
+        "打視訊",
+        "開視訊",
+        "賴的電話",
+        "line的電話"
+      ],
+      "questions": [
+        "line怎麼打電話",
+        "line怎麼視訊",
+        "怎麼用line打電話",
+        "怎麼用line視訊",
+        "line按怎視訊",
+        "line按怎打電話",
+        "用賴怎麼打電話",
+        "視訊怎麼打",
+        "視訊按怎用",
+        "怎麼視訊",
+        "怎麼跟孫子視訊"
+      ],
+      "embedding_examples": [
+        "想看著孫子的臉跟他講話，要按哪裡",
+        "不花電話費打給兒子要怎麼用",
+        "LINE 上面那個電話的圖案怎麼用",
+        "跟國外的女兒面對面聊天要怎麼開"
+      ],
+      "semantic": [
+        [
+          "line",
+          "call"
+        ],
+        [
+          "videocall",
+          "learn"
+        ],
+        [
+          "line",
+          "videocall"
+        ]
+      ],
+      "sources": [
+        "https://help.line.me/line/smartphone?contentId=20000270&lang=zh-Hant"
+      ],
+      "steps": {
+        "common": [
+          {
+            "text": "打開 LINE，點「聊天」，選擇要通話的家人或朋友。",
+            "speech": "Phah-khui Lài, soán lí beh kóng tiān-ōe ê ka-jîn ia̍h-sī pêng-iú ê liâu-thian-sek.",
+            "cues": [
+              {
+                "symbol": "message",
+                "label": "LINE 聊天訊息"
+              }
+            ]
+          },
+          {
+            "text": "點聊天畫面右上角的電話圖示。",
+            "speech": "Tiám liâu-thian ōe-bīn chiàⁿ téng-kak ê tiān-ōe tô͘-sī.",
+            "cues": [
+              {
+                "symbol": "call",
+                "label": "右上角的電話"
+              }
+            ]
+          },
+          {
+            "text": "只要聽聲音，點「語音通話」；想看到對方的臉，點「視訊通話」。",
+            "speech": "Nā kan-na beh thiaⁿ siaⁿ-im, tiám gí-im thong-ōe. Nā beh khòaⁿ-tio̍h tùi-hong ê bīn, tiám sī-sìn thong-ōe.",
+            "cues": [
+              {
+                "symbol": "call",
+                "label": "語音通話（只有聲音）"
+              },
+              {
+                "symbol": "videoCall",
+                "label": "視訊通話（看得到臉）"
+              }
+            ]
+          },
+          {
+            "text": "第一次使用，手機可能會問能不能用麥克風和相機。要允許，對方才聽得到、看得到你。",
+            "speech": "Tē-it pái iōng, chhiú-ki khó-lêng ē mn̄g lí kám beh ún-chún mài-khek-hong kap siòng-ki. Ài ún-chún, tùi-hong chiah thiaⁿ ē tio̍h, khòaⁿ ē tio̍h.",
+            "cues": [
+              {
+                "symbol": "mic",
+                "label": "麥克風"
+              },
+              {
+                "symbol": "camera",
+                "label": "相機"
+              }
+            ]
+          },
+          {
+            "text": "講完點紅色的掛斷按鈕。沒有連 Wi-Fi 時會用到行動數據，可能會產生費用。",
+            "speech": "Kóng soah, tiám âng-sek ê àn-liú kā tiān-ōe koà--tiāu. Nā bô bô-soàⁿ bāng-lō͘, ē iōng-tio̍h hêng-tōng sò͘-kù, khó-lêng tio̍h ài chîⁿ.",
+            "cues": [
+              {
+                "symbol": "touch",
+                "label": "紅色掛斷按鈕"
+              },
+              {
+                "symbol": "wifi",
+                "label": "先連 Wi-Fi 比較省錢"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "line_voice_message",
+      "title": "用 LINE 傳語音訊息",
+      "speech": "Iōng Lài thoân gí-im sìn-sit",
+      "keywords": [
+        "語音訊息",
+        "傳語音",
+        "錄語音",
+        "傳錄音",
+        "傳聲音",
+        "留語音",
+        "聲音傳給",
+        "聲音留言",
+        "用講的傳"
+      ],
+      "questions": [
+        "line怎麼傳語音",
+        "怎麼傳語音訊息",
+        "line語音訊息怎麼傳",
+        "line按怎傳語音",
+        "用賴怎麼傳語音",
+        "line怎麼錄音",
+        "line怎麼傳聲音",
+        "不會打字怎麼傳訊息"
+      ],
+      "embedding_examples": [
+        "不會打字，想用講的傳給女兒",
+        "想把我講的話錄下來傳給孫子",
+        "LINE 那個麥克風的圖案怎麼用",
+        "用嘴巴講就好，不要打字，要怎麼傳出去"
+      ],
+      "semantic": [
+        [
+          "voicemessage",
+          "learn"
+        ],
+        [
+          "line",
+          "voicemessage"
+        ],
+        [
+          "line",
+          "mic",
+          "learn"
+        ],
+        [
+          "mic",
+          "send",
+          "learn"
+        ],
+        [
+          "voicemessage",
+          "send"
+        ]
+      ],
+      "sources": [
+        "https://help.line.me/line/smartphone?contentId=10002545&lang=zh-Hant"
+      ],
+      "steps": {
+        "common": [
+          {
+            "text": "打開 LINE，選擇要傳給的家人或朋友的聊天室。",
+            "speech": "Phah-khui Lài, soán lí beh thoân hō͘ ê ka-jîn ia̍h-sī pêng-iú ê liâu-thian-sek.",
+            "cues": [
+              {
+                "symbol": "message",
+                "label": "LINE 聊天訊息"
+              }
+            ]
+          },
+          {
+            "text": "點輸入文字那一排旁邊的麥克風圖示。手機問能不能錄音時，選允許。",
+            "speech": "Tiám ōe-bīn ē-bīn ê mài-khek-hong tô͘-sī. Chhiú-ki nā mn̄g kám ē-tàng lio̍k-im, tiám ún-chún.",
+            "cues": [
+              {
+                "symbol": "mic",
+                "label": "麥克風圖案"
+              }
+            ]
+          },
+          {
+            "text": "點紅色圓點開始錄音，對著手機慢慢講。",
+            "speech": "Tiám âng-sek ê îⁿ-tiám khai-sí lio̍k-im, tùi chhiú-ki bān-bān kóng.",
+            "cues": [
+              {
+                "symbol": "touch",
+                "label": "紅色圓點：開始錄音"
+              }
+            ]
+          },
+          {
+            "text": "講完點方塊停止。想先聽一次，可以點三角形播放。",
+            "speech": "Kóng soah, tiám sì-kak-hêng ê àn-liú thêng--lo̍h-lâi. Beh seng thiaⁿ chi̍t pái, tiám saⁿ-kak-hêng ê àn-liú.",
+            "cues": [
+              {
+                "symbol": "touch",
+                "label": "方塊：停止　三角形：播放"
+              }
+            ]
+          },
+          {
+            "text": "確認傳給對的人，再點紙飛機傳送。不想傳就點垃圾桶。",
+            "speech": "Khak-jīn thoân hō͘ tio̍h ê lâng, koh tiám thoân-sàng tô͘-sī. Bô beh thoân, to̍h tiám pùn-sò-tháng.",
+            "cues": [
+              {
+                "symbol": "send",
+                "label": "傳送（紙飛機圖案）"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "no_sound",
+      "title": "手機沒聲音、不會響",
+      "speech": "Chhiú-ki bô siaⁿ, bē tân",
+      "keywords": [
+        "沒聲音",
+        "無聲",
+        "沒有聲音",
+        "沒鈴聲",
+        "沒有鈴聲",
+        "無鈴聲",
+        "沒響鈴",
+        "手機沒響",
+        "電話沒響",
+        "手機無響",
+        "電話無響",
+        "手機不會響",
+        "電話不會響",
+        "手機袂響",
+        "電話袂響",
+        "靜音",
+        "勿擾",
+        "零打擾"
+      ],
+      "questions": [
+        "手機沒聲音怎麼辦",
+        "手機為什麼沒有聲音",
+        "電話來怎麼沒響",
+        "手機怎麼不會響",
+        "靜音怎麼關",
+        "勿擾模式怎麼關",
+        "手機哪會無聲"
+      ],
+      "embedding_examples": [
+        "有人打來我都不知道，手機都不會叫",
+        "電話來了只有震動沒有鈴聲",
+        "兒子打給我好幾通，手機都靜悄悄的",
+        "畫面上有一個月亮，電話就不會響了",
+        "手機是不是被我按到靜音"
+      ],
+      "semantic": [
+        [
+          "volume",
+          "fault"
+        ],
+        [
+          "volume",
+          "missing"
+        ],
+        [
+          "ring",
+          "missing"
+        ],
+        [
+          "silent",
+          "learn"
+        ],
+        [
+          "silent",
+          "enable"
+        ],
+        [
+          "ring",
+          "fault"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/126806",
+        "https://support.apple.com/zh-tw/TS1205",
+        "https://support.google.com/android/answer/9082609?hl=zh-Hant",
+        "https://support.google.com/android/answer/9069335?hl=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "先按手機側邊的音量加號，看音量有沒有變大。",
+            "speech": "Seng tiám chhiú-ki pian-á ê im-liōng ke-hō, khòaⁿ im-liōng kám ū piàn tōa.",
+            "cues": [
+              {
+                "symbol": "volume",
+                "label": "手機側邊的音量 + 鍵"
+              }
+            ]
+          },
+          {
+            "text": "看手機左邊有沒有小開關。露出橘色就是靜音，往螢幕的方向撥回來。",
+            "speech": "Khòaⁿ chhiú-ki tó-pêng kám ū sió khui-koan. Nā khòaⁿ-tio̍h kam-á-sek, to̍h sī chēng-im, kā poah tńg--lâi.",
+            "cues": [
+              {
+                "symbol": "bell",
+                "label": "靜音開關：不要露出橘色",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "從右上角往下滑開啟控制中心；有主畫面按鈕的機型從底部向上滑。有鈴鐺被劃掉的圖案亮著，點一下關掉靜音。",
+            "speech": "Tùi chiàⁿ téng-kak ǹg ē kut, nā ū chú ōe-bīn àn-liú, tō tùi ē-bīn ǹg téng kut. Nā chēng-im bô͘-sek khui--leh, tiám chi̍t ē koaiⁿ--tiāu.",
+            "cues": [
+              {
+                "symbol": "swipeDown",
+                "label": "從右上角往下滑"
+              },
+              {
+                "symbol": "bell",
+                "label": "鈴鐺：打開才會響",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "同一個畫面，月亮圖案的「勿擾模式」或其他專注模式亮著，也點一下關掉。",
+            "speech": "Kāng chi̍t ê ōe-bīn, nā ū goe̍h-niû ê tô͘-sī khui--leh, mā tiám chi̍t ē koaiⁿ--tiāu.",
+            "cues": [
+              {
+                "symbol": "doNotDisturb",
+                "label": "勿擾模式（月亮圖案）",
+                "state": "off"
+              }
+            ]
+          },
+          {
+            "text": "到「設定」的「音效與觸覺回饋」，把鈴聲的滑桿往右拉。",
+            "speech": "Tī siat-tēng chhōe siaⁿ-im, kā lêng-siaⁿ ê kut-kán ǹg chiàⁿ-pêng thoa.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              },
+              {
+                "symbol": "slider",
+                "label": "鈴聲音量往右拉"
+              }
+            ]
+          },
+          {
+            "text": "請家人打一通電話試試看。還是沒聲音，可能是喇叭壞了，要送修。",
+            "speech": "Chhiánn ka-jîn khà tiān-ōe chhì khòaⁿ-māi. Nā koh bô siaⁿ, khó-lêng ài siu-lí.",
+            "cues": [
+              {
+                "symbol": "people",
+                "label": "請家人幫忙"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "按手機側邊的音量加號，螢幕上會出現音量面板。",
+            "speech": "Tiám chhiú-ki pian-á ê im-liōng ke-hō, pîn-bō͘ ē chhut-hiān im-liōng ōe-bīn.",
+            "cues": [
+              {
+                "symbol": "volume",
+                "label": "手機側邊的音量 + 鍵"
+              }
+            ]
+          },
+          {
+            "text": "看面板上的鈴鐺圖案。如果是靜音或震動，點一下改成鈴聲。",
+            "speech": "Khòaⁿ lêng-á ê tô͘-sī. Nā sī chēng-im ia̍h-sī chín-tāng, tiám chi̍t ē, kái chò lêng-siaⁿ.",
+            "cues": [
+              {
+                "symbol": "bell",
+                "label": "鈴鐺：改成鈴聲",
+                "state": "on"
+              }
+            ]
+          },
+          {
+            "text": "打開音量面板的選單，把「鈴聲音量」往右拉。",
+            "speech": "Phah-khui im-liōng ê soán-toaⁿ, kā lêng-siaⁿ im-liōng ǹg chiàⁿ-pêng thoa.",
+            "cues": [
+              {
+                "symbol": "slider",
+                "label": "鈴聲音量往右拉"
+              }
+            ]
+          },
+          {
+            "text": "從螢幕上方往下滑。「零打擾」或「勿擾」亮著，就點一下關掉。",
+            "speech": "Tùi pîn-bō͘ téng-bīn ǹg ē kut. Nā mài kiáu-jiáu ê bô͘-sek khui--leh, to̍h tiám chi̍t ē koaiⁿ--tiāu.",
+            "cues": [
+              {
+                "symbol": "swipeDown",
+                "label": "從上方往下滑"
+              },
+              {
+                "symbol": "doNotDisturb",
+                "label": "零打擾／勿擾",
+                "state": "off"
+              }
+            ]
+          },
+          {
+            "text": "請家人打一通電話試試看。還是沒聲音，可能是喇叭壞了，要送修。",
+            "speech": "Chhiánn ka-jîn khà tiān-ōe chhì khòaⁿ-māi. Nā koh bô siaⁿ, khó-lêng ài siu-lí.",
+            "cues": [
+              {
+                "symbol": "people",
+                "label": "請家人幫忙"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "storage_full",
+      "title": "手機空間不足",
+      "speech": "Chhiú-ki khong-kan bô kàu",
+      "keywords": [
+        "手機空間",
+        "儲存空間",
+        "手機容量",
+        "手機的容量",
+        "記憶體不足",
+        "手機滿了"
+      ],
+      "questions": [
+        "手機空間不足怎麼辦",
+        "空間不足怎麼辦",
+        "空間不夠怎麼辦",
+        "手機滿了怎麼辦",
+        "儲存空間不足怎麼辦",
+        "怎麼清手機空間",
+        "手機容量不夠怎麼辦",
+        "手機空間無夠按怎"
+      ],
+      "embedding_examples": [
+        "跳出來說儲存空間快滿了",
+        "照片和影片太多，裝不下了",
+        "不能再拍照了，說沒有地方可以存",
+        "要刪掉哪些東西才會有空間",
+        "容量快用完了要怎麼清"
+      ],
+      "semantic": [
+        [
+          "storage",
+          "full"
+        ],
+        [
+          "storage",
+          "learn"
+        ],
+        [
+          "storage",
+          "find"
+        ],
+        [
+          "storage",
+          "fault"
+        ]
+      ],
+      "sources": [
+        "https://support.apple.com/zh-tw/108429",
+        "https://support.apple.com/zh-tw/104967",
+        "https://support.google.com/android/answer/7431795?hl=zh-Hant",
+        "https://help.line.me/line/smartphone?contentId=20005079&lang=zh-Hant"
+      ],
+      "steps": {
+        "ios": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "點「一般」，再點「iPhone 儲存空間」，等它算好。",
+            "speech": "Tiám it-poaⁿ, koh tiám khong-kan ê hāng-bo̍k, tán i sǹg hó.",
+            "cues": [
+              {
+                "symbol": "storage",
+                "label": "iPhone 儲存空間"
+              }
+            ]
+          },
+          {
+            "text": "看清單最上面，占最多空間的是哪個 App。",
+            "speech": "Khòaⁿ siōng téng-bīn, siáⁿ-mi̍h thêng-sek chiàm siōng chōe khong-kan.",
+            "cues": [
+              {
+                "symbol": "apps",
+                "label": "App 使用的空間"
+              }
+            ]
+          },
+          {
+            "text": "很久沒用的 App 可以點「卸載」，資料會留著。點「刪除」的話，資料也會不見。",
+            "speech": "Chin kú bô iōng ê thêng-sek, ē-tàng tiám sià-chài, chu-liāu ē lâu--leh. Nā tiám siat-tû, chu-liāu mā ē bô--khì.",
+            "cues": [
+              {
+                "symbol": "touch",
+                "label": "選「卸載」比較安全"
+              }
+            ]
+          },
+          {
+            "text": "不要的影片最占空間，可以到「照片」刪除。如果有用 iCloud 照片，其他裝置上的也會一起刪掉。",
+            "speech": "Bô beh ài ê iáⁿ-phìⁿ siōng chiàm khong-kan, ē-tàng khì siòng-phìⁿ thêng-sek siat-tû. M̄-koh pa̍t tâi ki-á ê siòng-phìⁿ khó-lêng mā ē bô--khì.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "照片與影片"
+              }
+            ]
+          },
+          {
+            "text": "LINE 也很占空間：在 LINE 主頁點齒輪，進入「聊天」、「刪除資料」，只清除「快取」。不要刪聊天記錄，刪掉就回不來了。",
+            "speech": "Lài mā chin chiàm khong-kan. Tī Lài ê siat-tēng tiám liâu-thian, koh tiám siat-tû chu-liāu, kan-na chheng chiām-sî ê chu-liāu. Liâu-thian ê kì-lio̍k m̄-thang siat-tû, siat-tû to̍h bô--khì--ah.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "LINE 主頁的齒輪"
+              },
+              {
+                "symbol": "message",
+                "label": "不要刪聊天記錄"
+              }
+            ]
+          },
+          {
+            "text": "不確定能不能刪，就先不要刪，請家人幫忙看。不要下載廣告說能清手機的 App。",
+            "speech": "Bô khak-tēng tō m̄-thang siat-tû, chhiánn ka-jîn pang-bâng khòaⁿ. M̄-thang hā-chài kóng-kò ê thêng-sek.",
+            "cues": [
+              {
+                "symbol": "people",
+                "label": "請家人幫忙"
+              }
+            ]
+          }
+        ],
+        "android": [
+          {
+            "text": "回到手機主畫面，打開「設定」。",
+            "speech": "Tńg khì chhiú-ki chú ōe-bīn, phah-khui siat-tēng.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "設定（齒輪圖案）"
+              }
+            ]
+          },
+          {
+            "text": "找「儲存空間」。看不到的話，用設定上方的搜尋欄找。",
+            "speech": "Chhōe khong-kan ê hāng-bo̍k. Nā chhōe bô, iōng siat-tēng ê chhiau-chhōe.",
+            "cues": [
+              {
+                "symbol": "storage",
+                "label": "儲存空間"
+              },
+              {
+                "symbol": "search",
+                "label": "搜尋儲存空間"
+              }
+            ]
+          },
+          {
+            "text": "看哪一類占最多，例如影片、照片或應用程式。有「釋出空間」可以點進去。",
+            "speech": "Khòaⁿ siáⁿ-mi̍h chiàm siōng chōe khong-kan, chhiūⁿ iáⁿ-phìⁿ, siòng-phìⁿ, ia̍h-sī thêng-sek.",
+            "cues": [
+              {
+                "symbol": "storage",
+                "label": "各類占用的空間"
+              }
+            ]
+          },
+          {
+            "text": "只選自己認得、確定不要的影片或檔案，再移到垃圾桶。",
+            "speech": "Kan-na soán lí bat--ê, khak-tēng bô beh ài ê iáⁿ-phìⁿ ia̍h-sī tóng-àn, chiah siat-tû.",
+            "cues": [
+              {
+                "symbol": "photo",
+                "label": "不要的影片"
+              },
+              {
+                "symbol": "folder",
+                "label": "不要的檔案"
+              }
+            ]
+          },
+          {
+            "text": "LINE 也很占空間：在 LINE 主頁點齒輪，進入「聊天」、「刪除資料」，只清除「快取」。不要刪聊天記錄，刪掉就回不來了。",
+            "speech": "Lài mā chin chiàm khong-kan. Tī Lài ê siat-tēng tiám liâu-thian, koh tiám siat-tû chu-liāu, kan-na chheng chiām-sî ê chu-liāu. Liâu-thian ê kì-lio̍k m̄-thang siat-tû, siat-tû to̍h bô--khì--ah.",
+            "cues": [
+              {
+                "symbol": "settings",
+                "label": "LINE 主頁的齒輪"
+              },
+              {
+                "symbol": "message",
+                "label": "不要刪聊天記錄"
+              }
+            ]
+          },
+          {
+            "text": "不確定能不能刪，就先不要刪，請家人幫忙看。不要下載廣告說能清手機的 App。",
+            "speech": "Bô khak-tēng tō m̄-thang siat-tû, chhiánn ka-jîn pang-bâng khòaⁿ. M̄-thang hā-chài kóng-kò ê thêng-sek.",
+            "cues": [
+              {
+                "symbol": "people",
+                "label": "請家人幫忙"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "concepts": {
+    "wifi": [
+      "wifi",
+      "無線網路",
+      "歪嗨",
+      "歪壞",
+      "歪發",
+      "歪法",
+      "家裡的網路",
+      "家裡網路"
+    ],
+    "network": [
+      "網路",
+      "上網",
+      "網際網路",
+      "網路線"
+    ],
+    "cellular": [
+      "行動數據",
+      "行動網路",
+      "門號網路",
+      "門號的網路",
+      "手機數據",
+      "4g",
+      "5g"
+    ],
+    "airplane": [
+      "飛航模式",
+      "飛機模式",
+      "飛航",
+      "小飛機",
+      "飛機圖案"
+    ],
+    "connect": [
+      "連接",
+      "連線",
+      "接上",
+      "連起來",
+      "接起來",
+      "連到",
+      "接網",
+      "連",
+      "配對"
+    ],
+    "fault": [
+      "連不上",
+      "無法連",
+      "不能上網",
+      "無法上網",
+      "網路壞",
+      "沒網路",
+      "沒有網路",
+      "不通",
+      "用不了",
+      "不能用",
+      "不會動",
+      "不能傳",
+      "傳不出去",
+      "傳袂出去",
+      "傳送失敗",
+      "沒辦法傳",
+      "無法傳",
+      "送不出去",
+      "袂使",
+      "失敗",
+      "接不起來",
+      "接袂起來",
+      "接袂著",
+      "連袂著",
+      "連袂起來",
+      "連不起來",
+      "接不到",
+      "連不到",
+      "接不上",
+      "連不著",
+      "連不進去",
+      "接不通",
+      "接不著",
+      "連不成",
+      "接不成",
+      "連無",
+      "接無",
+      "連不上去",
+      "接袂到",
+      "連袂到",
+      "連線中斷",
+      "斷線"
+    ],
+    "enable": [
+      "打開",
+      "開啟",
+      "開到",
+      "開了",
+      "啟用",
+      "關掉",
+      "關閉",
+      "關了",
+      "沒開",
+      "無開",
+      "關",
+      "開"
+    ],
+    "bluetooth": [
+      "藍牙",
+      "藍芽",
+      "無線耳機",
+      "耳機"
+    ],
+    "volume": [
+      "音量",
+      "鈴聲",
+      "聲音",
+      "大聲",
+      "細聲",
+      "聽無",
+      "聽不到",
+      "聽不清楚"
+    ],
+    "brightness": [
+      "亮度",
+      "太暗",
+      "暗暗",
+      "太亮",
+      "畫面黑",
+      "畫面光",
+      "弄光",
+      "較光"
+    ],
+    "textsize": [
+      "字體",
+      "字型",
+      "文字大小",
+      "字太小",
+      "字太大",
+      "字看不清楚",
+      "字看無",
+      "文字",
+      "字"
+    ],
+    "adjust": [
+      "調整",
+      "調大",
+      "調小",
+      "調高",
+      "調低",
+      "調亮",
+      "變大",
+      "變小",
+      "放大",
+      "縮小",
+      "調",
+      "一點"
+    ],
+    "photo": [
+      "照片",
+      "相片",
+      "圖片",
+      "相",
+      "影相",
+      "相簿",
+      "圖庫"
+    ],
+    "receive": [
+      "別人傳",
+      "傳來",
+      "寄來",
+      "傳給我",
+      "寄給我",
+      "收到",
+      "傳予我",
+      "傳乎我",
+      "送來"
+    ],
+    "find": [
+      "尋找",
+      "找不到",
+      "揣袂著",
+      "揣無",
+      "找無",
+      "跑去哪",
+      "不見了",
+      "去哪裡",
+      "佇佗位",
+      "放在哪",
+      "存在哪",
+      "藏在哪",
+      "在哪裡",
+      "欲看",
+      "想看",
+      "查看",
+      "翻出",
+      "找",
+      "揣",
+      "看",
+      "去哪找",
+      "揣佗位"
+    ],
+    "save": [
+      "儲存",
+      "存起來",
+      "存下來",
+      "保留",
+      "存到"
+    ],
+    "send": [
+      "傳給",
+      "寄給",
+      "傳出去",
+      "寄出去",
+      "送出",
+      "分享",
+      "傳送",
+      "傳",
+      "寄"
+    ],
+    "message": [
+      "訊息",
+      "簡訊",
+      "消息",
+      "信息",
+      "短訊"
+    ],
+    "line": [
+      "line",
+      "賴",
+      "赖"
+    ],
+    "flashlight": [
+      "手電筒",
+      "手電仔",
+      "電筒",
+      "電火",
+      "閃光燈"
+    ],
+    "home": [
+      "手機桌面",
+      "主畫面",
+      "主螢幕",
+      "首頁",
+      "桌面",
+      "原來畫面",
+      "手機主螢幕"
+    ],
+    "return": [
+      "回到",
+      "回去",
+      "退出",
+      "返回",
+      "轉去",
+      "倒轉",
+      "轉來",
+      "回"
+    ],
+    "app": [
+      "應用程式",
+      "應用程式圖示",
+      "程式",
+      "軟體",
+      "app",
+      "應用"
+    ],
+    "switch": [
+      "切換",
+      "切回",
+      "跳回",
+      "換到",
+      "換回",
+      "跳到",
+      "換一個",
+      "轉換",
+      "原本的app",
+      "原本的程式",
+      "換回去",
+      "切去",
+      "切轉來"
+    ],
+    "download": [
+      "下載",
+      "安裝",
+      "裝新的",
+      "裝新",
+      "裝入"
+    ],
+    "store": [
+      "appstore",
+      "googleplay",
+      "play商店",
+      "商店",
+      "應用商店"
+    ],
+    "file": [
+      "檔案",
+      "文件",
+      "pdf",
+      "下載項目",
+      "資料夾",
+      "文件檔"
+    ],
+    "qr": [
+      "qrcode",
+      "qr圖碼",
+      "qr",
+      "行動條碼",
+      "二維碼",
+      "方形條碼",
+      "黑白格子",
+      "黑白方塊",
+      "條碼"
+    ],
+    "scan": [
+      "掃描",
+      "掃碼",
+      "對準",
+      "掃"
+    ],
+    "copy": [
+      "複製",
+      "拷貝",
+      "copy",
+      "抄起來"
+    ],
+    "paste": [
+      "貼上",
+      "貼到",
+      "貼過去",
+      "paste"
+    ],
+    "permission": [
+      "權限",
+      "存取",
+      "取用",
+      "授權",
+      "相機權限",
+      "麥克風權限"
+    ],
+    "allow": [
+      "允許",
+      "同意",
+      "拒絕",
+      "不允許",
+      "不准"
+    ],
+    "camera": [
+      "相機",
+      "照相",
+      "鏡頭",
+      "拍照",
+      "攝影機"
+    ],
+    "mic": [
+      "麥克風",
+      "錄音",
+      "咪仔"
+    ],
+    "location": [
+      "定位",
+      "位置",
+      "所在"
+    ],
+    "account": [
+      "帳號",
+      "帳戶",
+      "appleid",
+      "apple帳號",
+      "google帳戶",
+      "電子郵件",
+      "登入名稱"
+    ],
+    "forget": [
+      "忘記",
+      "袂記得",
+      "不記得",
+      "毋記得",
+      "不知道",
+      "毋知影",
+      "不知影"
+    ],
+    "verify": [
+      "驗證碼",
+      "簡訊碼",
+      "認證碼",
+      "一次性密碼"
+    ],
+    "screenshot": [
+      "截圖",
+      "螢幕擷取",
+      "螢幕擷圖",
+      "截畫面",
+      "截下來",
+      "拍畫面",
+      "螢幕截圖"
+    ],
+    "gesture": [
+      "觸控",
+      "長按",
+      "滑動",
+      "手勢",
+      "兩指",
+      "點兩下",
+      "按住",
+      "拖曳"
+    ],
+    "learn": [
+      "教我",
+      "怎麼用",
+      "按怎用",
+      "如何用",
+      "是什麼",
+      "是啥物",
+      "不會",
+      "袂曉",
+      "怎麼",
+      "如何",
+      "按怎",
+      "安怎"
+    ],
+    "call": [
+      "打電話",
+      "講電話",
+      "敲電話",
+      "通電話",
+      "語音通話",
+      "通話",
+      "電話圖案"
+    ],
+    "videocall": [
+      "視訊通話",
+      "視訊電話",
+      "打視訊",
+      "開視訊",
+      "視訊",
+      "視頻通話"
+    ],
+    "voicemessage": [
+      "語音訊息",
+      "傳語音",
+      "錄語音",
+      "留語音",
+      "傳聲音",
+      "傳錄音",
+      "用講的傳",
+      "語音",
+      "聲音傳",
+      "聲音留言",
+      "不會打字",
+      "袂曉打字",
+      "毋會打字"
+    ],
+    "ring": [
+      "響鈴",
+      "來電鈴聲",
+      "電話鈴聲",
+      "電話響",
+      "手機響"
+    ],
+    "silent": [
+      "靜音模式",
+      "靜音",
+      "勿擾模式",
+      "勿擾",
+      "零打擾",
+      "請勿打擾",
+      "專注模式"
+    ],
+    "missing": [
+      "沒聲音",
+      "沒有聲音",
+      "無聲音",
+      "沒有鈴聲",
+      "沒鈴聲",
+      "無鈴聲",
+      "沒聲",
+      "無聲",
+      "沒響",
+      "無響",
+      "不會響",
+      "袂響",
+      "不響"
+    ],
+    "storage": [
+      "儲存空間",
+      "手機空間",
+      "手機的空間",
+      "手機容量",
+      "手機的容量",
+      "記憶體"
+    ],
+    "full": [
+      "不足",
+      "不夠",
+      "無夠",
+      "毋夠",
+      "滿了",
+      "快滿",
+      "太滿",
+      "裝不下",
+      "用完",
+      "清理",
+      "清掉",
+      "清出",
+      "釋出",
+      "清"
+    ],
+    "typing": [
+      "打字"
+    ]
+  }
+}

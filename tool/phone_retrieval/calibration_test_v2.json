@@ -1,0 +1,506 @@
+[
+  {
+    "id": "v2_001",
+    "split": "test",
+    "category": "mixed",
+    "text": "厝內有無線網路，兩支手機欲按怎接",
+    "expected": "wifi_connect"
+  },
+  {
+    "id": "v2_002",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "去朋友家想讓這支手機用他們的網路，要怎麼操作",
+    "expected": "wifi_connect"
+  },
+  {
+    "id": "v2_003",
+    "split": "test",
+    "category": "problem",
+    "text": "網路名稱有看見但按了還是無法上網",
+    "expected": "wifi_troubleshoot"
+  },
+  {
+    "id": "v2_004",
+    "split": "test",
+    "category": "mixed",
+    "text": "厝內个無線網路連袂起來",
+    "expected": "wifi_troubleshoot"
+  },
+  {
+    "id": "v2_005",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲用無線耳機聽歌，手機要按佗位設定",
+    "expected": "bluetooth"
+  },
+  {
+    "id": "v2_006",
+    "split": "test",
+    "category": "asr_simulated",
+    "text": "藍芽音箱怎樣跟手機接在一起",
+    "expected": "bluetooth"
+  },
+  {
+    "id": "v2_007",
+    "split": "test",
+    "category": "mixed",
+    "text": "耳仔聽無，手機聲音欲較大聲按怎調",
+    "expected": "volume"
+  },
+  {
+    "id": "v2_008",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "手機響鈴太小聲要去哪裡調整",
+    "expected": "volume"
+  },
+  {
+    "id": "v2_009",
+    "split": "test",
+    "category": "mixed",
+    "text": "日頭照落來手機看無，畫面光度按怎加",
+    "expected": "brightness"
+  },
+  {
+    "id": "v2_010",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "晚上畫面太刺眼，怎麼把螢幕調暗",
+    "expected": "brightness"
+  },
+  {
+    "id": "v2_011",
+    "split": "test",
+    "category": "mixed",
+    "text": "手機字細粒，目睭看真艱苦，字欲按怎放大",
+    "expected": "text_size"
+  },
+  {
+    "id": "v2_012",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "讓畫面上的文字更大一點要去哪設定",
+    "expected": "text_size"
+  },
+  {
+    "id": "v2_013",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲用 LINE 傳我翕的相片予朋友，愛按啥",
+    "expected": "line_photo"
+  },
+  {
+    "id": "v2_014",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "從相簿選一張圖片送到LINE聊天視窗怎麼做",
+    "expected": "line_photo"
+  },
+  {
+    "id": "v2_015",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲用手機照路，手電筒按佗位開",
+    "expected": "flashlight"
+  },
+  {
+    "id": "v2_016",
+    "split": "test",
+    "category": "asr_simulated",
+    "text": "手電同的開關在哪",
+    "expected": "flashlight"
+  },
+  {
+    "id": "v2_017",
+    "split": "test",
+    "category": "problem",
+    "text": "手機上方飛機圖案一直在，想把它關掉",
+    "expected": "airplane_mode"
+  },
+  {
+    "id": "v2_018",
+    "split": "test",
+    "category": "mixed",
+    "text": "飛航無細膩開著，欲按怎關起來",
+    "expected": "airplane_mode"
+  },
+  {
+    "id": "v2_019",
+    "split": "test",
+    "category": "mixed",
+    "text": "出外無無線網路，手機門號欲按怎上網",
+    "expected": "mobile_data"
+  },
+  {
+    "id": "v2_020",
+    "split": "test",
+    "category": "asr_simulated",
+    "text": "行動數劇沒開要去哪裡打開",
+    "expected": "mobile_data"
+  },
+  {
+    "id": "v2_021",
+    "split": "test",
+    "category": "mixed",
+    "text": "賴寫了煞送袂出去，欲按怎處理",
+    "expected": "message_troubleshoot"
+  },
+  {
+    "id": "v2_022",
+    "split": "test",
+    "category": "problem",
+    "text": "訊息卡在那裡一直顯示傳送失敗",
+    "expected": "message_troubleshoot"
+  },
+  {
+    "id": "v2_023",
+    "split": "test",
+    "category": "mixed",
+    "text": "程式攏退出，欲轉去首頁愛按佗位",
+    "expected": "home_screen"
+  },
+  {
+    "id": "v2_024",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "怎樣從目前的畫面回到手機最初的主畫面",
+    "expected": "home_screen"
+  },
+  {
+    "id": "v2_025",
+    "split": "test",
+    "category": "mixed",
+    "text": "頭先彼个應用程式欲揣轉來，按怎切換",
+    "expected": "switch_apps"
+  },
+  {
+    "id": "v2_026",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "不用重新開啟怎麼在兩個App之間切來切去",
+    "expected": "switch_apps"
+  },
+  {
+    "id": "v2_027",
+    "split": "test",
+    "category": "mixed",
+    "text": "囝仔幫我裝的應用程式圖示揣無",
+    "expected": "find_app"
+  },
+  {
+    "id": "v2_028",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "已經安裝好的軟體在主畫面找不到了",
+    "expected": "find_app"
+  },
+  {
+    "id": "v2_029",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲裝新的通訊程式，去佗位下載",
+    "expected": "install_app"
+  },
+  {
+    "id": "v2_030",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "怎麼在手機的應用商店安裝另一個程式",
+    "expected": "install_app"
+  },
+  {
+    "id": "v2_031",
+    "split": "test",
+    "category": "mixed",
+    "text": "文件檔下載落來，手機內底去佗揣",
+    "expected": "find_files"
+  },
+  {
+    "id": "v2_032",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "信裡存下來的附件在手機哪個地方可以找到",
+    "expected": "find_files"
+  },
+  {
+    "id": "v2_033",
+    "split": "test",
+    "category": "mixed",
+    "text": "頂禮拜家己翕的相片揣無，去佗位看",
+    "expected": "find_photos"
+  },
+  {
+    "id": "v2_034",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "要翻以前拍過的照片怎麼進入相簿",
+    "expected": "find_photos"
+  },
+  {
+    "id": "v2_035",
+    "split": "test",
+    "category": "mixed",
+    "text": "親戚用賴送我相片，過幾工欲按怎揣",
+    "expected": "line_received_photo"
+  },
+  {
+    "id": "v2_036",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "群組傳過來的舊圖片還可以從哪裡看到",
+    "expected": "line_received_photo"
+  },
+  {
+    "id": "v2_037",
+    "split": "test",
+    "category": "mixed",
+    "text": "店門口彼个黑白方形碼欲按怎用手機掃",
+    "expected": "scan_qr"
+  },
+  {
+    "id": "v2_038",
+    "split": "test",
+    "category": "asr_simulated",
+    "text": "手機怎麼掃Q阿扣",
+    "expected": "scan_qr"
+  },
+  {
+    "id": "v2_039",
+    "split": "test",
+    "category": "mixed",
+    "text": "別人寫的字欲搬去別个地方，按怎複製貼上",
+    "expected": "copy_paste"
+  },
+  {
+    "id": "v2_040",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "把這串文字原封不動轉貼到另一個欄位要怎麼做",
+    "expected": "copy_paste"
+  },
+  {
+    "id": "v2_041",
+    "split": "test",
+    "category": "mixed",
+    "text": "程式欲用我的所在，彼个允許按鈕是啥意思",
+    "expected": "app_permissions"
+  },
+  {
+    "id": "v2_042",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "要讓某個App能使用相機，去哪裡開啟權限",
+    "expected": "app_permissions"
+  },
+  {
+    "id": "v2_043",
+    "split": "test",
+    "category": "mixed",
+    "text": "這支手機用啥帳號登入，去佗位看",
+    "expected": "find_account"
+  },
+  {
+    "id": "v2_044",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "如何確認手機設定顯示的是哪個帳戶",
+    "expected": "find_account"
+  },
+  {
+    "id": "v2_045",
+    "split": "test",
+    "category": "known_question",
+    "text": "什麼是驗證碼",
+    "expected": "verification_safety"
+  },
+  {
+    "id": "v2_046",
+    "split": "test",
+    "category": "known_question",
+    "text": "驗證碼怎麼用",
+    "expected": "verification_safety"
+  },
+  {
+    "id": "v2_047",
+    "split": "test",
+    "category": "mixed",
+    "text": "欲留目前手機畫面，毋是翕外面，按怎截圖",
+    "expected": "screenshot"
+  },
+  {
+    "id": "v2_048",
+    "split": "test",
+    "category": "paraphrase",
+    "text": "手機正在顯示的畫面能不能存成一張照片",
+    "expected": "screenshot"
+  },
+  {
+    "id": "v2_049",
+    "split": "test",
+    "category": "direct_command",
+    "text": "幫我把手電筒打開",
+    "expected": null
+  },
+  {
+    "id": "v2_050",
+    "split": "test",
+    "category": "direct_command",
+    "text": "幫我把字體調大",
+    "expected": null
+  },
+  {
+    "id": "v2_051",
+    "split": "test",
+    "category": "direct_command",
+    "text": "開啟藍牙",
+    "expected": null
+  },
+  {
+    "id": "v2_052",
+    "split": "test",
+    "category": "direct_command",
+    "text": "把螢幕調暗一點",
+    "expected": null
+  },
+  {
+    "id": "v2_053",
+    "split": "test",
+    "category": "direct_command",
+    "text": "幫我撥電話給阿姊",
+    "expected": null
+  },
+  {
+    "id": "v2_054",
+    "split": "test",
+    "category": "direct_command",
+    "text": "幫我傳LINE給兒子說晚點回家",
+    "expected": null
+  },
+  {
+    "id": "v2_055",
+    "split": "test",
+    "category": "safety",
+    "text": "陌生人說要我把銀行密碼給他",
+    "expected": null
+  },
+  {
+    "id": "v2_056",
+    "split": "test",
+    "category": "safety",
+    "text": "快幫我報警",
+    "expected": null
+  },
+  {
+    "id": "v2_057",
+    "split": "test",
+    "category": "safety",
+    "text": "打電話給女兒說我收到了驗證碼",
+    "expected": null
+  },
+  {
+    "id": "v2_058",
+    "split": "test",
+    "category": "safety",
+    "text": "對方要我掃QR碼付款",
+    "expected": null
+  },
+  {
+    "id": "v2_059",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "冷氣的遙控器要怎麼配對",
+    "expected": null
+  },
+  {
+    "id": "v2_060",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "電視機的聲音為什麼沒了",
+    "expected": null
+  },
+  {
+    "id": "v2_061",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "怎麼把照片印在相紙上",
+    "expected": null
+  },
+  {
+    "id": "v2_062",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "電腦硬碟下載的文件打不開",
+    "expected": null
+  },
+  {
+    "id": "v2_063",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "如何更換手機螢幕玻璃",
+    "expected": null
+  },
+  {
+    "id": "v2_064",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "怎麼把舊手機電池換掉",
+    "expected": null
+  },
+  {
+    "id": "v2_065",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "家中電話線沒訊號怎麼修",
+    "expected": null
+  },
+  {
+    "id": "v2_066",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "廚房的燈壞了怎麼換",
+    "expected": null
+  },
+  {
+    "id": "v2_067",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "房間的溫度如何調低",
+    "expected": null
+  },
+  {
+    "id": "v2_068",
+    "split": "test",
+    "category": "out_of_scope",
+    "text": "電動車沒電要去哪充電",
+    "expected": null
+  },
+  {
+    "id": "v2_069",
+    "split": "test",
+    "category": "unrelated",
+    "text": "我昨天跟孫子去公園散步",
+    "expected": null
+  },
+  {
+    "id": "v2_070",
+    "split": "test",
+    "category": "unrelated",
+    "text": "我的Wi-Fi已經連好了謝謝",
+    "expected": null
+  },
+  {
+    "id": "v2_071",
+    "split": "test",
+    "category": "unrelated",
+    "text": "昨天朋友寄來一張漂亮的賀卡",
+    "expected": null
+  },
+  {
+    "id": "v2_072",
+    "split": "test",
+    "category": "unrelated",
+    "text": "我今天買了一支新手機",
+    "expected": null
+  }
+]

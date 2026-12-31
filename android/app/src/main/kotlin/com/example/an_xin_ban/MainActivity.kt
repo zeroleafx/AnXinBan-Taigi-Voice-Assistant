@@ -4,6 +4,8 @@ import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.provider.Settings
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -69,9 +71,52 @@ class MainActivity : FlutterActivity() {
     controls.register(this, flutterEngine)
     AppLauncher.register(this, flutterEngine)
     widgetChannel = QuickTalkWidget.register(this, flutterEngine)
+    // Read only: no changes to radio settings and no new runtime permission.
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "anxinban/network")
+      .setMethodCallHandler { call, result ->
+        if (call.method != "radioState") {
+          result.notImplemented()
+        } else {
+          val airplane = runCatching {
+            Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON) != 0
+          }.getOrNull()
+          val wifi = runCatching {
+            (applicationContext.getSystemService(WIFI_SERVICE) as WifiManager).isWifiEnabled
+          }.getOrNull()
+          result.success(mapOf("airplane" to airplane, "wifi" to wifi))
+        }
+      }
+
     val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "anxinban/breeze")
     val main = Handler(Looper.getMainLooper())
     val speech = recognizer ?: BreezeRecognizer(applicationContext).also { recognizer = it }
+    val bge = BgeEncoder(applicationContext)
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "anxinban/bge")
+      .setMethodCallHandler { call, result ->
+        if (call.method != "embed") {
+          result.notImplemented()
+          return@setMethodCallHandler
+        }
+        val ids = call.argument<List<Int>>("ids")
+        val mask = call.argument<List<Int>>("mask")
+        if (ids == null || mask == null || ids.size != 512 || mask.size != 512 ||
+          ids.any { it !in 0..21127 } || mask.any { it !in 0..1 }) {
+          result.error("bge_input", "Invalid encoder input", null)
+          return@setMethodCallHandler
+        }
+        speechExecutor.execute {
+          val embedding = runCatching {
+            speech.releaseModel()
+            bge.embed(ids.toIntArray(), mask.toIntArray())
+          }
+          main.post {
+            embedding.fold(
+              onSuccess = { result.success(it) },
+              onFailure = { result.error("bge", "Guide encoder unavailable", null) }
+            )
+          }
+        }
+      }
     val reportProgress = { percent: Int ->
       main.post { channel.invokeMethod("downloadProgress", percent) }
       Unit

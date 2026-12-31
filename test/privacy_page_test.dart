@@ -4,6 +4,7 @@ import 'package:an_xin_ban/live_location.dart';
 import 'package:an_xin_ban/app_theme.dart';
 import 'package:an_xin_ban/privacy_page.dart';
 import 'package:an_xin_ban/call_feedback.dart';
+import 'package:an_xin_ban/intent_learning.dart';
 import 'package:an_xin_ban/assistant_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,7 @@ void main() {
             role: role,
             location: location,
             feedback: CallFeedback.memory(),
+            intentLearning: IntentLearning.memory(),
           ),
         ),
       );
@@ -132,6 +134,7 @@ void main() {
             role: PrivacyRole.standalone,
             accept: first ? () => accepted = true : null,
             feedback: CallFeedback.memory(),
+            intentLearning: IntentLearning.memory(),
           ),
         ),
       );
@@ -187,6 +190,7 @@ void main() {
         home: PrivacyPage(
           role: PrivacyRole.standalone,
           feedback: CallFeedback.memory(),
+          intentLearning: IntentLearning.memory(),
         ),
       ),
     );
@@ -210,6 +214,7 @@ void main() {
         home: PrivacyPage(
           role: PrivacyRole.standalone,
           feedback: CallFeedback.memory(),
+          intentLearning: IntentLearning.memory(),
         ),
       ),
     );
